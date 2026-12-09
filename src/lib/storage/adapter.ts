@@ -102,7 +102,11 @@ export class StorageAdapter {
   // ---------------------------------------------------------------------------
   async listNotes(includeDrafts = false): Promise<Note[]> {
     if (this.isD1Configured) {
-      return this.listNotesFromD1(includeDrafts);
+      try {
+        return await this.listNotesFromD1(includeDrafts);
+      } catch (err) {
+        console.warn('Gagal mengambil catatan dari Cloudflare D1, beralih ke cache lokal:', err);
+      }
     }
     if (this.isGitHubConfigured) {
       try {
@@ -123,18 +127,22 @@ export class StorageAdapter {
   // ---------------------------------------------------------------------------
   async getNoteBySlug(slug: string, includeDrafts = false): Promise<Note | null> {
     if (this.isD1Configured) {
-      const headers: Record<string, string> = {};
-      if (includeDrafts && this.d1Token) {
-        headers['Authorization'] = `Bearer ${this.d1Token}`;
+      try {
+        const headers: Record<string, string> = {};
+        if (includeDrafts && this.d1Token) {
+          headers['Authorization'] = `Bearer ${this.d1Token}`;
+        }
+        const res = await fetch(
+          `${this.config.d1.workerUrl}/api/notes/${encodeURIComponent(slug)}`,
+          { headers }
+        );
+        if (res.status === 404) return null;
+        if (!res.ok) throw new Error('Gagal memuat catatan dari Cloudflare D1.');
+        const data = (await res.json()) as { note: Note };
+        return normalizeNote(data.note);
+      } catch (err) {
+        console.warn('Gagal memuat detail catatan dari Cloudflare D1, beralih ke cache lokal:', err);
       }
-      const res = await fetch(
-        `${this.config.d1.workerUrl}/api/notes/${encodeURIComponent(slug)}`,
-        { headers }
-      );
-      if (res.status === 404) return null;
-      if (!res.ok) throw new Error('Gagal memuat catatan dari Cloudflare D1.');
-      const data = (await res.json()) as { note: Note };
-      return normalizeNote(data.note);
     }
 
     const all = await this.listNotes(includeDrafts);
