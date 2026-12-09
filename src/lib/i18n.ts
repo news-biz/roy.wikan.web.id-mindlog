@@ -1,5 +1,8 @@
 import type { DevLogConfig, SiteLanguage } from '../types/note';
 
+export const DEFAULT_HERO_TITLE_ID = 'Catatan Developer & Ruang Pikir';
+export const DEFAULT_HERO_TITLE_EN = 'Developer Notes & Thinking Space';
+
 export const DEFAULT_SITE_DESC_ID =
   'Catatan developer & ruang pikir terstruktur dengan partial client-side encryption (AES-GCM), penyimpanan ganda, dan Auto-SEO.';
 export const DEFAULT_SITE_DESC_EN =
@@ -42,16 +45,25 @@ export function resolveLocalizedBoilerplate(
   config: DevLogConfig,
   nextLang: SiteLanguage
 ): {
+  heroTitle: string;
   description: string;
   aboutBio: string;
   contactNote: string;
   location: string;
 } {
   const en = nextLang === 'en-US';
+  const curHeroTitle = (config.site.heroTitle || '').trim();
   const curDesc = config.site.description.trim();
   const curBio = config.adsense.aboutBio.trim();
   const curNote = config.adsense.contactNote.trim();
   const curLoc = config.adsense.location.trim();
+
+  let heroTitle = config.site.heroTitle;
+  if (en && curHeroTitle === DEFAULT_HERO_TITLE_ID) {
+    heroTitle = DEFAULT_HERO_TITLE_EN;
+  } else if (!en && curHeroTitle === DEFAULT_HERO_TITLE_EN) {
+    heroTitle = DEFAULT_HERO_TITLE_ID;
+  }
 
   let description = config.site.description;
   if (en && curDesc === DEFAULT_SITE_DESC_ID) {
@@ -79,5 +91,5 @@ export function resolveLocalizedBoilerplate(
     location = 'Indonesia';
   }
 
-  return { description, aboutBio, contactNote, location };
+  return { heroTitle, description, aboutBio, contactNote, location };
 }

@@ -1,15 +1,16 @@
 import {
   Bold,
+  ClipboardPaste,
   Code2,
   Eye,
   Heading2,
   ImagePlus,
   Italic,
   Lock,
-  MessageSquareText,
+  RotateCcw,
   Save,
-  Sparkles,
   Table,
+  Wand2,
   X,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
@@ -20,14 +21,17 @@ import {
   calculateReadingTime,
   countLockedBlocks,
   extractPublicExcerpt,
+  isValidSeoSlug,
   renderSafeMarkdownHtml,
+  sanitizeSlug,
   slugifyTitle,
   splitContentSegments,
 } from '../lib/markdown';
 import {
+  cleanAndFormatText,
   detectPasteSource,
-  formatAiToMarkdown,
-  formatWhatsAppToMarkdown,
+  type FormatMode,
+  type PasteSourceHint,
 } from '../lib/smartPaste';
 import type { StorageAdapter } from '../lib/storage/adapter';
 import type { Note, NoteStatus } from '../types/note';
@@ -63,20 +67,29 @@ export function NoteEditor({
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'info' | 'error'; text: string } | null>(null);
+  const [undoSnapshot, setUndoSnapshot] = useState<string | null>(null);
 
-  // Smart Paste Banner State
+  // Banner deteksi otomatis saat user Ctrl+V teks mentah ke editor
   const [pasteHint, setPasteHint] = useState<{
-    source: 'whatsapp' | 'ai';
+    source: Exclude<PasteSourceHint, 'plain'>;
     rawClip: string;
   } | null>(null);
 
-  // Quick Smart Paste Modal fallback when clipboard read requires manual paste
-  const [pasteModalMode, setPasteModalMode] = useState<'whatsapp' | 'ai' | null>(null);
-  const [pasteModalText, setPasteModalText] = useState('');
+  // Modal Rapikan Teks (bisa rapikan teks pilihan, seluruh editor, atau teks tempel baru)
+  const [formatModalOpen, setFormatModalOpen] = useState(false);
+  const [formatScope, setFormatScope] = useState<'selection' | 'all' | 'insert' | 'replace-clip'>('all');
+  const [formatSelectionRange, setFormatSelectionRange] = useState<{ start: number; end: number } | null>(
+    null
+  );
+  const [formatMode, setFormatMode] = useState<FormatMode>('auto');
+  const [formatRawText, setFormatRawText] = useState('');
+  const [stripWaHeaders, setStripWaHeaders] = useState(true);
+  const [unwrapLines, setUnwrapLines] = useState(false);
+  const [clipboardNotice, setClipboardNotice] = useState<string | null>(null);
 
   // Lock Block Modal State
   const [lockModalOpen, setLockModalOpen] = useState(false);
-  const [lockHintLabel, setLockHintLabel] = useState('Kredensial / Bagian Sensitif');
+  const [lockHintLabel, setLockHintLabel] = useState('Bagian Terkunci');
   const [lockPlainText, setLockPlainText] = useState('');
   const [lockPassword, setLockPassword] = useState('');
   const [lockSelectionRange, setLockSelectionRange] = useState<{ start: number; end: number } | null>(
@@ -145,7 +158,7 @@ export function NoteEditor({
       setLockSelectionRange(null);
       setLockPlainText('');
     }
-    setLockHintLabel('Kredensial / Bagian Sensitif');
+    setLockHintLabel('Bagian Terkunci');
     setLockPassword('');
     setLockModalOpen(true);
   };
@@ -184,41 +197,108 @@ export function NoteEditor({
     }
   };
 
-  const handleSmartPasteAction = async (mode: 'whatsapp' | 'ai') => {
-    try {
-      const clipText = await navigator.clipboard.readText();
-      if (clipText && clipText.trim()) {
-        const formatted =
-          mode === 'whatsapp' ? formatWhatsAppToMarkdown(clipText) : formatAiToMarkdown(clipText);
-        insertAtCursor(formatted);
-        setFeedback({
-          type: 'info',
-          text:
-            mode === 'whatsapp'
-              ? 'Teks WhatsApp berhasil dikonversi menjadi Markdown bersih.'
-              : 'Output AI (LLM) berhasil dirapikan dan disisipkan.',
-        });
-        return;
-      }
-    } catch {
-      // Clipboard API blocked or empty; fall back to clean paste modal
+  const liveFormatResult = useMemo(
+    () =>
+      cleanAndFormatText(formatRawText, formatMode, {
+        stripWaHeaders,
+        unwrapLines,
+      }),
+    [formatRawText, formatMode, stripWaHeaders, unwrapLines]
+  );
+
+  const handleOpenFormatModal = (prefillClip?: string) => {
+    setClipboardNotice(null);
+    const el = textareaRef.current;
+
+    if (typeof prefillClip === 'string') {
+      setFormatScope('replace-clip');
+      setFormatSelectionRange(null);
+      setFormatRawText(prefillClip);
+      const detected = detectPasteSource(prefillClip);
+      setFormatMode(detected === 'whatsapp' ? 'whatsapp' : detected === 'ai' ? 'ai' : 'auto');
+      setFormatModalOpen(true);
+      return;
     }
-    setPasteModalMode(mode);
-    setPasteModalText('');
+
+    if (el && el.selectionStart !== el.selectionEnd) {
+      const start = el.selectionStart;
+      const end = el.selectionEnd;
+      const selected = contentMd.slice(start, end);
+      setFormatScope('selection');
+      setFormatSelectionRange({ start, end });
+      setFormatRawText(selected);
+      const detected = detectPasteSource(selected);
+      setFormatMode(detected === 'whatsapp' ? 'whatsapp' : detected === 'ai' ? 'ai' : 'auto');
+    } else if (contentMd.trim()) {
+      setFormatScope('all');
+      setFormatSelectionRange(null);
+      setFormatRawText(contentMd);
+      const detected = detectPasteSource(contentMd);
+      setFormatMode(detected === 'whatsapp' ? 'whatsapp' : detected === 'ai' ? 'ai' : 'auto');
+    } else {
+      setFormatScope('insert');
+      setFormatSelectionRange(null);
+      setFormatRawText('');
+      setFormatMode('auto');
+    }
+
+    setFormatModalOpen(true);
   };
 
-  const handleApplyPasteModal = () => {
-    if (!pasteModalMode || !pasteModalText.trim()) return;
-    const formatted =
-      pasteModalMode === 'whatsapp'
-        ? formatWhatsAppToMarkdown(pasteModalText)
-        : formatAiToMarkdown(pasteModalText);
-    insertAtCursor(formatted);
-    setPasteModalMode(null);
-    setPasteModalText('');
+  const handlePasteFromClipboardIntoModal = async () => {
+    setClipboardNotice(null);
+    try {
+      const clipText = await navigator.clipboard.readText();
+      if (!clipText || !clipText.trim()) {
+        setClipboardNotice('Clipboard kosong. Salin teks terlebih dahulu atau tekan Ctrl+V di kotak kiri.');
+        return;
+      }
+      setFormatRawText(clipText);
+      if (formatScope === 'all' && contentMd.trim() && clipText.trim() !== contentMd.trim()) {
+        setFormatScope('insert');
+      }
+      const detected = detectPasteSource(clipText);
+      if (detected === 'whatsapp') setFormatMode('whatsapp');
+      else if (detected === 'ai') setFormatMode('ai');
+    } catch {
+      setClipboardNotice('Browser memblokir akses otomatis clipboard — silakan klik kotak kiri lalu tekan Ctrl+V.');
+    }
+  };
+
+  const handleApplyFormattedText = () => {
+    const formatted = liveFormatResult.output;
+    if (!formatted.trim()) return;
+
+    setUndoSnapshot(contentMd);
+
+    if (formatScope === 'selection' && formatSelectionRange) {
+      insertAtCursor(formatted, formatSelectionRange);
+    } else if (formatScope === 'all') {
+      setContentMd(formatted);
+    } else if (pasteHint && contentMd.includes(pasteHint.rawClip)) {
+      setContentMd(contentMd.replace(pasteHint.rawClip, formatted));
+      setPasteHint(null);
+    } else {
+      insertAtCursor(formatted);
+    }
+
+    setFormatModalOpen(false);
     setFeedback({
       type: 'info',
-      text: 'Teks berhasil diformat dan disisipkan ke editor.',
+      text:
+        liveFormatResult.changes.length > 0
+          ? `Teks berhasil dirapikan (${liveFormatResult.changes.join(', ')}).`
+          : 'Teks berhasil diterapkan ke editor.',
+    });
+  };
+
+  const handleUndoFormat = () => {
+    if (undoSnapshot === null) return;
+    setContentMd(undoSnapshot);
+    setUndoSnapshot(null);
+    setFeedback({
+      type: 'info',
+      text: 'Perubahan pemformatan dikembalikan ke versi sebelumnya.',
     });
   };
 
@@ -270,11 +350,11 @@ export function NoteEditor({
       return;
     }
 
-    // 2. Deteksi teks WA / AI agar user bisa konversi sekali klik
+    // 2. Deteksi teks WA / AI / baris berantakan agar user bisa rapikan 1-klik
     const pastedText = e.clipboardData.getData('text/plain');
     if (pastedText) {
       const detected = detectPasteSource(pastedText);
-      if (detected === 'whatsapp' || detected === 'ai') {
+      if (detected === 'whatsapp' || detected === 'ai' || detected === 'messy') {
         setPasteHint({ source: detected, rawClip: pastedText });
       }
     }
@@ -282,21 +362,27 @@ export function NoteEditor({
 
   const handleConvertLastPaste = () => {
     if (!pasteHint) return;
-    const converted =
-      pasteHint.source === 'whatsapp'
-        ? formatWhatsAppToMarkdown(pasteHint.rawClip)
-        : formatAiToMarkdown(pasteHint.rawClip);
+    const result = cleanAndFormatText(
+      pasteHint.rawClip,
+      pasteHint.source === 'whatsapp' ? 'whatsapp' : pasteHint.source === 'ai' ? 'ai' : 'cleanup',
+      { stripWaHeaders: true }
+    );
+
+    setUndoSnapshot(contentMd);
 
     // Ganti teks mentah terakhir jika masih ada persis di dalam editor
     if (contentMd.includes(pasteHint.rawClip)) {
-      setContentMd(contentMd.replace(pasteHint.rawClip, converted));
+      setContentMd(contentMd.replace(pasteHint.rawClip, result.output));
     } else {
-      insertAtCursor(converted);
+      insertAtCursor(result.output);
     }
     setPasteHint(null);
     setFeedback({
       type: 'info',
-      text: 'Teks hasil tempel berhasil dirapikan ke Markdown.',
+      text:
+        result.changes.length > 0
+          ? `Teks hasil tempel dirapikan (${result.changes.join(', ')}).`
+          : 'Teks hasil tempel sudah bersih dan rapi.',
     });
   };
 
@@ -306,11 +392,15 @@ export function NoteEditor({
       setFeedback({ type: 'error', text: 'Judul catatan wajib diisi.' });
       return;
     }
-    const finalSlug = (slug.trim() || slugifyTitle(title)).toLowerCase();
-    if (!finalSlug) {
-      setFeedback({ type: 'error', text: 'Slug URL tidak valid.' });
+    const rawSlug = slug.trim() ? sanitizeSlug(slug) : slugifyTitle(title);
+    if (!rawSlug || !isValidSeoSlug(rawSlug)) {
+      setFeedback({
+        type: 'error',
+        text: 'Slug URL tidak valid atau menggunakan nama rute sistem yang dicadangkan. Gunakan huruf kecil, angka, dan tanda hubung (-).',
+      });
       return;
     }
+    const finalSlug = rawSlug;
     if (!contentMd.trim()) {
       setFeedback({ type: 'error', text: 'Isi catatan masih kosong.' });
       return;
@@ -362,7 +452,7 @@ export function NoteEditor({
             {isEditing ? 'Edit Catatan' : 'Tulis Catatan Baru'}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Mendukung Markdown, Smart Paste WA/AI, gambar WebP otomatis, dan enkripsi parsial AES-GCM.
+            Mendukung Markdown, perapi format teks (WhatsApp/ChatGPT/paragraf), gambar WebP otomatis, dan enkripsi AES-GCM.
           </p>
         </div>
 
@@ -388,16 +478,35 @@ export function NoteEditor({
       {feedback && (
         <div
           role={feedback.type === 'error' ? 'alert' : 'status'}
-          className={`px-4 py-3 rounded-xl border text-xs font-medium flex items-center justify-between gap-2 ${
+          className={`px-4 py-3 rounded-xl border text-xs font-medium flex flex-wrap items-center justify-between gap-2 ${
             feedback.type === 'error'
               ? 'border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/30 text-red-800 dark:text-red-300'
               : 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300'
           }`}
         >
           <span>{feedback.text}</span>
-          <button type="button" onClick={() => setFeedback(null)} aria-label="Tutup pesan">
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            {feedback.type === 'info' && undoSnapshot !== null && (
+              <button
+                type="button"
+                onClick={handleUndoFormat}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-emerald-400/60 dark:border-emerald-700 bg-white/80 dark:bg-slate-900/80 text-emerald-800 dark:text-emerald-200 hover:opacity-90 font-semibold"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Urungkan</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setFeedback(null);
+                setUndoSnapshot(null);
+              }}
+              aria-label="Tutup pesan"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -439,11 +548,18 @@ export function NoteEditor({
             value={slug}
             onChange={(e) => {
               setManualSlug(true);
-              setSlug(e.target.value);
+              setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-'));
+            }}
+            onBlur={() => {
+              const cleaned = sanitizeSlug(slug || title);
+              if (cleaned) setSlug(cleaned);
             }}
             placeholder="konfigurasi-nginx-ssl"
             className="w-full px-3.5 py-2.5 text-sm font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 min-h-[42px]"
           />
+          <p className="mt-1 text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+            URL SEO: /note/{sanitizeSlug(slug || title) || 'slug-artikel-anda'}
+          </p>
         </div>
 
         <div>
@@ -592,23 +708,15 @@ export function NoteEditor({
 
             <span className="h-5 w-px bg-slate-300 dark:bg-slate-700 mx-1" aria-hidden="true" />
 
-            {/* Smart Paste WA & AI */}
+            {/* Perapi Format Teks (WhatsApp, Salinan AI, Paragraf) */}
             <button
               type="button"
-              onClick={() => handleSmartPasteAction('whatsapp')}
+              onClick={() => handleOpenFormatModal()}
+              title="Rapikan teks yang ada di editor atau tempel teks dari WhatsApp / ChatGPT dengan pratinjau hasil"
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
             >
-              <MessageSquareText className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Paste WhatsApp</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleSmartPasteAction('ai')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
-            >
-              <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-              <span>Rapikan Teks AI</span>
+              <Wand2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <span>Rapikan Teks</span>
             </button>
 
             {/* Upload Image WebP */}
@@ -673,10 +781,13 @@ export function NoteEditor({
 
         {/* Auto-detected Smart Paste suggestion bar */}
         {pasteHint && (
-          <div className="px-4 py-2 bg-blue-50 dark:bg-blue-950/40 border-b border-blue-200 dark:border-blue-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="px-4 py-2.5 bg-blue-50 dark:bg-blue-950/40 border-b border-blue-200 dark:border-blue-800 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-blue-900 dark:text-blue-200">
-              Terdeteksi teks bergaya{' '}
-              <strong>{pasteHint.source === 'whatsapp' ? 'WhatsApp' : 'AI (LLM)'}</strong> baru saja ditempel.
+              {pasteHint.source === 'whatsapp'
+                ? 'Teks yang baru ditempel terlihat seperti format chat WhatsApp (*tebal*, jam/pengirim).'
+                : pasteHint.source === 'ai'
+                  ? 'Teks yang baru ditempel berasal dari asisten AI / Markdown yang bisa dirapikan.'
+                  : 'Teks yang baru ditempel memiliki simbol poin atau baris kosong berlebih.'}
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -684,7 +795,14 @@ export function NoteEditor({
                 onClick={handleConvertLastPaste}
                 className="px-2.5 py-1 rounded bg-blue-600 text-white font-semibold hover:bg-blue-500"
               >
-                Rapikan ke Markdown
+                Rapikan Langsung
+              </button>
+              <button
+                type="button"
+                onClick={() => handleOpenFormatModal(pasteHint.rawClip)}
+                className="px-2.5 py-1 rounded border border-blue-300 dark:border-blue-700 bg-white dark:bg-slate-900 text-blue-800 dark:text-blue-200 font-medium hover:bg-blue-50"
+              >
+                Lihat Perubahan
               </button>
               <button
                 type="button"
@@ -774,7 +892,7 @@ export function NoteEditor({
                 type="text"
                 value={lockHintLabel}
                 onChange={(e) => setLockHintLabel(e.target.value)}
-                placeholder="Misal: API Key Production Server"
+                placeholder="Misal: Catatan Pribadi"
                 className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
               />
             </div>
@@ -826,50 +944,184 @@ export function NoteEditor({
         </div>
       )}
 
-      {/* Fallback Paste Modal (WhatsApp / AI) */}
-      {pasteModalMode && (
+      {/* Modal Rapikan Teks (Dengan Pratinjau Sebelum -> Sesudah) */}
+      {formatModalOpen && (
         <div
           role="dialog"
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
         >
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
-                {pasteModalMode === 'whatsapp'
-                  ? 'Konversi Teks WhatsApp ke Markdown'
-                  : 'Rapikan Output AI (Gemini / ChatGPT / Grok)'}
-              </h3>
-              <button type="button" onClick={() => setPasteModalMode(null)} aria-label="Tutup">
-                <X className="w-5 h-5 text-slate-400" />
+          <div className="w-full max-w-4xl rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-xl space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base sm:text-lg font-display font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Wand2 className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                  <span>
+                    {formatScope === 'selection'
+                      ? 'Rapikan Teks yang Dipilih'
+                      : formatScope === 'all'
+                        ? 'Rapikan Isi Catatan'
+                        : 'Tempel & Rapikan Teks'}
+                  </span>
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Bersihkan teks berantakan dari chat WhatsApp, salinan ChatGPT/Gemini, atau dokumen agar menjadi format artikel yang rapi.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFormatModalOpen(false)}
+                aria-label="Tutup"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+              >
+                <X className="w-5 h-5" />
               </button>
             </div>
-            <textarea
-              rows={8}
-              value={pasteModalText}
-              onChange={(e) => setPasteModalText(e.target.value)}
-              placeholder={
-                pasteModalMode === 'whatsapp'
-                  ? 'Tempel teks dari WhatsApp (*tebal*, _miring_, ~coret~) di sini...'
-                  : 'Tempel jawaban dari Gemini, ChatGPT, atau Grok di sini...'
-              }
-              className="w-full p-3 text-sm font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setPasteModalMode(null)}
-                className="px-4 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleApplyPasteModal}
-                className="px-4 py-2 text-xs font-semibold rounded-lg bg-slate-900 text-white dark:bg-blue-600"
-              >
-                Konversi &amp; Sisipkan
-              </button>
+
+            {/* Pemilih Jenis Pembersihan */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
+                {(
+                  [
+                    { id: 'auto', label: 'Otomatis' },
+                    { id: 'whatsapp', label: 'Chat WhatsApp' },
+                    { id: 'ai', label: 'Salinan ChatGPT / Gemini' },
+                    { id: 'cleanup', label: 'Paragraf & Poin Saja' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setFormatMode(tab.id)}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                      formatMode === tab.id
+                        ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-sm'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handlePasteFromClipboardIntoModal}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                >
+                  <ClipboardPaste className="w-3.5 h-3.5" />
+                  <span>Tempel dari Clipboard</span>
+                </button>
+                {formatRawText && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormatRawText('');
+                      if (formatScope === 'all') setFormatScope('insert');
+                    }}
+                    className="px-2.5 py-1.5 text-xs font-medium rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                  >
+                    Kosongkan
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Opsi Praktis */}
+            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-700 dark:text-slate-300">
+              {(formatMode === 'auto' || formatMode === 'whatsapp') && (
+                <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={stripWaHeaders}
+                    onChange={(e) => setStripWaHeaders(e.target.checked)}
+                    className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <span>Hapus jam &amp; nama pengirim WhatsApp (contoh: [14:20] Budi:)</span>
+                </label>
+              )}
+              <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={unwrapLines}
+                  onChange={(e) => setUnwrapLines(e.target.checked)}
+                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span>Gabungkan baris kalimat yang terpotong (salinan PDF/email)</span>
+              </label>
+            </div>
+
+            {clipboardNotice && (
+              <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2">
+                {clipboardNotice}
+              </p>
+            )}
+
+            {/* Perbandingan Sebelum & Sesudah */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Teks Asli (bisa edit atau tempel langsung di sini)
+                </label>
+                <textarea
+                  rows={10}
+                  value={formatRawText}
+                  onChange={(e) => setFormatRawText(e.target.value)}
+                  placeholder="Tempel chat WhatsApp (*tebal*, _miring_), jawaban ChatGPT/Gemini, atau teks berantakan di sini..."
+                  className="w-full p-3 text-xs sm:text-sm font-mono leading-relaxed rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Hasil Setelah Dirapikan (Pratinjau Langsung)
+                </label>
+                <textarea
+                  rows={10}
+                  readOnly
+                  value={liveFormatResult.output}
+                  placeholder="Hasil teks yang sudah rapi akan muncul otomatis di sini..."
+                  className="w-full p-3 text-xs sm:text-sm font-mono leading-relaxed rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-slate-900 dark:text-slate-100 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {/* Ringkasan Perubahan Nyata */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                {!formatRawText.trim()
+                  ? 'Tempel atau isi teks di kotak sebelah kiri untuk melihat hasil perapiannya.'
+                  : liveFormatResult.changed
+                    ? `Yang dirapikan: ${
+                        liveFormatResult.changes.length > 0
+                          ? liveFormatResult.changes.join(' · ')
+                          : 'Spasi dan format teks'
+                      }.`
+                    : 'Teks sudah terlihat rapi — tidak ada format berantakan yang perlu diubah.'}
+              </p>
+
+              <div className="flex items-center gap-2 ml-auto">
+                <button
+                  type="button"
+                  onClick={() => setFormatModalOpen(false)}
+                  className="px-4 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={!liveFormatResult.output.trim()}
+                  onClick={handleApplyFormattedText}
+                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-slate-900 text-white dark:bg-blue-600 hover:opacity-90 disabled:opacity-40"
+                >
+                  {formatScope === 'selection'
+                    ? 'Terapkan ke Teks Pilihan'
+                    : formatScope === 'all'
+                      ? 'Terapkan ke Seluruh Editor'
+                      : 'Sisipkan ke Editor'}
+                </button>
+              </div>
             </div>
           </div>
         </div>

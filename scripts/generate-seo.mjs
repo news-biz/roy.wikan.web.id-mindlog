@@ -36,12 +36,12 @@ const urls = [];
 const today = new Date().toISOString().split('T')[0];
 
 urls.push({ loc: `${baseUrl}/`, lastmod: today, changefreq: 'daily', priority: '1.0' });
-for (const view of ['about', 'privacy', 'terms', 'disclaimer', 'contact']) {
+for (const view of ['tags', 'about', 'privacy', 'terms', 'disclaimer', 'contact', 'guide', 'seo']) {
   urls.push({
-    loc: `${baseUrl}/?view=${view}`,
+    loc: `${baseUrl}/${view}`,
     lastmod: today,
-    changefreq: 'monthly',
-    priority: view === 'about' || view === 'contact' ? '0.6' : '0.5',
+    changefreq: view === 'tags' || view === 'seo' ? 'weekly' : 'monthly',
+    priority: view === 'tags' ? '0.7' : view === 'about' || view === 'contact' ? '0.6' : '0.5',
   });
 }
 
@@ -52,7 +52,7 @@ if (fs.existsSync(notesDir)) {
     const meta = parseMeta(raw, file.replace(/\.md$/, ''));
     if (meta.status === 'published') {
       urls.push({
-        loc: `${baseUrl}/?note=${encodeURIComponent(meta.slug)}`,
+        loc: `${baseUrl}/note/${encodeURIComponent(meta.slug)}`,
         lastmod: String(meta.updatedAt).split('T')[0],
         changefreq: 'weekly',
         priority: '0.8',
@@ -78,7 +78,7 @@ ${urls
 
 const robotsTxt = `User-agent: *
 Allow: /
-Disallow: /?admin=1
+Disallow: /admin
 
 Sitemap: ${baseUrl}/sitemap.xml
 `;

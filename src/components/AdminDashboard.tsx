@@ -18,6 +18,7 @@ import {
   Plus,
   RefreshCw,
   Settings,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   Trash2,
@@ -70,7 +71,7 @@ interface AdminDashboardProps {
   onLogout: () => void;
 }
 
-type AdminTab = 'notes' | 'editor' | 'stats' | 'adsense' | 'settings';
+type AdminTab = 'notes' | 'editor' | 'stats' | 'settings';
 
 export function AdminDashboard({
   config,
@@ -99,6 +100,26 @@ export function AdminDashboard({
   const [copiedConfig, setCopiedConfig] = useState(false);
   const [syncingSeo, setSyncingSeo] = useState(false);
   const [activeSettingsSection, setActiveSettingsSection] = useState<string>('cfg-palette');
+  const [showBonusPalettes, setShowBonusPalettes] = useState(false);
+  const [settingsExperienceMode, setSettingsExperienceMode] = useState<'newbie' | 'advanced'>(() => {
+    if (typeof window === 'undefined') return 'newbie';
+    try {
+      return window.localStorage.getItem('devlog_settings_experience_mode') === 'advanced'
+        ? 'advanced'
+        : 'newbie';
+    } catch {
+      return 'newbie';
+    }
+  });
+
+  const handleSetExperienceMode = (nextMode: 'newbie' | 'advanced') => {
+    setSettingsExperienceMode(nextMode);
+    try {
+      window.localStorage.setItem('devlog_settings_experience_mode', nextMode);
+    } catch {
+      // ignore
+    }
+  };
 
   const en = isEnglishLang(config.site.language);
 
@@ -107,31 +128,57 @@ export function AdminDashboard({
       id: 'cfg-palette',
       label: en ? '1. Color Palettes' : '1. Palet Warna',
       icon: Palette,
+      btnClass:
+        'border-rose-200 dark:border-rose-800/70 bg-rose-50/90 dark:bg-rose-950/40 text-rose-950 dark:text-rose-100 hover:bg-rose-100/80 dark:hover:bg-rose-900/50',
+      iconClass: 'text-rose-600 dark:text-rose-400',
     },
     {
       id: 'cfg-language-storage',
       label: en ? '2. Language & Mode' : '2. Bahasa & Mode',
       icon: Languages,
+      btnClass:
+        'border-sky-200 dark:border-sky-800/70 bg-sky-50/90 dark:bg-sky-950/40 text-sky-950 dark:text-sky-100 hover:bg-sky-100/80 dark:hover:bg-sky-900/50',
+      iconClass: 'text-sky-600 dark:text-sky-400',
     },
     {
       id: 'cfg-brand-logo',
       label: en ? '3. Brand & Logo' : '3. Brand & Logo',
       icon: Sparkles,
+      btnClass:
+        'border-violet-200 dark:border-violet-800/70 bg-violet-50/90 dark:bg-violet-950/40 text-violet-950 dark:text-violet-100 hover:bg-violet-100/80 dark:hover:bg-violet-900/50',
+      iconClass: 'text-violet-600 dark:text-violet-400',
     },
     {
       id: 'cfg-hero-footer',
       label: en ? '4. Hero & Footer' : '4. Hero & Footer',
       icon: LayoutTemplate,
+      btnClass:
+        'border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/90 dark:bg-emerald-950/40 text-emerald-950 dark:text-emerald-100 hover:bg-emerald-100/80 dark:hover:bg-emerald-900/50',
+      iconClass: 'text-emerald-600 dark:text-emerald-400',
     },
     {
       id: 'cfg-backend-security',
       label: en ? '5. Repo & Security' : '5. Repo & Password',
       icon: Lock,
+      btnClass:
+        'border-amber-200 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/40 text-amber-950 dark:text-amber-100 hover:bg-amber-100/80 dark:hover:bg-amber-900/50',
+      iconClass: 'text-amber-600 dark:text-amber-400',
     },
     {
       id: 'cfg-export',
       label: en ? '6. Export config.js' : '6. Salin config.js',
       icon: Copy,
+      btnClass:
+        'border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 hover:bg-slate-200/80 dark:hover:bg-slate-800',
+      iconClass: 'text-slate-600 dark:text-slate-300',
+    },
+    {
+      id: 'cfg-adsense-legal',
+      label: '7. AdSense & Legal',
+      icon: FileCheck2,
+      btnClass:
+        'border-cyan-200 dark:border-cyan-800/70 bg-cyan-50/90 dark:bg-cyan-950/40 text-cyan-950 dark:text-cyan-100 hover:bg-cyan-100/80 dark:hover:bg-cyan-900/50',
+      iconClass: 'text-cyan-600 dark:text-cyan-400',
     },
   ];
 
@@ -179,13 +226,11 @@ export function AdminDashboard({
               key={`${position}-${item.id}`}
               type="button"
               onClick={() => jumpToSettingsSection(item.id)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
-                isCurrent
-                  ? 'ml-accent-border ml-accent-soft-bg text-slate-900 dark:text-white font-semibold'
-                  : 'border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-600 hover:text-slate-900 dark:hover:text-white'
-              }`}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-lg border transition-all whitespace-nowrap ${
+                item.btnClass
+              } ${isCurrent ? 'ring-2 ring-slate-900/30 dark:ring-white/40 font-semibold' : 'font-medium'}`}
             >
-              <Icon className="w-3.5 h-3.5 ml-accent-text shrink-0" />
+              <Icon className={`w-3.5 h-3.5 shrink-0 ${item.iconClass}`} />
               <span>{item.label}</span>
             </button>
           );
@@ -273,6 +318,7 @@ export function AdminDashboard({
     const updatedSite: DevLogConfig['site'] = {
       ...cfgDraft.site,
       language: nextLang,
+      heroTitle: swapped.heroTitle,
       description: swapped.description,
     };
     const updatedAdsense: DevLogConfig['adsense'] = {
@@ -295,7 +341,11 @@ export function AdminDashboard({
     onConfigChanged(saved);
 
     setStatusMessage(
-      nextLang === 'en-US'
+      settingsExperienceMode === 'newbie'
+        ? nextLang === 'en-US'
+          ? 'Blog language changed to English.'
+          : 'Bahasa blog diubah ke Bahasa Indonesia.'
+        : nextLang === 'en-US'
         ? 'Site language switched to English (en-US). HTML lang, hreflang="en", og:locale, JSON-LD inLanguage, navigation, and AdSense legal pages are updated live.'
         : 'Bahasa website diatur ke Bahasa Indonesia (id-ID). Tag HTML lang, hreflang="id", og:locale, JSON-LD inLanguage, navigasi, dan halaman syarat AdSense langsung diperbarui.'
     );
@@ -386,7 +436,11 @@ export function AdminDashboard({
     onConfigChanged(updated);
     setNewAdminPass('');
     setStatusMessage(
-      en
+      settingsExperienceMode === 'newbie'
+        ? en
+          ? 'Your blog settings have been saved!'
+          : 'Pengaturan blog kamu berhasil disimpan!'
+        : en
         ? 'Settings saved in this browser. Copy the config.js snippet below to deploy permanently.'
         : 'Pengaturan berhasil disimpan di browser ini. Untuk menyimpannya permanen ke repo, salin cuplikan config.js di bawah.'
     );
@@ -481,7 +535,6 @@ export function AdminDashboard({
             label: en ? 'Stats & Crawlers' : 'Statistik & Crawler',
             icon: BarChart3,
           },
-          { id: 'adsense' as const, label: 'AdSense & Legal', icon: FileCheck2 },
           {
             id: 'settings' as const,
             label: en ? 'Appearance & Config' : 'Tampilan & Config',
@@ -766,47 +819,427 @@ export function AdminDashboard({
         </div>
       )}
 
-      {/* TAB 4: ADSENSE & LEGAL COMPLIANCE */}
-      {tab === 'adsense' && (
-        <AdSenseComplianceTab
-          config={config}
-          notes={notes}
-          session={session}
-          storage={storage}
-          onSaveAdsenseConfig={(nextAdsense) => {
-            const updated = saveRuntimeConfigOverride({ adsense: nextAdsense });
-            setCfgDraft(updated);
-            onConfigChanged(updated);
-          }}
-          onOpenLegalPage={onOpenLegalPage}
-        />
-      )}
-
-      {/* TAB 5: SETTINGS, PALETTE PICKER & CONFIG EXPORT */}
+      {/* TAB 4: SETTINGS, PALETTE PICKER & CONFIG EXPORT */}
       {tab === 'settings' && (
         <div className="space-y-6">
-          {/* Top Config Parts Shortcut Menu */}
-          {renderSettingsShortcutBar('top')}
+          {/* Mode Pemula vs Advanced Mode Switcher */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4 ml-accent-text shrink-0" />
+                <h2 className="text-sm font-display font-bold text-slate-900 dark:text-white">
+                  {settingsExperienceMode === 'newbie'
+                    ? en
+                      ? 'Beginner Mode (Simple Setup)'
+                      : 'Mode Pemula (Tampilan Simpel)'
+                    : en
+                    ? 'Advanced Mode (Full Technical & AdSense Settings)'
+                    : 'Advanced Mode (Pengaturan Lengkap & AdSense)'}
+                </h2>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                {settingsExperienceMode === 'newbie'
+                  ? en
+                    ? 'Only shows easy essentials for your personal blog (theme colors, blog name, writer profile, and password). Technical & AdSense settings run automatically.'
+                    : 'Hanya menampilkan hal penting untuk blog pribadi (warna tema, nama blog, profil penulis, dan kata sandi). Pengaturan teknis & AdSense sudah diatur otomatis.'
+                  : en
+                  ? 'Displays all technical controls including storage backend, SEO metadata options, CSS logo variants, config.js export, and AdSense & Legal compliance.'
+                  : 'Menampilkan seluruh pengaturan teknis termasuk koneksi GitHub/Cloudflare, detail SEO, variasi gaya logo CSS, ekspor config.js, serta AdSense & Legal.'}
+              </p>
+            </div>
 
-          {/* Curated 13-Palette Selector (Karakter Umum + Koleksi Sampul Album Iron Maiden) */}
-          <section
-            id="cfg-palette"
-            className="scroll-mt-24 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 space-y-6"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shrink-0 self-start sm:self-center">
+              <button
+                type="button"
+                onClick={() => handleSetExperienceMode('newbie')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                  settingsExperienceMode === 'newbie'
+                    ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {en ? 'Beginner Mode' : 'Mode Pemula'}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetExperienceMode('advanced')}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                  settingsExperienceMode === 'advanced'
+                    ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                Advanced Mode
+              </button>
+            </div>
+          </div>
+
+          {settingsExperienceMode === 'newbie' ? (
+            <form onSubmit={handleSaveSettings} className="space-y-6">
+              {/* NEWBIE 1: WARNA & SUASANA BLOG — Rose Surface */}
+              <section className="rounded-xl border border-rose-200/90 dark:border-rose-800/60 bg-rose-50/80 dark:bg-rose-950/25 p-5 sm:p-6 space-y-5">
+                <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-rose-200/70 dark:border-rose-800/40">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <Palette className="w-5 h-5 text-rose-600 dark:text-rose-400" />
+                      <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
+                        {en ? '1. Blog Colors & Mood' : '1. Pilih Warna & Suasana Blog'}
+                      </h3>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-400">
+                      {en
+                        ? 'Tap any theme card below to preview its colors instantly on your blog.'
+                        : 'Klik salah satu warna di bawah ini — tampilan blogmu akan langsung berubah.'}
+                    </p>
+                  </div>
+
+                  <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-white/90 dark:bg-slate-900 border border-rose-200 dark:border-rose-800/60 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectPalette(cfgDraft.site.palette, 'light')}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                        !isDark
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <Sun className="w-3.5 h-3.5" />
+                      <span>{en ? 'Light Mode' : 'Latar Terang'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectPalette(cfgDraft.site.palette, 'dark')}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                        isDark
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <Moon className="w-3.5 h-3.5" />
+                      <span>{en ? 'Dark Mode' : 'Latar Gelap'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {THEME_PALETTES.filter((p) => showBonusPalettes || p.category === 'standard').map((palette) => {
+                    const isSelected = cfgDraft.site.palette === palette.id;
+                    return (
+                      <button
+                        key={palette.id}
+                        type="button"
+                        onClick={() => handleSelectPalette(palette.id)}
+                        className={`p-4 rounded-xl border text-left transition-all flex flex-col justify-between gap-3 ${
+                          isSelected
+                            ? 'ml-accent-border ring-2 ring-[var(--ml-accent)] bg-white dark:bg-slate-900'
+                            : 'border-rose-200/70 dark:border-slate-800 bg-white/85 dark:bg-slate-900/75 hover:border-rose-300 dark:hover:border-slate-700'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <p className="text-sm font-display font-bold text-slate-900 dark:text-white">
+                              {palette.name}
+                            </p>
+                            {isSelected && (
+                              <span className="text-[11px] font-semibold ml-accent-text shrink-0">
+                                {en ? 'Active' : 'Dipakai'}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                            {palette.description}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                          {palette.colors.slice(0, 5).map((hex, idx) => (
+                            <span
+                              key={`${hex}-${idx}`}
+                              className="w-5 h-5 rounded-full border border-slate-300/80 dark:border-slate-600/80 shrink-0"
+                              style={{ backgroundColor: hex }}
+                            />
+                          ))}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setShowBonusPalettes((prev) => !prev)}
+                    className="text-xs font-semibold text-rose-700 dark:text-rose-300 hover:underline"
+                  >
+                    {showBonusPalettes
+                      ? en
+                        ? 'Hide extra music themes'
+                        : 'Sembunyikan 7 tema bonus'
+                      : en
+                      ? 'See 7 more bonus themes...'
+                      : 'Lihat 7 tema warna bonus lainnya...'}
+                  </button>
+                </div>
+              </section>
+
+              {/* NEWBIE 2: IDENTITAS & BAHASA BLOG — Violet Surface */}
+              <section className="rounded-xl border border-violet-200/90 dark:border-violet-800/60 bg-violet-50/80 dark:bg-violet-950/25 p-5 sm:p-6 space-y-5">
+                <div className="pb-4 border-b border-violet-200/70 dark:border-violet-800/40">
+                  <div className="flex items-center gap-2 mb-1">
+                    <Sparkles className="w-5 h-5 text-violet-600 dark:text-violet-400" />
+                    <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
+                      {en ? '2. Blog Name, Language & Profile' : '2. Nama Blog, Bahasa & Profilmu'}
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    {en
+                      ? 'Customize what visitors see at the top and bottom of your personal blog.'
+                      : 'Isi nama blog dan profil penulis. Pengaturan halaman dan SEO sudah bekerja otomatis di belakang layar.'}
+                  </p>
+                </div>
+
+                {/* Bahasa Simpel */}
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    {en ? 'Blog Language' : 'Bahasa Menu Blog'}
+                  </span>
+                  <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-white/90 dark:bg-slate-900 border border-violet-200/80 dark:border-slate-700">
+                    <button
+                      type="button"
+                      onClick={() => handleChangeLanguage('id-ID')}
+                      className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                        cfgDraft.site.language !== 'en-US'
+                          ? 'bg-slate-900 text-white dark:bg-blue-600'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      Bahasa Indonesia
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleChangeLanguage('en-US')}
+                      className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                        cfgDraft.site.language === 'en-US'
+                          ? 'bg-slate-900 text-white dark:bg-blue-600'
+                          : 'text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      English
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="newbie-logo-text" className="block text-xs font-semibold mb-1">
+                      {en ? 'Blog Name (Top Menu Logo)' : 'Nama Blog (Logo di Menu Atas)'}
+                    </label>
+                    <input
+                      id="newbie-logo-text"
+                      type="text"
+                      value={cfgDraft.site.logoText}
+                      onChange={(e) =>
+                        handleLiveSiteAppearance({
+                          logoText: e.target.value,
+                          title: e.target.value.trim() || 'Mind Log',
+                        })
+                      }
+                      placeholder={en ? 'My Personal Blog' : 'Misal: Catatan Nadya'}
+                      className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="newbie-hero-title" className="block text-xs font-semibold mb-1">
+                      {en ? 'Welcome Headline (Frontpage)' : 'Judul Besar di Halaman Depan'}
+                    </label>
+                    <input
+                      id="newbie-hero-title"
+                      type="text"
+                      value={cfgDraft.site.heroTitle}
+                      onChange={(e) => handleLiveSiteAppearance({ heroTitle: e.target.value })}
+                      placeholder={en ? 'Stories, Notes & Daily Thoughts' : 'Misal: Cerita, Catatan & Hobi'}
+                      className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label htmlFor="newbie-desc" className="block text-xs font-semibold mb-1">
+                      {en ? 'Short Bio / About Your Blog' : 'Tentang Singkat Blog'}
+                    </label>
+                    <input
+                      id="newbie-desc"
+                      type="text"
+                      value={cfgDraft.site.description}
+                      onChange={(e) => handleLiveSiteAppearance({ description: e.target.value })}
+                      placeholder={
+                        en
+                          ? 'A quiet space for my writing, hobbies, and study notes.'
+                          : 'Misal: Ruang menulis cerita harian, hobi, dan catatan belajar.'
+                      }
+                      className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="newbie-author" className="block text-xs font-semibold mb-1">
+                      {en ? 'Your Writer Name' : 'Nama Penulis'}
+                    </label>
+                    <input
+                      id="newbie-author"
+                      type="text"
+                      value={cfgDraft.site.author}
+                      onChange={(e) =>
+                        setCfgDraft((p) => ({ ...p, site: { ...p.site, author: e.target.value } }))
+                      }
+                      placeholder={en ? 'Your name' : 'Namamu'}
+                      className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="newbie-slogan" className="block text-xs font-semibold mb-1">
+                      {en ? 'Small Tagline Under Logo (Optional)' : 'Tagline Kecil di Logo (Opsional)'}
+                    </label>
+                    <input
+                      id="newbie-slogan"
+                      type="text"
+                      value={cfgDraft.site.logoSlogan}
+                      onChange={(e) => handleLiveSiteAppearance({ logoSlogan: e.target.value })}
+                      placeholder={en ? 'Daily journal & notes' : 'Misal: Jurnal harian & ide'}
+                      className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="newbie-footer" className="block text-xs font-semibold mb-1">
+                      {en ? 'Footer Name (Bottom of Page)' : 'Nama di Bagian Bawah Halaman (Footer)'}
+                    </label>
+                    <input
+                      id="newbie-footer"
+                      type="text"
+                      value={cfgDraft.site.footerCopyright}
+                      onChange={(e) =>
+                        setCfgDraft((p) => ({
+                          ...p,
+                          site: { ...p.site, footerCopyright: e.target.value },
+                        }))
+                      }
+                      placeholder={en ? 'My Personal Blog' : 'Misal: Blog Nadya'}
+                      className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+
+                  {/* Mini Pratinjau Logo Header */}
+                  <div className="p-3.5 rounded-xl border border-violet-200/80 dark:border-slate-800 ml-canvas flex flex-col justify-center">
+                    <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
+                      {en ? 'Top Logo Preview' : 'Pratinjau Logo Atas'}
+                    </span>
+                    <div
+                      data-logo-variant={resolveLogoVariant(
+                        cfgDraft.site.palette,
+                        cfgDraft.site.logoStyle
+                      )}
+                      className="ml-logo"
+                    >
+                      <span className="ml-logo-wordmark">
+                        <span className="ml-logo-text">
+                          {(cfgDraft.site.logoText || '').trim() || 'Mind Log'}
+                        </span>
+                      </span>
+                      {cfgDraft.site.logoSlogan.trim() && (
+                        <span className="ml-logo-slogan">
+                          {cfgDraft.site.logoSlogan.trim()}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              {/* NEWBIE 3: KATA SANDI & SIMPAN — Amber Surface */}
+              <section className="rounded-xl border border-amber-200/90 dark:border-amber-800/60 bg-amber-50/85 dark:bg-amber-950/25 p-5 sm:p-6 space-y-4">
+                <div className="pb-3 border-b border-amber-200/70 dark:border-amber-800/40">
+                  <div className="flex items-center gap-2 mb-1">
+                    <Lock className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+                    <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
+                      {en ? '3. Password & Save Changes' : '3. Kata Sandi & Simpan'}
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    {en
+                      ? 'Leave the password blank if you do not want to change your login password.'
+                      : 'Biarkan kotak kata sandi kosong jika tidak ingin mengganti kata sandi masuk.'}
+                  </p>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                  <div className="flex-1 max-w-md">
+                    <label htmlFor="newbie-pass" className="block text-xs font-semibold mb-1">
+                      {en ? 'New Login Password (Optional, min. 8 characters)' : 'Ganti Kata Sandi Masuk (Opsional, minimal 8 karakter)'}
+                    </label>
+                    <input
+                      id="newbie-pass"
+                      type="password"
+                      value={newAdminPass}
+                      onChange={(e) => setNewAdminPass(e.target.value)}
+                      placeholder={en ? 'Leave empty to keep current password...' : 'Kosongkan jika tidak ingin mengganti...'}
+                      className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="px-5 py-2.5 text-sm font-semibold rounded-lg ml-cta-btn transition-opacity min-h-[44px] shrink-0"
+                  >
+                    {en ? 'Save Blog Settings' : 'Simpan Pengaturan Blog'}
+                  </button>
+                </div>
+              </section>
+
+              {/* Ajakan Halus ke Advanced Mode di Bawah */}
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  {en
+                    ? 'Already familiar with technical options like GitHub, Cloudflare Worker, AdSense & Legal, or config.js export?'
+                    : 'Sudah paham dan ingin mengatur koneksi GitHub, Cloudflare, AdSense & Legal, atau salin config.js?'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleSetExperienceMode('advanced')}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  <span>{en ? 'Switch to Advanced Mode' : 'Buka Advanced Mode'}</span>
+                </button>
+              </div>
+            </form>
+          ) : (
+            <>
+              {/* Top Config Parts Shortcut Menu */}
+              {renderSettingsShortcutBar('top')}
+
+              {/* 1. PALET WARNA — Rose Surface */}
+              <section
+                id="cfg-palette"
+                className="scroll-mt-24 rounded-xl border border-rose-200/90 dark:border-rose-800/60 bg-rose-50/80 dark:bg-rose-950/25 p-6 space-y-6"
+              >
+            <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-rose-200/70 dark:border-rose-800/40">
               <div>
                 <div className="flex items-center gap-2.5 mb-1">
-                  <Palette className="w-5 h-5 ml-accent-text" />
+                  <Palette className="w-5 h-5 text-rose-600 dark:text-rose-400" />
                   <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
-                    Pilihan Palet Warna Adaptif ({THEME_PALETTES.length} Tema)
+                    {en
+                      ? `1. Adaptive Color Palettes (${THEME_PALETTES.length} Themes)`
+                      : `1. Pilihan Palet Warna Adaptif (${THEME_PALETTES.length} Tema)`}
                   </h3>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-600 dark:text-slate-400">
                   Pilih tema warna dan tentukan langsung di tiap palet apakah menggunakan <strong>BG Putih (Terang)</strong> atau <strong>BG Gelap (Dark)</strong>.
                 </p>
               </div>
 
-              <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shrink-0">
+              <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-white/90 dark:bg-slate-900 border border-rose-200 dark:border-rose-800/60 shrink-0">
                 <button
                   type="button"
                   onClick={() => handleSelectPalette(cfgDraft.site.palette, 'light')}
@@ -861,8 +1294,8 @@ export function AdminDashboard({
                         key={palette.id}
                         className={`p-4 rounded-xl border transition-all flex flex-col justify-between gap-3 ${
                           isSelected
-                            ? 'ml-accent-border ring-2 ring-[var(--ml-accent)] bg-slate-50/70 dark:bg-slate-800/70'
-                            : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                            ? 'ml-accent-border ring-2 ring-[var(--ml-accent)] bg-white dark:bg-slate-900'
+                            : 'border-rose-200/70 dark:border-slate-800 bg-white/85 dark:bg-slate-900/75 hover:border-rose-300 dark:hover:border-slate-700'
                         }`}
                       >
                         <button
@@ -950,36 +1383,25 @@ export function AdminDashboard({
             ))}
           </section>
 
-          <form
-            onSubmit={handleSaveSettings}
-            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 space-y-6"
-          >
-            <div>
-              <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
-                {en
-                  ? 'Website Language, Site Identity, Pagination & Storage Mode'
-                  : 'Bahasa Website, Identitas Situs, Paginasi & Mode Penyimpanan'}
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                {en
-                  ? 'Select the active editorial language (Indonesian or English), brand title, logo styling, pagination, and Mode A / Mode B storage.'
-                  : 'Pilih bahasa seluruh antarmuka situs (Indonesia atau Inggris), ubah nama situs, jumlah catatan per halaman, serta pilih Mode A atau Mode B.'}
-              </p>
-            </div>
-
-            {/* Editor Language Selector: Bahasa Indonesia (Default) vs English */}
-            <div
+          <form onSubmit={handleSaveSettings} className="space-y-6">
+            {/* 2. BAHASA & MODE PENYIMPANAN — Sky Blue Surface */}
+            <section
               id="cfg-language-storage"
-              className="scroll-mt-24 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80 space-y-3"
+              className="scroll-mt-24 rounded-xl border border-sky-200/90 dark:border-sky-800/60 bg-sky-50/85 dark:bg-sky-950/25 p-6 space-y-5"
             >
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Languages className="w-4 h-4 ml-accent-text shrink-0" />
-                  <span className="text-xs font-display font-bold text-slate-900 dark:text-white">
+              <div className="flex flex-wrap items-start justify-between gap-2 pb-4 border-b border-sky-200/70 dark:border-sky-800/40">
+                <div>
+                  <div className="flex items-center gap-2.5 mb-1">
+                    <Languages className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" />
+                    <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
+                      {en ? '2. Website Language & Storage Mode' : '2. Bahasa Website & Mode Penyimpanan'}
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
                     {en
-                      ? 'Website Language (SEO hreflang, JSON-LD, Navigation & AdSense Pages)'
-                      : 'Bahasa Website (Berdampak ke hreflang, JSON-LD, Navigasi & Halaman Syarat AdSense)'}
-                  </span>
+                      ? 'Select the active site language (Indonesian or English) and choose Mode A (GitHub Repo) or Mode B (Cloudflare D1).'
+                      : 'Pilih bahasa antarmuka situs (Indonesia atau Inggris) serta pilih Mode A (GitHub Repo) atau Mode B (Cloudflare D1).'}
+                  </p>
                 </div>
                 <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
                   site.language = &quot;{cfgDraft.site.language}&quot;
@@ -992,8 +1414,8 @@ export function AdminDashboard({
                   onClick={() => handleChangeLanguage('id-ID')}
                   className={`p-3.5 rounded-xl border text-left transition-colors ${
                     cfgDraft.site.language !== 'en-US'
-                      ? 'ml-accent-border ml-accent-soft-bg ring-1 ring-[var(--ml-accent)]'
-                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/60 hover:border-slate-300 dark:hover:border-slate-700'
+                      ? 'ml-accent-border bg-white dark:bg-slate-900 ring-2 ring-[var(--ml-accent)]'
+                      : 'border-sky-200/80 dark:border-slate-800 bg-white/85 dark:bg-slate-900/75 hover:border-sky-300 dark:hover:border-slate-700'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -1016,8 +1438,8 @@ export function AdminDashboard({
                   onClick={() => handleChangeLanguage('en-US')}
                   className={`p-3.5 rounded-xl border text-left transition-colors ${
                     cfgDraft.site.language === 'en-US'
-                      ? 'ml-accent-border ml-accent-soft-bg ring-1 ring-[var(--ml-accent)]'
-                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/60 hover:border-slate-300 dark:hover:border-slate-700'
+                      ? 'ml-accent-border bg-white dark:bg-slate-900 ring-2 ring-[var(--ml-accent)]'
+                      : 'border-sky-200/80 dark:border-slate-800 bg-white/85 dark:bg-slate-900/75 hover:border-sky-300 dark:hover:border-slate-700'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -1035,54 +1457,90 @@ export function AdminDashboard({
                   </p>
                 </button>
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setCfgDraft((p) => ({ ...p, storageMode: 'github' }))}
-                className={`p-4 rounded-xl border text-left transition-colors ${
-                  cfgDraft.storageMode === 'github'
-                    ? 'ml-accent-border ml-accent-soft-bg'
-                    : 'border-slate-200 dark:border-slate-800'
-                }`}
-              >
-                <p className="text-sm font-display font-bold text-slate-900 dark:text-white">
-                  Mode A — GitHub Repo Only
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setCfgDraft((p) => ({ ...p, storageMode: 'github' }))}
+                  className={`p-4 rounded-xl border text-left transition-colors ${
+                    cfgDraft.storageMode === 'github'
+                      ? 'ml-accent-border bg-white dark:bg-slate-900 ring-2 ring-[var(--ml-accent)]'
+                      : 'border-sky-200/80 dark:border-slate-800 bg-white/85 dark:bg-slate-900/75 hover:border-sky-300 dark:hover:border-slate-700'
+                  }`}
+                >
+                  <p className="text-sm font-display font-bold text-slate-900 dark:text-white">
+                    Mode A — GitHub Repo Only
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    {en
+                      ? 'Zero Database. Markdown & WebP stored directly in your GitHub repository.'
+                      : 'Zero Database. Markdown & WebP disimpan langsung ke repository GitHub.'}
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setCfgDraft((p) => ({ ...p, storageMode: 'd1' }))}
+                  className={`p-4 rounded-xl border text-left transition-colors ${
+                    cfgDraft.storageMode === 'd1'
+                      ? 'ml-accent-border bg-white dark:bg-slate-900 ring-2 ring-[var(--ml-accent)]'
+                      : 'border-sky-200/80 dark:border-slate-800 bg-white/85 dark:bg-slate-900/75 hover:border-sky-300 dark:hover:border-slate-700'
+                  }`}
+                >
+                  <p className="text-sm font-display font-bold text-slate-900 dark:text-white">
+                    Mode B — Cloudflare D1 + Worker
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    {en
+                      ? 'Managed SQLite database, live crawler bot stats, and WebP image API.'
+                      : 'Database SQLite terkelola, statistik bot crawler live, dan API gambar WebP.'}
+                  </p>
+                </button>
+              </div>
+            </section>
+
+            {/* 3. BRAND & LOGO — Violet Surface */}
+            <section
+              id="cfg-brand-logo"
+              className="scroll-mt-24 rounded-xl border border-violet-200/90 dark:border-violet-800/60 bg-violet-50/80 dark:bg-violet-950/25 p-6 space-y-5"
+            >
+              <div className="pb-4 border-b border-violet-200/70 dark:border-violet-800/40">
+                <div className="flex items-center gap-2.5 mb-1">
+                  <Sparkles className="w-5 h-5 text-violet-600 dark:text-violet-400 shrink-0" />
+                  <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
+                    {en ? '3. Brand Identity, Header Logo & Pagination' : '3. Brand, Logo Header & Paginasi'}
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400">
                   {en
-                    ? 'Zero Database. Markdown & WebP stored directly in your GitHub repository.'
-                    : 'Zero Database. Markdown & WebP disimpan langsung ke repository GitHub.'}
+                    ? 'Configure header logo text, SEO site title, author name, pagination, and CSS logo typography.'
+                    : 'Atur teks logo header atas, nama situs untuk SEO/tab browser, nama penulis, paginasi, dan gaya logo CSS.'}
                 </p>
-              </button>
+              </div>
 
-              <button
-                type="button"
-                onClick={() => setCfgDraft((p) => ({ ...p, storageMode: 'd1' }))}
-                className={`p-4 rounded-xl border text-left transition-colors ${
-                  cfgDraft.storageMode === 'd1'
-                    ? 'ml-accent-border ml-accent-soft-bg'
-                    : 'border-slate-200 dark:border-slate-800'
-                }`}
-              >
-                <p className="text-sm font-display font-bold text-slate-900 dark:text-white">
-                  Mode B — Cloudflare D1 + Worker
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  {en
-                    ? 'Managed SQLite database, live crawler bot stats, and WebP image API.'
-                    : 'Database SQLite terkelola, statistik bot crawler live, dan API gambar WebP.'}
-                </p>
-              </button>
-            </div>
-
-            <div id="cfg-brand-logo" className="scroll-mt-24 grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
-                <label className="block text-xs font-semibold mb-1">
-                  {en ? 'Site Title (Brand & Hero Headline)' : 'Judul Situs (Brand & Judul Beranda)'}
+                <label htmlFor="logo-text-input" className="block text-xs font-semibold mb-1">
+                  {en ? 'Header Logo Text' : 'Teks Logo Header'}
                 </label>
                 <input
+                  id="logo-text-input"
+                  type="text"
+                  value={cfgDraft.site.logoText}
+                  onChange={(e) => handleLiveSiteAppearance({ logoText: e.target.value })}
+                  placeholder="Mind Log"
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  {en ? 'Shown only in top navbar logo.' : 'Tampil khusus di logo header atas.'}
+                </p>
+              </div>
+              <div>
+                <label htmlFor="site-title-input" className="block text-xs font-semibold mb-1">
+                  {en ? 'Site Name (SEO & Browser Tab)' : 'Nama Situs (SEO & Tab Browser)'}
+                </label>
+                <input
+                  id="site-title-input"
                   type="text"
                   value={cfgDraft.site.title}
                   onChange={(e) => handleLiveSiteAppearance({ title: e.target.value })}
@@ -1126,7 +1584,7 @@ export function AdminDashboard({
               </div>
 
               {/* Pengaturan Gaya Logo CSS + Slogan Logo + Pratinjau Live */}
-              <div className="sm:col-span-3 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
+              <div className="sm:col-span-2 lg:col-span-4 pt-4 border-t border-violet-200/70 dark:border-violet-800/40 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                   <div className="space-y-3">
                     <div>
@@ -1170,7 +1628,7 @@ export function AdminDashboard({
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 ml-canvas space-y-2">
+                  <div className="p-4 rounded-xl border border-violet-200/80 dark:border-slate-800 ml-canvas space-y-2">
                     <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                       Pratinjau Live Logo Header ({isDark ? 'BG Gelap' : 'BG Putih'})
                     </span>
@@ -1184,7 +1642,7 @@ export function AdminDashboard({
                       >
                         <span className="ml-logo-wordmark">
                           <span className="ml-logo-text">
-                            {(cfgDraft.site.title || '').trim() || 'Mind Log'}
+                            {(cfgDraft.site.logoText || '').trim() || 'Mind Log'}
                           </span>
                         </span>
                         {cfgDraft.site.logoSlogan.trim() && (
@@ -1197,23 +1655,69 @@ export function AdminDashboard({
                   </div>
                 </div>
               </div>
+              </div>
+            </section>
 
-              <div id="cfg-hero-footer" className="sm:col-span-3 scroll-mt-24">
-                <label className="block text-xs font-semibold mb-1">
+            {/* 4. HERO & FOOTER — Emerald Surface */}
+            <section
+              id="cfg-hero-footer"
+              className="scroll-mt-24 rounded-xl border border-emerald-200/90 dark:border-emerald-800/60 bg-emerald-50/80 dark:bg-emerald-950/25 p-6 space-y-5"
+            >
+              <div className="pb-4 border-b border-emerald-200/70 dark:border-emerald-800/40">
+                <div className="flex items-center gap-2.5 mb-1">
+                  <LayoutTemplate className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
+                    {en ? '4. Frontpage Hero & Footer Settings' : '4. Hero Beranda & Footer'}
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400">
                   {en
-                    ? 'Site Description (Frontpage Subtitle & Default SEO)'
-                    : 'Deskripsi Situs (Subjudul Beranda & SEO Default)'}
-                </label>
-                <input
-                  type="text"
-                  value={cfgDraft.site.description}
-                  onChange={(e) => handleLiveSiteAppearance({ description: e.target.value })}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                />
+                    ? 'Set the frontpage H1 headline (independent from header logo), site description, optional eyebrow line, copyright, and WhatsApp link.'
+                    : 'Atur judul H1 halaman depan (terpisah dari logo header), deskripsi situs, baris info hero, hak cipta footer, dan link WhatsApp.'}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="hero-title-input" className="block text-xs font-semibold mb-1">
+                    {en
+                      ? 'Frontpage H1 Heading (Separate from Header Logo)'
+                      : 'Judul Utama Beranda / H1 Frontpage (Terpisah dari Logo Header)'}
+                  </label>
+                  <input
+                    id="hero-title-input"
+                    type="text"
+                    value={cfgDraft.site.heroTitle}
+                    onChange={(e) => handleLiveSiteAppearance({ heroTitle: e.target.value })}
+                    placeholder={
+                      en ? 'Developer Notes & Thinking Space' : 'Catatan Developer & Ruang Pikir'
+                    }
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    {en
+                      ? 'Displayed as the main H1 headline on the frontpage, independent from the header logo.'
+                      : 'Ditampilkan sebagai H1 utama di halaman depan (frontpage), terpisah dari sumber input logo header.'}
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold mb-1">
+                    {en
+                      ? 'Site Description (Frontpage Subtitle & Default SEO)'
+                      : 'Deskripsi Situs (Subjudul Beranda & SEO Default)'}
+                  </label>
+                  <input
+                    type="text"
+                    value={cfgDraft.site.description}
+                    onChange={(e) => handleLiveSiteAppearance({ description: e.target.value })}
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
               </div>
 
               {/* Pengaturan Baris Info Hero Beranda (Eyebrow di atas judul utama) */}
-              <div className="sm:col-span-3 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/80 space-y-3">
+              <div className="p-4 rounded-xl border border-emerald-200/80 dark:border-emerald-800/50 bg-white/90 dark:bg-slate-900/85 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
                     <input
@@ -1276,52 +1780,72 @@ export function AdminDashboard({
                 </div>
               </div>
 
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold mb-1">
-                  Footer Copyright (Tahun Otomatis)
-                </label>
-                <input
-                  type="text"
-                  value={cfgDraft.site.footerCopyright}
-                  onChange={(e) =>
-                    setCfgDraft((p) => ({
-                      ...p,
-                      site: { ...p.site, footerCopyright: e.target.value },
-                    }))
-                  }
-                  placeholder="Pak Proyek"
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                />
-                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                  Pratinjau: <span className="font-medium">{formatFooterCopyright(cfgDraft.site.footerCopyright)}</span> (gunakan <code className="font-mono">{'{year}'}</code> bila ingin mengatur posisi tahun secara khusus).
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold mb-1">
+                    Footer Copyright (Tahun Otomatis)
+                  </label>
+                  <input
+                    type="text"
+                    value={cfgDraft.site.footerCopyright}
+                    onChange={(e) =>
+                      setCfgDraft((p) => ({
+                        ...p,
+                        site: { ...p.site, footerCopyright: e.target.value },
+                      }))
+                    }
+                    placeholder="Pak Proyek"
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    Pratinjau: <span className="font-medium">{formatFooterCopyright(cfgDraft.site.footerCopyright)}</span> (gunakan <code className="font-mono">{'{year}'}</code> bila ingin mengatur posisi tahun secara khusus).
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold mb-1">
+                    Nomor WhatsApp / Link wa.me (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={cfgDraft.site.footerWhatsapp}
+                    onChange={(e) =>
+                      setCfgDraft((p) => ({
+                        ...p,
+                        site: { ...p.site, footerWhatsapp: e.target.value },
+                      }))
+                    }
+                    placeholder="+628986886061"
+                    className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                    {buildWaMeUrl(cfgDraft.site.footerWhatsapp)
+                      ? `Link: ${buildWaMeUrl(cfgDraft.site.footerWhatsapp)}`
+                      : 'Kosongkan jika tidak ingin menampilkan tautan WhatsApp.'}
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* 5. REPO & PASSWORD — Amber Surface */}
+            <section
+              id="cfg-backend-security"
+              className="scroll-mt-24 rounded-xl border border-amber-200/90 dark:border-amber-800/60 bg-amber-50/85 dark:bg-amber-950/25 p-6 space-y-5"
+            >
+              <div className="pb-4 border-b border-amber-200/70 dark:border-amber-800/40">
+                <div className="flex items-center gap-2.5 mb-1">
+                  <Lock className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
+                    {en ? '5. Repository / Worker & Editor Room Security' : '5. Repository / Worker & Password Editor Room'}
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  {en
+                    ? 'Configure your GitHub repo or Cloudflare Worker connection, update the local Editor Room passphrase, and save settings.'
+                    : 'Atur koneksi repo GitHub atau Cloudflare Worker, ganti password login lokal, lalu simpan pengaturan.'}
                 </p>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold mb-1">
-                  Nomor WhatsApp / Link wa.me (Opsional)
-                </label>
-                <input
-                  type="text"
-                  value={cfgDraft.site.footerWhatsapp}
-                  onChange={(e) =>
-                    setCfgDraft((p) => ({
-                      ...p,
-                      site: { ...p.site, footerWhatsapp: e.target.value },
-                    }))
-                  }
-                  placeholder="+628986886061"
-                  className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                />
-                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                  {buildWaMeUrl(cfgDraft.site.footerWhatsapp)
-                    ? `Link: ${buildWaMeUrl(cfgDraft.site.footerWhatsapp)}`
-                    : 'Kosongkan jika tidak ingin menampilkan tautan WhatsApp.'}
-                </p>
-              </div>
-            </div>
-
-            <div id="cfg-backend-security" className="scroll-mt-24 space-y-6 pt-2 border-t border-slate-200 dark:border-slate-800">
             {cfgDraft.storageMode === 'github' ? (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
@@ -1387,7 +1911,7 @@ export function AdminDashboard({
               </div>
             )}
 
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+            <div className="pt-4 border-t border-amber-200/70 dark:border-amber-800/40 space-y-2">
               <label className="block text-xs font-semibold">
                 Ubah Password Editor Room Lokal (Opsional, PBKDF2 210k iterasi, min. 8 karakter)
               </label>
@@ -1398,7 +1922,7 @@ export function AdminDashboard({
                 placeholder="Kosongkan jika tidak ingin mengganti password..."
                 className="w-full max-w-md px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
               />
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="text-[11px] text-slate-600 dark:text-slate-400">
                 Untuk produksi publik, utamakan login dengan GitHub Fine-Grained PAT (Mode A) atau ADMIN_SECRET acak &gt;= 32 karakter + ALLOWED_ORIGIN spesifik (Mode B).
               </p>
             </div>
@@ -1410,7 +1934,7 @@ export function AdminDashboard({
                     type="button"
                     disabled={syncingSeo}
                     onClick={handleSyncSeoToGitHub}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-amber-300 dark:border-slate-700 bg-white/90 dark:bg-slate-900 hover:bg-white dark:hover:bg-slate-800"
                   >
                     <Globe className="w-3.5 h-3.5 ml-accent-text" />
                     <span>{syncingSeo ? 'Mengunggah...' : 'Commit sitemap.xml ke GitHub'}</span>
@@ -1423,7 +1947,7 @@ export function AdminDashboard({
                     clearRuntimeConfigOverride();
                     window.location.reload();
                   }}
-                  className="px-3 py-2 text-xs font-medium text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                  className="px-3 py-2 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 >
                   {en ? 'Reset to default config.js' : 'Reset ke config.js bawaan'}
                 </button>
@@ -1436,36 +1960,74 @@ export function AdminDashboard({
                 {en ? 'Save Settings' : 'Simpan Pengaturan'}
               </button>
             </div>
-            </div>
+            </section>
           </form>
 
-          {/* Export config.js helper */}
+          {/* 6. SALIN CONFIG.JS — Cool Slate Surface */}
           <section
             id="cfg-export"
-            className="scroll-mt-24 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden"
+            className="scroll-mt-24 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100/95 dark:bg-slate-900/90 overflow-hidden"
           >
-            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                {en ? 'Copy to ' : 'Salin ke '}
-                <code className="font-mono">public/config.js</code>
-                {en ? ' for permanent deployment' : ' untuk deploy permanen'}
-              </span>
+            <div className="px-6 py-4 border-b border-slate-300/80 dark:border-slate-700/80 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <Copy className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" />
+                <span className="text-sm font-display font-bold text-slate-900 dark:text-white">
+                  {en ? '6. Copy to ' : '6. Salin ke '}
+                  <code className="font-mono text-xs">public/config.js</code>
+                  {en ? ' for permanent deployment' : ' untuk deploy permanen'}
+                </span>
+              </div>
               <button
                 type="button"
                 onClick={handleCopyConfigJs}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700"
               >
                 {copiedConfig ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copiedConfig ? (en ? 'Copied' : 'Tersalin') : en ? 'Copy config.js' : 'Salin config.js'}</span>
               </button>
             </div>
-            <pre className="p-4 text-xs font-mono text-slate-800 dark:text-slate-200 overflow-x-auto bg-slate-50 dark:bg-[#0B1120]">
+            <pre className="p-5 text-xs font-mono text-slate-800 dark:text-slate-200 overflow-x-auto bg-white dark:bg-[#0B1120]">
               {exportConfigJsContent(cfgDraft)}
             </pre>
           </section>
 
+          {/* 7. ADSENSE & LEGAL — Cyan Surface */}
+          <section
+            id="cfg-adsense-legal"
+            className="scroll-mt-24 rounded-xl border border-cyan-200/90 dark:border-cyan-800/60 bg-cyan-50/80 dark:bg-cyan-950/25 p-6 space-y-5"
+          >
+            <div className="pb-4 border-b border-cyan-200/70 dark:border-cyan-800/40">
+              <div className="flex items-center gap-2.5 mb-1">
+                <FileCheck2 className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0" />
+                <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
+                  7. AdSense &amp; Legal Compliance
+                </h3>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                {en
+                  ? 'Manage Google AdSense Publisher ID, ads.txt, Cookie Consent banner, and mandatory legal pages (About, Privacy, Terms, Disclaimer, Contact).'
+                  : 'Kelola Google AdSense Publisher ID, file ads.txt, banner izin cookie, dan halaman legal wajib (Tentang, Privasi, Ketentuan, Disclaimer, Kontak).'}
+              </p>
+            </div>
+
+            <AdSenseComplianceTab
+              config={config}
+              notes={notes}
+              session={session}
+              storage={storage}
+              onSaveAdsenseConfig={(nextAdsense) => {
+                const updated = saveRuntimeConfigOverride({ adsense: nextAdsense });
+                setCfgDraft(updated);
+                onConfigChanged(updated);
+              }}
+              onOpenLegalPage={onOpenLegalPage}
+            />
+          </section>
+
           {/* Bottom Config Parts Shortcut Menu */}
           {renderSettingsShortcutBar('bottom')}
+            </>
+          )}
         </div>
       )}
     </main>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { isEnglishLang } from '../lib/i18n';
+import { buildPageHref, isPlainSpaClick } from '../lib/seo';
 import type { SiteLanguage } from '../types/note';
 
 const CONSENT_KEY = 'mindlog_cookie_consent_v1';
@@ -8,6 +9,7 @@ interface CookieConsentBannerProps {
   enabled: boolean;
   siteTitle: string;
   language?: SiteLanguage;
+  baseUrl?: string;
   onOpenPrivacy: () => void;
 }
 
@@ -15,10 +17,12 @@ export function CookieConsentBanner({
   enabled,
   siteTitle,
   language = 'id-ID',
+  baseUrl,
   onOpenPrivacy,
 }: CookieConsentBannerProps) {
   const [visible, setVisible] = useState(false);
   const en = isEnglishLang(language);
+  const privacyHref = buildPageHref('privacy', baseUrl);
 
   useEffect(() => {
     if (!enabled) {
@@ -55,25 +59,35 @@ export function CookieConsentBanner({
         {en ? (
           <>
             <strong>{siteTitle}</strong> uses local storage &amp; cookies for display preferences and relevant ad delivery. View our{' '}
-            <button
-              type="button"
-              onClick={onOpenPrivacy}
+            <a
+              href={privacyHref}
+              onClick={(e) => {
+                if (isPlainSpaClick(e)) {
+                  e.preventDefault();
+                  onOpenPrivacy();
+                }
+              }}
               className="font-semibold ml-accent-text underline underline-offset-2"
             >
               Privacy Policy
-            </button>
+            </a>
             .
           </>
         ) : (
           <>
             <strong>{siteTitle}</strong> menggunakan penyimpanan lokal &amp; cookie untuk preferensi tampilan serta penayangan iklan yang relevan. Lihat{' '}
-            <button
-              type="button"
-              onClick={onOpenPrivacy}
+            <a
+              href={privacyHref}
+              onClick={(e) => {
+                if (isPlainSpaClick(e)) {
+                  e.preventDefault();
+                  onOpenPrivacy();
+                }
+              }}
               className="font-semibold ml-accent-text underline underline-offset-2"
             >
               Kebijakan Privasi
-            </button>
+            </a>
             .
           </>
         )}

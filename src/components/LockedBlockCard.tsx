@@ -19,6 +19,13 @@ export function LockedBlockCard({ block, language = 'id-ID' }: LockedBlockCardPr
   const [copied, setCopied] = useState(false);
 
   const en = isEnglishLang(language);
+  const rawHint = (block.hint || '').trim();
+  const displayHint =
+    !rawHint || rawHint === 'Kredensial / Bagian Sensitif'
+      ? en
+        ? 'Locked Section'
+        : 'Bagian Terkunci'
+      : rawHint;
 
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -72,7 +79,7 @@ export function LockedBlockCard({ block, language = 'id-ID' }: LockedBlockCardPr
     const safeHtml = renderSafeMarkdownHtml(decryptedText);
     return (
       <section
-        aria-label={en ? `Unlocked content: ${block.hint}` : `Konten terbuka: ${block.hint}`}
+        aria-label={en ? `Unlocked content: ${displayHint}` : `Konten terbuka: ${displayHint}`}
         className="my-6 rounded-xl border border-emerald-300/80 dark:border-emerald-700/60 bg-emerald-50/40 dark:bg-emerald-950/20 p-5 sm:p-6"
       >
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-emerald-200/70 dark:border-emerald-800/60">
@@ -80,12 +87,10 @@ export function LockedBlockCard({ block, language = 'id-ID' }: LockedBlockCardPr
             <LockOpen className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
             <div className="min-w-0">
               <p className="text-sm font-semibold text-emerald-950 dark:text-emerald-200 truncate">
-                {block.hint}
+                {displayHint}
               </p>
               <p className="text-xs text-emerald-700 dark:text-emerald-400">
-                {en
-                  ? 'Unlocked in browser memory (AES-GCM 256-bit)'
-                  : 'Terbuka di memori browser (AES-GCM 256-bit)'}
+                {en ? 'Unlocked in browser' : 'Terbuka sementara di browser'}
               </p>
             </div>
           </div>
@@ -120,22 +125,17 @@ export function LockedBlockCard({ block, language = 'id-ID' }: LockedBlockCardPr
 
   return (
     <section
-      aria-label={en ? `Locked section: ${block.hint}` : `Bagian terkunci: ${block.hint}`}
+      aria-label={en ? `Locked section: ${displayHint}` : `Bagian terkunci: ${displayHint}`}
       className="my-6 rounded-xl border border-amber-300/80 dark:border-amber-700/60 bg-amber-50/50 dark:bg-amber-950/20 p-5 sm:p-6"
     >
-      <div className="flex items-start gap-3 mb-4">
+      <div className="flex items-center gap-3 mb-4">
         <div className="w-10 h-10 rounded-lg bg-amber-100 dark:bg-amber-900/50 border border-amber-200 dark:border-amber-800 flex items-center justify-center shrink-0">
           <Lock className="w-5 h-5 text-amber-700 dark:text-amber-400" />
         </div>
         <div className="min-w-0">
           <h3 className="text-sm font-display font-semibold text-slate-900 dark:text-slate-100">
-            {block.hint}
+            {displayHint}
           </h3>
-          <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-            {en
-              ? 'Locally encrypted section (PBKDF2 + AES-GCM 256-bit) · Excluded from search index'
-              : 'Bagian terenkripsi lokal (PBKDF2 + AES-GCM 256-bit) · Tidak diindeks mesin pencari'}
-          </p>
         </div>
       </div>
 

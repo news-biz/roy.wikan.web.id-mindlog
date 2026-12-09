@@ -125,16 +125,97 @@ export function calculateReadingTime(contentMd: string): number {
   return Math.max(1, Math.ceil(words / 200));
 }
 
+export const RESERVED_SEO_SLUGS = new Set([
+  'admin',
+  'api',
+  'note',
+  'notes',
+  'tags',
+  'guide',
+  'seo',
+  'about',
+  'privacy',
+  'terms',
+  'disclaimer',
+  'contact',
+  'assets',
+  'sitemap.xml',
+  'robots.txt',
+  'ads.txt',
+]);
+
 export function slugifyTitle(title: string): string {
-  return title
+  const cleaned = title
     .toLowerCase()
-    .normalize('NFD')
+    .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9\s-]/g, '')
-    .trim()
-    .replace(/\s+/g, '-')
+    .replace(/[^a-z0-9]+/g, '-')
     .replace(/-+/g, '-')
-    .slice(0, 80);
+    .replace(/^-+|-+$/g, '');
+
+  if (cleaned.length <= 80) return cleaned;
+  const sliced = cleaned.slice(0, 80);
+  const lastHyphen = sliced.lastIndexOf('-');
+  if (lastHyphen >= 40) {
+    return sliced.slice(0, lastHyphen).replace(/-+$/g, '');
+  }
+  return sliced.replace(/-+$/g, '');
+}
+
+export function sanitizeSlug(raw: string): string {
+  const stripped = raw
+    .trim()
+    .replace(/^https?:\/\/[^/]+/i, '')
+    .replace(/^\/?(?:note\/)?/i, '')
+    .replace(/[?#].*$/, '');
+  return slugifyTitle(stripped);
+}
+
+export function isValidSeoSlug(slug: string): boolean {
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) && slug.length <= 100 && !RESERVED_SEO_SLUGS.has(slug);
+}
+
+function isSafeThumbnailSrc(src: string): boolean {
+  const trimmed = src.trim();
+  if (!trimmed) return false;
+  return /^(?:https?:\/\/|\/|\.\/|data:image\/(?:webp|png|jpeg|jpg|gif);base64,)/i.test(trimmed);
+}
+
+/**
+ * Mengambil gambar pertama dari segmen Markdown PUBLIK di dalam artikel
+ * (blok terenkripsi :::locked::: diabaikan agar tidak pernah bocor ke thumbnail beranda).
+ */
+export function extractFirstPublicImage(contentMd: string): string | null {
+  if (!contentMd) return null;
+  const publicMd = splitContentSegments(contentMd)
+    .filter((seg) => seg.type === 'markdown')
+    .map((seg) => seg.content)
+    .join('\n');
+
+  // 1. Cek sintaks Markdown: ![alt](url "title") atau ![alt](<url>)
+  const mdImgRegex = /!\[[^\]]*\]\(\s*<?([^\s)>"]+)>?(?:\s+["'][^"']*["'])?\s*\)/g;
+  let match: RegExpExecArray | null;
+  while ((match = mdImgRegex.exec(publicMd)) !== null) {
+    const candidate = (match[1] || '').trim();
+    if (isSafeThumbnailSrc(candidate)) return candidate;
+  }
+
+  // 2. Cek tag HTML <img> langsung di dalam Markdown
+  const htmlImgRegex = /<img\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi;
+  while ((match = htmlImgRegex.exec(publicMd)) !== null) {
+    const candidate = (match[1] || '').trim();
+    if (isSafeThumbnailSrc(candidate)) return candidate;
+  }
+
+  return null;
+}
+
+export function extractNoteThumbnail(note: Pick<Note, 'coverImage' | 'contentMd'>): string | null {
+  const inlineImg = extractFirstPublicImage(note.contentMd);
+  if (inlineImg) return inlineImg;
+  const cover = note.coverImage?.trim();
+  if (cover && isSafeThumbnailSrc(cover)) return cover;
+  return null;
 }
 
 /**

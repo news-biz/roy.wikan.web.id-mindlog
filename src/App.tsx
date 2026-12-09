@@ -15,42 +15,100 @@ import { syncAdSenseHeadTags } from './lib/adsense';
 import { buildWaMeUrl, formatFooterCopyright, getRuntimeConfig } from './lib/config';
 import { isEnglishLang } from './lib/i18n';
 import { applyPaletteToDocument, applyThemeBackgroundMode } from './lib/palettes';
-import { applyAutoSeo, type SeoViewType } from './lib/seo';
+import {
+  applyAutoSeo,
+  buildNotePublicUrl,
+  buildPageHref,
+  buildPagePublicUrl,
+  isPlainSpaClick,
+  type SeoViewType,
+} from './lib/seo';
 import { StorageAdapter } from './lib/storage/adapter';
 import type { AdminSession, DevLogConfig, Note } from './types/note';
 
 const SESSION_KEY = 'devlog_admin_session_v1';
+const FONT_SCALE_KEY = 'devlog_font_scale';
+const FONT_SCALE_STEPS = [100, 115, 130, 145] as const;
+const PATH_VIEW_ROUTES = new Set<ActiveRoute>([
+  'guide',
+  'seo',
+  'tags',
+  'about',
+  'privacy',
+  'terms',
+  'disclaimer',
+  'contact',
+  'admin',
+]);
 
-function readInitialRoute(): { route: ActiveRoute; slug: string | null } {
-  if (typeof window === 'undefined') return { route: 'home', slug: null };
+function readStoredFontScale(): number {
+  if (typeof window === 'undefined') return 100;
+  try {
+    const val = Number(window.localStorage.getItem(FONT_SCALE_KEY));
+    if (FONT_SCALE_STEPS.includes(val as (typeof FONT_SCALE_STEPS)[number])) {
+      return val;
+    }
+  } catch {
+    // ignore
+  }
+  return 100;
+}
+
+function resolveBasePathPrefix(baseUrl?: string): string {
+  if (baseUrl) {
+    try {
+      const parsed = new URL(baseUrl, typeof window !== 'undefined' ? window.location.origin : 'https://example.com');
+      const p = parsed.pathname.replace(/\/+$/, '');
+      if (p && p !== '/') return p;
+    } catch {
+      // ignore
+    }
+  }
+  if (typeof window !== 'undefined' && window.location.hostname.endsWith('github.io')) {
+    const firstSeg = window.location.pathname.split('/').filter(Boolean)[0];
+    if (firstSeg && firstSeg !== 'note' && !PATH_VIEW_ROUTES.has(firstSeg as ActiveRoute)) {
+      return `/${firstSeg}`;
+    }
+  }
+  return '';
+}
+
+function readInitialRoute(): { route: ActiveRoute; slug: string | null; tag: string } {
+  if (typeof window === 'undefined') return { route: 'home', slug: null, tag: '' };
+
   const params = new URLSearchParams(window.location.search);
+  const tagParam = params.get('tag') || '';
+
+  // 1. Clean path URLs: /note/:slug atau /:route
+  let pathname = window.location.pathname.replace(/\/+$/, '') || '/';
+  const basePrefix = resolveBasePathPrefix();
+  if (basePrefix && pathname.startsWith(basePrefix)) {
+    pathname = pathname.slice(basePrefix.length) || '/';
+  }
+
+  const noteMatch = pathname.match(/^\/note\/([^/?#]+)$/);
+  if (noteMatch?.[1]) {
+    return { route: 'note', slug: decodeURIComponent(noteMatch[1]), tag: '' };
+  }
+
+  const singleSeg = pathname.replace(/^\/+/, '');
+  if (PATH_VIEW_ROUTES.has(singleSeg as ActiveRoute)) {
+    return { route: singleSeg as ActiveRoute, slug: null, tag: '' };
+  }
+
+  // 2. Fallback kompatibilitas untuk tautan query-string lama (?note=, ?view=, ?admin=1)
   const noteSlug = params.get('note');
-  if (noteSlug) return { route: 'note', slug: noteSlug };
+  if (noteSlug) return { route: 'note', slug: noteSlug, tag: '' };
 
   const viewParam = params.get('view');
-  if (
-    viewParam === 'guide' ||
-    viewParam === 'seo' ||
-    viewParam === 'tags' ||
-    viewParam === 'about' ||
-    viewParam === 'privacy' ||
-    viewParam === 'terms' ||
-    viewParam === 'disclaimer' ||
-    viewParam === 'contact'
-  ) {
-    return { route: viewParam, slug: null };
+  if (viewParam && PATH_VIEW_ROUTES.has(viewParam as ActiveRoute)) {
+    return { route: viewParam as ActiveRoute, slug: null, tag: '' };
   }
   if (params.get('admin') === '1') {
-    return { route: 'admin', slug: null };
+    return { route: 'admin', slug: null, tag: '' };
   }
 
-  // Dukungan clean URL /note/:slug
-  const pathMatch = window.location.pathname.match(/\/note\/([^/?#]+)/);
-  if (pathMatch?.[1]) {
-    return { route: 'note', slug: decodeURIComponent(pathMatch[1]) };
-  }
-
-  return { route: 'home', slug: null };
+  return { route: 'home', slug: null, tag: tagParam };
 }
 
 function restoreStoredSession(): AdminSession {
@@ -78,7 +136,7 @@ export default function App() {
   const initial = useMemo(() => readInitialRoute(), []);
   const [activeRoute, setActiveRoute] = useState<ActiveRoute>(initial.route);
   const [activeSlug, setActiveSlug] = useState<string | null>(initial.slug);
-  const [selectedTag, setSelectedTag] = useState('');
+  const [selectedTag, setSelectedTag] = useState(initial.tag);
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [pendingEditNote, setPendingEditNote] = useState<Note | null>(null);
   const [jsonLd, setJsonLd] = useState<Record<string, unknown>>({});
@@ -87,6 +145,35 @@ export default function App() {
     if (typeof document === 'undefined') return false;
     return document.documentElement.classList.contains('dark');
   });
+
+  const [fontScale, setFontScale] = useState<number>(() => readStoredFontScale());
+
+  useEffect(() => {
+    document.documentElement.style.fontSize = `${fontScale}%`;
+    try {
+      window.localStorage.setItem(FONT_SCALE_KEY, String(fontScale));
+    } catch {
+      // ignore
+    }
+  }, [fontScale]);
+
+  const handleIncreaseFontScale = useCallback(() => {
+    setFontScale((prev) => {
+      const idx = FONT_SCALE_STEPS.indexOf(prev as (typeof FONT_SCALE_STEPS)[number]);
+      if (idx === -1 || idx === FONT_SCALE_STEPS.length - 1) {
+        return FONT_SCALE_STEPS[0];
+      }
+      return FONT_SCALE_STEPS[idx + 1];
+    });
+  }, []);
+
+  const handleDecreaseFontScale = useCallback(() => {
+    setFontScale((prev) => {
+      const idx = FONT_SCALE_STEPS.indexOf(prev as (typeof FONT_SCALE_STEPS)[number]);
+      if (idx <= 0) return FONT_SCALE_STEPS[0];
+      return FONT_SCALE_STEPS[idx - 1];
+    });
+  }, []);
 
   useEffect(() => {
     applyPaletteToDocument(config.site.palette);
@@ -123,6 +210,7 @@ export default function App() {
       const next = readInitialRoute();
       setActiveRoute(next.route);
       setActiveSlug(next.slug);
+      setSelectedTag(next.tag);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -141,60 +229,73 @@ export default function App() {
   const en = isEnglishLang(config.site.language);
 
   const pageShareMeta = useMemo(() => {
-    const base =
-      config.site.baseUrl || (typeof window !== 'undefined' ? window.location.origin : '');
+    const base = (
+      config.site.baseUrl || (typeof window !== 'undefined' ? window.location.origin : '')
+    ).replace(/\/+$/, '');
     const titlePrefix = config.site.title || 'Mind Log';
     switch (activeRoute) {
       case 'tags':
         return {
           title: `${en ? 'Tag Archive' : 'Arsip Tag'} — ${titlePrefix}`,
-          url: `${base}/?view=tags`,
+          url: buildPagePublicUrl(base, 'tags'),
           narrow: false,
         };
       case 'about':
         return {
           title: `${en ? 'About Us' : 'Tentang Kami'} — ${titlePrefix}`,
-          url: `${base}/?view=about`,
+          url: buildPagePublicUrl(base, 'about'),
           narrow: true,
         };
       case 'privacy':
         return {
           title: `${en ? 'Privacy Policy' : 'Kebijakan Privasi'} — ${titlePrefix}`,
-          url: `${base}/?view=privacy`,
+          url: buildPagePublicUrl(base, 'privacy'),
           narrow: true,
         };
       case 'terms':
         return {
           title: `${en ? 'Terms & Conditions' : 'Syarat & Ketentuan'} — ${titlePrefix}`,
-          url: `${base}/?view=terms`,
+          url: buildPagePublicUrl(base, 'terms'),
           narrow: true,
         };
       case 'disclaimer':
-        return { title: `Disclaimer — ${titlePrefix}`, url: `${base}/?view=disclaimer`, narrow: true };
+        return {
+          title: `Disclaimer — ${titlePrefix}`,
+          url: buildPagePublicUrl(base, 'disclaimer'),
+          narrow: true,
+        };
       case 'contact':
         return {
           title: `${en ? 'Contact' : 'Kontak'} — ${titlePrefix}`,
-          url: `${base}/?view=contact`,
+          url: buildPagePublicUrl(base, 'contact'),
           narrow: true,
         };
       case 'guide':
         return {
           title: `${en ? 'Deployment Guide' : 'Panduan Deploy'} — ${titlePrefix}`,
-          url: `${base}/?view=guide`,
+          url: buildPagePublicUrl(base, 'guide'),
           narrow: true,
         };
       case 'seo':
-        return { title: `Sitemap & JSON-LD — ${titlePrefix}`, url: `${base}/?view=seo`, narrow: false };
+        return {
+          title: `Sitemap & JSON-LD — ${titlePrefix}`,
+          url: buildPagePublicUrl(base, 'seo'),
+          narrow: false,
+        };
       case 'note':
         return {
           title: currentNote ? `${currentNote.title} — ${titlePrefix}` : titlePrefix,
-          url: typeof window !== 'undefined' ? window.location.href : `${base}/`,
+          url: currentNote
+            ? buildNotePublicUrl(base, currentNote.slug)
+            : typeof window !== 'undefined'
+            ? window.location.href
+            : `${base}/`,
           narrow: true,
         };
       default:
         return {
           title: `${titlePrefix} — ${config.site.description}`,
-          url: `${base}/`,
+          url: buildPagePublicUrl(base, 'home'),
           narrow: false,
         };
     }
@@ -207,13 +308,14 @@ export default function App() {
     const ld = applyAutoSeo(config, {
       note: currentNote,
       view: seoView,
+      notes: publishedNotes,
     });
     setJsonLd(ld);
 
     const isPublicIndexablePage =
       activeRoute !== 'admin' && !(activeRoute === 'note' && currentNote?.status === 'draft');
     syncAdSenseHeadTags(config, isPublicIndexablePage);
-  }, [config, activeRoute, currentNote]);
+  }, [config, activeRoute, currentNote, publishedNotes]);
 
   // Rekam view saat membuka catatan
   useEffect(() => {
@@ -222,33 +324,27 @@ export default function App() {
     }
   }, [activeRoute, activeSlug, currentNote?.slug]);
 
-  const navigateUrl = (route: ActiveRoute, slug: string | null = null) => {
+  const navigateUrl = (route: ActiveRoute, slug: string | null = null, tagFilter?: string) => {
     setActiveRoute(route);
     setActiveSlug(slug);
 
-    const url = new URL(window.location.href);
-    url.searchParams.delete('note');
-    url.searchParams.delete('view');
-    url.searchParams.delete('admin');
-
+    const basePrefix = resolveBasePathPrefix(config.site.baseUrl);
+    let targetPath = `${basePrefix}/`;
     if (route === 'note' && slug) {
-      url.searchParams.set('note', slug);
-    } else if (
-      route === 'guide' ||
-      route === 'seo' ||
-      route === 'tags' ||
-      route === 'about' ||
-      route === 'privacy' ||
-      route === 'terms' ||
-      route === 'disclaimer' ||
-      route === 'contact'
-    ) {
-      url.searchParams.set('view', route);
-    } else if (route === 'admin') {
-      url.searchParams.set('admin', '1');
+      targetPath = `${basePrefix}/note/${encodeURIComponent(slug.trim())}`;
+    } else if (route !== 'home') {
+      targetPath = `${basePrefix}/${route}`;
     }
 
-    window.history.pushState({}, '', url.toString());
+    const nextUrl = new URL(targetPath, window.location.origin);
+    if (route === 'home') {
+      const nextTag = tagFilter ?? '';
+      setSelectedTag(nextTag);
+      if (nextTag) {
+        nextUrl.searchParams.set('tag', nextTag);
+      }
+    }
+    window.history.pushState({}, '', `${nextUrl.pathname}${nextUrl.search}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -291,13 +387,17 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col ml-canvas text-slate-900 dark:text-slate-100">
       <Navbar
-        siteTitle={config.site.title}
+        logoText={config.site.logoText}
         language={config.site.language}
+        baseUrl={config.site.baseUrl}
         palette={config.site.palette}
         logoStyle={config.site.logoStyle}
         logoSlogan={config.site.logoSlogan}
         activeRoute={activeRoute}
         isAuthenticated={session.authenticated}
+        fontScale={fontScale}
+        onIncreaseFontScale={handleIncreaseFontScale}
+        onDecreaseFontScale={handleDecreaseFontScale}
         onNavigate={(r) => navigateUrl(r)}
         onOpenAdmin={handleOpenAdmin}
       />
@@ -309,7 +409,7 @@ export default function App() {
             notes={publishedNotes}
             loading={loading}
             selectedTag={selectedTag}
-            onSelectTag={setSelectedTag}
+            onSelectTag={(tag) => navigateUrl('home', null, tag)}
             onOpenNote={(slug) => navigateUrl('note', slug)}
             backendLabel={storage.getActiveBackendLabel()}
           />
@@ -319,11 +419,9 @@ export default function App() {
           <TagArchiveView
             notes={publishedNotes}
             language={config.site.language}
+            baseUrl={config.site.baseUrl}
             onOpenNote={(slug) => navigateUrl('note', slug)}
-            onFilterByTag={(tag) => {
-              setSelectedTag(tag);
-              navigateUrl('home');
-            }}
+            onFilterByTag={(tag) => navigateUrl('home', null, tag)}
           />
         )}
 
@@ -357,10 +455,7 @@ export default function App() {
               isAuthenticated={session.authenticated}
               onBack={() => navigateUrl('home')}
               onOpenNote={(slug) => navigateUrl('note', slug)}
-              onSelectTag={(tag) => {
-                setSelectedTag(tag);
-                navigateUrl('home');
-              }}
+              onSelectTag={(tag) => navigateUrl('home', null, tag)}
               onEditNote={(noteToEdit) => {
                 setPendingEditNote(noteToEdit);
                 navigateUrl('admin');
@@ -384,13 +479,18 @@ export default function App() {
                       ? 'The requested note slug does not exist or is still saved as a Draft.'
                       : 'Slug catatan tidak tersedia atau masih berstatus Draft.'}
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => navigateUrl('home')}
-                    className="mt-5 px-4 py-2 text-xs font-semibold rounded-lg bg-slate-900 text-white dark:bg-blue-600"
+                  <a
+                    href={buildPageHref('home', config.site.baseUrl)}
+                    onClick={(e) => {
+                      if (isPlainSpaClick(e)) {
+                        e.preventDefault();
+                        navigateUrl('home');
+                      }
+                    }}
+                    className="inline-block mt-5 px-4 py-2 text-xs font-semibold rounded-lg bg-slate-900 text-white dark:bg-blue-600"
                   >
                     {en ? 'Back to Home' : 'Kembali ke Beranda'}
-                  </button>
+                  </a>
                 </>
               )}
             </main>
@@ -475,61 +575,62 @@ export default function App() {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <button
-                type="button"
-                onClick={() => navigateUrl('about')}
-                className="hover:text-slate-900 dark:hover:text-white transition-colors"
-              >
-                {en ? 'About' : 'Tentang'}
-              </button>
-              <button
-                type="button"
-                onClick={() => navigateUrl('privacy')}
-                className="hover:text-slate-900 dark:hover:text-white transition-colors"
-              >
-                {en ? 'Privacy Policy' : 'Kebijakan Privasi'}
-              </button>
-              <button
-                type="button"
-                onClick={() => navigateUrl('terms')}
-                className="hover:text-slate-900 dark:hover:text-white transition-colors"
-              >
-                {en ? 'Terms & Conditions' : 'Syarat & Ketentuan'}
-              </button>
-              <button
-                type="button"
-                onClick={() => navigateUrl('disclaimer')}
-                className="hover:text-slate-900 dark:hover:text-white transition-colors"
-              >
-                Disclaimer
-              </button>
-              <button
-                type="button"
-                onClick={() => navigateUrl('contact')}
-                className="hover:text-slate-900 dark:hover:text-white transition-colors"
-              >
-                {en ? 'Contact' : 'Kontak'}
-              </button>
-            </div>
+            <nav
+              aria-label={en ? 'Information & legal links' : 'Tautan informasi & legal'}
+              className="flex flex-wrap items-center gap-x-5 gap-y-2"
+            >
+              {(
+                [
+                  { id: 'about', label: en ? 'About' : 'Tentang' },
+                  { id: 'privacy', label: en ? 'Privacy Policy' : 'Kebijakan Privasi' },
+                  { id: 'terms', label: en ? 'Terms & Conditions' : 'Syarat & Ketentuan' },
+                  { id: 'disclaimer', label: 'Disclaimer' },
+                  { id: 'contact', label: en ? 'Contact' : 'Kontak' },
+                ] as const
+              ).map((item) => (
+                <a
+                  key={item.id}
+                  href={buildPageHref(item.id, config.site.baseUrl)}
+                  onClick={(e) => {
+                    if (isPlainSpaClick(e)) {
+                      e.preventDefault();
+                      navigateUrl(item.id);
+                    }
+                  }}
+                  className="hover:text-slate-900 dark:hover:text-white transition-colors"
+                >
+                  {item.label}
+                </a>
+              ))}
+            </nav>
           </div>
 
           <div className="pt-4 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-5">
-              <button
-                type="button"
-                onClick={() => navigateUrl('guide')}
+              <a
+                href={buildPageHref('guide', config.site.baseUrl)}
+                onClick={(e) => {
+                  if (isPlainSpaClick(e)) {
+                    e.preventDefault();
+                    navigateUrl('guide');
+                  }
+                }}
                 className="hover:text-slate-900 dark:hover:text-white transition-colors"
               >
                 {en ? 'Deploy Guide' : 'Panduan Deploy'}
-              </button>
-              <button
-                type="button"
-                onClick={() => navigateUrl('seo')}
+              </a>
+              <a
+                href={buildPageHref('seo', config.site.baseUrl)}
+                onClick={(e) => {
+                  if (isPlainSpaClick(e)) {
+                    e.preventDefault();
+                    navigateUrl('seo');
+                  }
+                }}
                 className="hover:text-slate-900 dark:hover:text-white transition-colors"
               >
                 Sitemap &amp; JSON-LD
-              </button>
+              </a>
             </div>
 
             <button
@@ -557,6 +658,7 @@ export default function App() {
         enabled={config.adsense.enableCookieNotice && activeRoute !== 'admin'}
         siteTitle={config.site.title}
         language={config.site.language}
+        baseUrl={config.site.baseUrl}
         onOpenPrivacy={() => navigateUrl('privacy')}
       />
 

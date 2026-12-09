@@ -5,6 +5,8 @@ window.DEVLOG_CONFIG = {
   "storageMode": "d1",
   "site": {
     "title": "Pak Proyek",
+    "logoText": "Pak Proyek",
+    "heroTitle": "Catatan Developer & Arsip Pekerjaan",
     "description": "Work notes, plans or just rants. Expect some headache all along the lines.",
     "author": "Pak Proyek",
     "baseUrl": "",

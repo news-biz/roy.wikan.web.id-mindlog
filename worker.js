@@ -694,16 +694,16 @@ export default {
       ).all();
 
       const today = new Date().toISOString().split('T')[0];
-      const staticViews = ['about', 'privacy', 'terms', 'disclaimer', 'contact'];
+      const staticViews = ['tags', 'about', 'privacy', 'terms', 'disclaimer', 'contact', 'guide', 'seo'];
       const entries = [
         `  <url><loc>${base}/</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
         ...staticViews.map(
           (v) =>
-            `  <url><loc>${base}/?view=${v}</loc><lastmod>${today}</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>`
+            `  <url><loc>${base}/${v}</loc><lastmod>${today}</lastmod><changefreq>${v === 'tags' || v === 'seo' ? 'weekly' : 'monthly'}</changefreq><priority>${v === 'tags' ? '0.7' : '0.6'}</priority></url>`
         ),
         ...(results || []).map((r) => {
           const lastmod = String(r.updated_at || today).split('T')[0];
-          const loc = `${base}/?note=${encodeURIComponent(r.slug)}`;
+          const loc = `${base}/note/${encodeURIComponent(r.slug)}`;
           return `  <url><loc>${loc}</loc><lastmod>${lastmod}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`;
         }),
       ];
@@ -717,7 +717,7 @@ export default {
 
     if (path === '/robots.txt' && request.method === 'GET') {
       const base = (env.SITE_BASE_URL || url.origin).replace(/\/+$/, '');
-      const txt = `User-agent: *\nAllow: /\nDisallow: /?admin=1\n\nSitemap: ${base}/sitemap.xml\n`;
+      const txt = `User-agent: *\nAllow: /\nDisallow: /admin\n\nSitemap: ${base}/sitemap.xml\n`;
       return new Response(txt, {
         status: 200,
         headers: { 'Content-Type': 'text/plain; charset=utf-8' },

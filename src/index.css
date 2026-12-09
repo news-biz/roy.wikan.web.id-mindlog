@@ -673,10 +673,10 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 8px;
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: 1.125rem;
+  font-size: 18px;
   line-height: 1.2;
   letter-spacing: -0.025em;
   color: #0f172a;
@@ -692,30 +692,30 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 11.5rem;
+  max-width: min(176px, 42vw);
 }
 @media (min-width: 640px) {
   .ml-logo-text {
-    max-width: 22rem;
+    max-width: 340px;
   }
 }
 
 .ml-logo-slogan {
   display: block;
-  margin-top: 0.15rem;
+  margin-top: 2px;
   font-family: var(--font-sans);
-  font-size: 0.7rem;
+  font-size: 11.2px;
   line-height: 1.25;
   font-weight: 500;
   color: #475569;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 13.5rem;
+  max-width: min(195px, 46vw);
 }
 @media (min-width: 640px) {
   .ml-logo-slogan {
-    max-width: 24rem;
+    max-width: 380px;
   }
 }
 .dark .ml-logo-slogan {
@@ -1050,6 +1050,13 @@
   border-radius: 0.75rem;
   margin: 1.5rem 0;
   border: 1px solid rgba(148, 163, 184, 0.2);
+  cursor: zoom-in;
+  transition: box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.devlog-prose img:hover {
+  border-color: var(--ml-accent);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.12);
 }
 
 .devlog-prose hr {

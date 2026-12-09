@@ -46,6 +46,8 @@ export interface DevLogConfig {
   storageMode: StorageMode;
   site: {
     title: string;
+    logoText: string;
+    heroTitle: string;
     description: string;
     author: string;
     baseUrl: string;

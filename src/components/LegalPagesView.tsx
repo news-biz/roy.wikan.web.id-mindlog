@@ -2,6 +2,7 @@ import { ArrowLeft, Check, Copy, Mail, MapPin, MessageCircle, ShieldCheck } from
 import { useState } from 'react';
 import { buildWaMeUrl } from '../lib/config';
 import { isEnglishLang } from '../lib/i18n';
+import { buildPageHref, isPlainSpaClick } from '../lib/seo';
 import type { DevLogConfig } from '../types/note';
 
 export type LegalPageId = 'about' | 'privacy' | 'terms' | 'disclaimer' | 'contact';
@@ -94,32 +95,43 @@ export function LegalPagesView({
   return (
     <main className="max-w-4xl mx-auto px-4 sm:px-6 py-10">
       <div className="flex flex-wrap items-center justify-between gap-4 pb-6 mb-8 border-b border-slate-200 dark:border-slate-800">
-        <button
-          type="button"
-          onClick={onBack}
+        <a
+          href={buildPageHref('home', config.site.baseUrl)}
+          onClick={(e) => {
+            if (isPlainSpaClick(e)) {
+              e.preventDefault();
+              onBack();
+            }
+          }}
           className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white min-h-[40px]"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>{en ? 'Back to Home' : 'Kembali ke Beranda'}</span>
-        </button>
+        </a>
 
         <nav
           aria-label={en ? 'Legal and info page navigation' : 'Navigasi halaman informasi'}
           className="flex flex-wrap items-center gap-1.5"
         >
           {navTabs.map((t) => (
-            <button
+            <a
               key={t.id}
-              type="button"
-              onClick={() => onNavigateLegal(t.id)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+              href={buildPageHref(t.id, config.site.baseUrl)}
+              aria-current={page === t.id ? 'page' : undefined}
+              onClick={(e) => {
+                if (isPlainSpaClick(e)) {
+                  e.preventDefault();
+                  onNavigateLegal(t.id);
+                }
+              }}
+              className={`inline-flex items-center px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                 page === t.id
                   ? 'ml-accent-bg'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
               {t.label}
-            </button>
+            </a>
           ))}
         </nav>
       </div>

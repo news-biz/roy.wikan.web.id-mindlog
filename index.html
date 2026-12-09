@@ -23,13 +23,53 @@
       content="Sistem catatan developer &amp; ruang pikir terstruktur dengan partial client-side encryption (AES-GCM), dukungan GitHub Repo atau Cloudflare D1, Auto-SEO JSON-LD, dan Smart Paste."
     />
     <link rel="canonical" href="" />
+    <script id="devlog-jsonld" type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "Mind Log",
+            "description": "Sistem catatan developer & ruang pikir terstruktur dengan partial client-side encryption (AES-GCM), dukungan GitHub Repo atau Cloudflare D1, Auto-SEO JSON-LD, dan Smart Paste.",
+            "url": "/",
+            "inLanguage": "id-ID",
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": "/?q={search_term_string}",
+              "query-input": "required name=search_term_string"
+            }
+          },
+          {
+            "@type": "Blog",
+            "name": "Mind Log – Catatan Developer Terenkripsi & Ramah SEO",
+            "url": "/",
+            "inLanguage": "id-ID"
+          },
+          {
+            "@type": "ItemList",
+            "name": "Daftar URL Publik Beranda",
+            "itemListElement": [
+              { "@type": "ListItem", "position": 1, "name": "Beranda", "url": "/" },
+              { "@type": "ListItem", "position": 2, "name": "Arsip Tag", "url": "/tags" },
+              { "@type": "ListItem", "position": 3, "name": "Tentang Kami", "url": "/about" },
+              { "@type": "ListItem", "position": 4, "name": "Kebijakan Privasi", "url": "/privacy" },
+              { "@type": "ListItem", "position": 5, "name": "Syarat & Ketentuan", "url": "/terms" },
+              { "@type": "ListItem", "position": 6, "name": "Disclaimer", "url": "/disclaimer" },
+              { "@type": "ListItem", "position": 7, "name": "Kontak", "url": "/contact" },
+              { "@type": "ListItem", "position": 8, "name": "Panduan Deploy", "url": "/guide" },
+              { "@type": "ListItem", "position": 9, "name": "Sitemap & JSON-LD", "url": "/seo" }
+            ]
+          }
+        ]
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <script src="./config.js"></script>
+    <script src="/config.js"></script>
     <script>
       (function () {
         try {
@@ -62,6 +102,16 @@
               'id-ID'
           ).toLowerCase();
           document.documentElement.lang = rawLang.indexOf('en') === 0 ? 'en' : 'id';
+
+          var savedFontScale = Number(localStorage.getItem('devlog_font_scale'));
+          if (
+            savedFontScale === 100 ||
+            savedFontScale === 115 ||
+            savedFontScale === 130 ||
+            savedFontScale === 145
+          ) {
+            document.documentElement.style.fontSize = savedFontScale + '%';
+          }
 
           var params = new URLSearchParams(window.location.search);
           var redirectPath = params.get('p');
