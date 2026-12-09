@@ -4,6 +4,8 @@ import {
   DEFAULT_ABOUT_BIO_ID,
   DEFAULT_CONTACT_NOTE_EN,
   DEFAULT_CONTACT_NOTE_ID,
+  DEFAULT_HERO_TITLE_EN,
+  DEFAULT_HERO_TITLE_ID,
   DEFAULT_SITE_DESC_EN,
   DEFAULT_SITE_DESC_ID,
   normalizeSiteLanguage,
@@ -36,6 +38,8 @@ const DEFAULT_CONFIG: DevLogConfig = {
   storageMode: 'github',
   site: {
     title: 'Mind Log',
+    logoText: 'Mind Log',
+    heroTitle: DEFAULT_HERO_TITLE_ID,
     description: DEFAULT_SITE_DESC_ID,
     author: 'Developer Owner',
     baseUrl: '',
@@ -146,6 +150,21 @@ export function getRuntimeConfig(): DevLogConfig {
     mergedAdsense.contactNote = DEFAULT_CONTACT_NOTE_EN;
   }
 
+  const rawHeroTitle =
+    overrideCfg.site?.heroTitle ??
+    globalCfg.site?.heroTitle ??
+    DEFAULT_CONFIG.site.heroTitle;
+  const resolvedHeroTitle =
+    isEn && rawHeroTitle.trim() === DEFAULT_HERO_TITLE_ID
+      ? DEFAULT_HERO_TITLE_EN
+      : rawHeroTitle;
+
+  const resolvedLogoText =
+    overrideCfg.site?.logoText ??
+    globalCfg.site?.logoText ??
+    globalCfg.site?.title ??
+    DEFAULT_CONFIG.site.logoText;
+
   const rawDescription =
     overrideCfg.site?.description ??
     globalCfg.site?.description ??
@@ -161,6 +180,8 @@ export function getRuntimeConfig(): DevLogConfig {
       ...DEFAULT_CONFIG.site,
       ...(globalCfg.site || {}),
       ...(overrideCfg.site || {}),
+      logoText: resolvedLogoText,
+      heroTitle: resolvedHeroTitle,
       description: resolvedDescription,
       language: resolvedLanguage,
       palette: isValidPaletteId(rawPalette) ? rawPalette : DEFAULT_CONFIG.site.palette,
@@ -247,6 +268,8 @@ export function exportConfigJsContent(cfg: DevLogConfig): string {
     storageMode: cfg.storageMode,
     site: {
       title: cfg.site.title,
+      logoText: cfg.site.logoText,
+      heroTitle: cfg.site.heroTitle,
       description: cfg.site.description,
       author: cfg.site.author,
       baseUrl: cfg.site.baseUrl === window.location.origin ? '' : cfg.site.baseUrl,

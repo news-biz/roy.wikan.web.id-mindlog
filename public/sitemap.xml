@@ -6,57 +6,72 @@
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>/?view=about</loc>
+    <loc>/tags</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>/about</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>/?view=privacy</loc>
+    <loc>/privacy</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>/?view=terms</loc>
+    <loc>/terms</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>/?view=disclaimer</loc>
+    <loc>/disclaimer</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>/?view=contact</loc>
+    <loc>/contact</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>/?note=arsitektur-zero-database-mind-log</loc>
+    <loc>/guide</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>/seo</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.5</priority>
+  </url>
+  <url>
+    <loc>/note/arsitektur-zero-database-mind-log</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>/?note=panduan-enkripsi-parsial-aes-gcm</loc>
+    <loc>/note/panduan-enkripsi-parsial-aes-gcm</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>/?note=optimasi-seo-dan-jsonld-catatan-teknis</loc>
+    <loc>/note/optimasi-seo-dan-jsonld-catatan-teknis</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>/?note=workflow-smart-paste-whatsapp-dan-ai</loc>
+    <loc>/note/workflow-smart-paste-whatsapp-dan-ai</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>/?note=kustomisasi-palet-warna-dan-identitas-mind-log</loc>
+    <loc>/note/kustomisasi-palet-warna-dan-identitas-mind-log</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>/?note=kompresi-gambar-webp-otomatis-di-browser</loc>
+    <loc>/note/kompresi-gambar-webp-otomatis-di-browser</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>

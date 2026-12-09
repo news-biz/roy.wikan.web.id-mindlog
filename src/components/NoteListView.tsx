@@ -1,7 +1,27 @@
 import { ArrowUpRight, ChevronLeft, ChevronRight, Search, SlidersHorizontal } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { isEnglishLang } from '../lib/i18n';
+import { extractNoteThumbnail } from '../lib/markdown';
+import { buildNoteHref, buildPageHref, isPlainSpaClick, resolveSitePathPrefix } from '../lib/seo';
 import type { DevLogConfig, Note } from '../types/note';
+
+function NoteCardThumbnail({ src, alt }: { src: string; alt: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
+
+  return (
+    <div className="w-24 h-24 sm:w-36 sm:h-28 shrink-0 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/60 shadow-2xs">
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+        className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
+      />
+    </div>
+  );
+}
 
 interface NoteListViewProps {
   config: DevLogConfig;
@@ -38,9 +58,16 @@ export function NoteListView({
   onOpenNote,
   backendLabel,
 }: NoteListViewProps) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    return new URLSearchParams(window.location.search).get('q') || '';
+  });
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useState(() => {
+    if (typeof window === 'undefined') return 1;
+    const raw = Number(new URLSearchParams(window.location.search).get('page'));
+    return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 1;
+  });
 
   const en = isEnglishLang(config.site.language);
   const pageSize = Math.max(2, config.site.notesPerPage || 5);
@@ -68,8 +95,13 @@ export function NoteListView({
     );
   }, [notes, selectedTag, query, sortOrder]);
 
-  // Reset ke halaman 1 setiap kali filter/pencarian/urutan berubah
+  // Reset ke halaman 1 hanya saat filter/pencarian/urutan berubah setelah mount
+  const hasMountedRef = useRef(false);
   useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
     setCurrentPage(1);
   }, [query, selectedTag, sortOrder, pageSize]);
 
@@ -78,9 +110,22 @@ export function NoteListView({
   const startIdx = (safePage - 1) * pageSize;
   const paginatedNotes = filteredNotes.slice(startIdx, startIdx + pageSize);
 
+  const buildListPageHref = (page: number): string => {
+    const prefix = resolveSitePathPrefix(config.site.baseUrl);
+    const params = new URLSearchParams();
+    if (selectedTag) params.set('tag', selectedTag);
+    if (query.trim()) params.set('q', query.trim());
+    if (page > 1) params.set('page', String(page));
+    const qs = params.toString();
+    return `${prefix}/${qs ? `?${qs}` : ''}`;
+  };
+
   const goToPage = (page: number) => {
     const clamped = Math.max(1, Math.min(totalPages, page));
     setCurrentPage(clamped);
+    if (typeof window !== 'undefined') {
+      window.history.pushState({}, '', buildListPageHref(clamped));
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -99,7 +144,8 @@ export function NoteListView({
           </p>
         )}
         <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-display font-bold tracking-tight text-slate-900 dark:text-white leading-[1.15] text-balance">
-          {config.site.title}
+          {(config.site.heroTitle || '').trim() ||
+            (en ? 'Developer Notes & Thinking Space' : 'Catatan Developer & Ruang Pikir')}
         </h1>
         {config.site.description.trim() && (
           <p className="mt-4 text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
@@ -164,13 +210,18 @@ export function NoteListView({
               {en ? 'Active topic filter:' : 'Filter topik aktif:'}{' '}
               <strong className="ml-accent-text">#{selectedTag}</strong>
             </span>
-            <button
-              type="button"
-              onClick={() => onSelectTag('')}
+            <a
+              href={buildPageHref('home', config.site.baseUrl)}
+              onClick={(e) => {
+                if (isPlainSpaClick(e)) {
+                  e.preventDefault();
+                  onSelectTag('');
+                }
+              }}
               className="font-medium underline underline-offset-4 hover:text-slate-900 dark:hover:text-white"
             >
               {en ? 'Show all notes' : 'Tampilkan semua catatan'}
-            </button>
+            </a>
           </div>
         )}
       </section>
@@ -214,26 +265,45 @@ export function NoteListView({
       ) : (
         <>
           <div className="divide-y divide-slate-200 dark:divide-slate-800 border-y border-slate-200 dark:border-slate-800">
-            {paginatedNotes.map((note) => (
-              <article key={note.slug} className="py-7 first:pt-6 last:pb-6 group">
-                <button
-                  type="button"
-                  onClick={() => onOpenNote(note.slug)}
-                  className="w-full text-left block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ml-accent)] rounded-lg"
-                >
-                  <div className="flex items-start justify-between gap-4">
-                    <h2 className="text-xl sm:text-2xl font-display font-bold tracking-tight text-slate-900 dark:text-slate-50 group-hover:text-[var(--ml-accent-text)] transition-colors">
-                      {note.title}
-                    </h2>
-                    <ArrowUpRight className="w-5 h-5 text-slate-400 group-hover:text-[var(--ml-accent-text)] shrink-0 mt-1 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                  </div>
+            {paginatedNotes.map((note) => {
+              const thumbnailUrl = extractNoteThumbnail(note);
+              const noteHref = buildNoteHref(note.slug, config.site.baseUrl);
+              return (
+                <article key={note.slug} className="py-7 first:pt-6 last:pb-6 group">
+                  <a
+                    href={noteHref}
+                    onClick={(e) => {
+                      if (isPlainSpaClick(e)) {
+                        e.preventDefault();
+                        onOpenNote(note.slug);
+                      }
+                    }}
+                    className="w-full text-left block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ml-accent)] rounded-lg"
+                  >
+                    <div className="flex items-start justify-between gap-4 sm:gap-6">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-3">
+                          <h2 className="text-xl sm:text-2xl font-display font-bold tracking-tight text-slate-900 dark:text-slate-50 group-hover:text-[var(--ml-accent-text)] transition-colors">
+                            {note.title}
+                          </h2>
+                          {!thumbnailUrl && (
+                            <ArrowUpRight className="w-5 h-5 text-slate-400 group-hover:text-[var(--ml-accent-text)] shrink-0 mt-1 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                          )}
+                        </div>
 
-                  <p className="mt-2.5 text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-3xl">
-                    {note.summary}
-                  </p>
-                </button>
-              </article>
-            ))}
+                        <p className="mt-2.5 text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-3xl line-clamp-3">
+                          {note.summary}
+                        </p>
+                      </div>
+
+                      {thumbnailUrl && (
+                        <NoteCardThumbnail src={thumbnailUrl} alt={note.title} />
+                      )}
+                    </div>
+                  </a>
+                </article>
+              );
+            })}
           </div>
 
           {/* Frontpage Pagination Navigation */}
@@ -248,15 +318,30 @@ export function NoteListView({
             </p>
 
             <div className="flex items-center gap-1.5 flex-wrap justify-center">
-              <button
-                type="button"
-                disabled={safePage <= 1}
-                onClick={() => goToPage(safePage - 1)}
-                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none transition-colors whitespace-nowrap min-h-[40px]"
-              >
-                <ChevronLeft className="w-4 h-4" />
-                <span>{en ? 'Previous' : 'Sebelumnya'}</span>
-              </button>
+              {safePage <= 1 ? (
+                <span
+                  aria-disabled="true"
+                  className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 opacity-40 pointer-events-none whitespace-nowrap min-h-[40px]"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  <span>{en ? 'Previous' : 'Sebelumnya'}</span>
+                </span>
+              ) : (
+                <a
+                  href={buildListPageHref(safePage - 1)}
+                  rel="prev"
+                  onClick={(e) => {
+                    if (isPlainSpaClick(e)) {
+                      e.preventDefault();
+                      goToPage(safePage - 1);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap min-h-[40px]"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  <span>{en ? 'Previous' : 'Sebelumnya'}</span>
+                </a>
+              )}
 
               {getPageNumbers(safePage, totalPages).map((item, idx) =>
                 item === 'ellipsis' ? (
@@ -268,31 +353,51 @@ export function NoteListView({
                     …
                   </span>
                 ) : (
-                  <button
+                  <a
                     key={item}
-                    type="button"
+                    href={buildListPageHref(item)}
                     aria-current={item === safePage ? 'page' : undefined}
-                    onClick={() => goToPage(item)}
-                    className={`min-w-[40px] min-h-[40px] px-3 py-2 text-xs font-semibold rounded-lg transition-colors tabular-nums ${
+                    onClick={(e) => {
+                      if (isPlainSpaClick(e)) {
+                        e.preventDefault();
+                        goToPage(item);
+                      }
+                    }}
+                    className={`inline-flex items-center justify-center min-w-[40px] min-h-[40px] px-3 py-2 text-xs font-semibold rounded-lg transition-colors tabular-nums ${
                       item === safePage
                         ? 'ml-accent-bg'
                         : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                     }`}
                   >
                     {item}
-                  </button>
+                  </a>
                 )
               )}
 
-              <button
-                type="button"
-                disabled={safePage >= totalPages}
-                onClick={() => goToPage(safePage + 1)}
-                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none transition-colors whitespace-nowrap min-h-[40px]"
-              >
-                <span>{en ? 'Next' : 'Berikutnya'}</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
+              {safePage >= totalPages ? (
+                <span
+                  aria-disabled="true"
+                  className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 opacity-40 pointer-events-none whitespace-nowrap min-h-[40px]"
+                >
+                  <span>{en ? 'Next' : 'Berikutnya'}</span>
+                  <ChevronRight className="w-4 h-4" />
+                </span>
+              ) : (
+                <a
+                  href={buildListPageHref(safePage + 1)}
+                  rel="next"
+                  onClick={(e) => {
+                    if (isPlainSpaClick(e)) {
+                      e.preventDefault();
+                      goToPage(safePage + 1);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap min-h-[40px]"
+                >
+                  <span>{en ? 'Next' : 'Berikutnya'}</span>
+                  <ChevronRight className="w-4 h-4" />
+                </a>
+              )}
             </div>
           </nav>
         </>

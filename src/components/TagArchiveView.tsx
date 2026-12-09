@@ -1,11 +1,13 @@
 import { ArrowUpRight, Hash, Lock } from 'lucide-react';
 import { useMemo } from 'react';
 import { isEnglishLang } from '../lib/i18n';
+import { buildNoteHref, isPlainSpaClick, resolveSitePathPrefix } from '../lib/seo';
 import type { Note, SiteLanguage } from '../types/note';
 
 interface TagArchiveViewProps {
   notes: Note[];
   language?: SiteLanguage;
+  baseUrl?: string;
   onOpenNote: (slug: string) => void;
   onFilterByTag: (tag: string) => void;
 }
@@ -13,10 +15,12 @@ interface TagArchiveViewProps {
 export function TagArchiveView({
   notes,
   language = 'id-ID',
+  baseUrl,
   onOpenNote,
   onFilterByTag,
 }: TagArchiveViewProps) {
   const en = isEnglishLang(language);
+  const pathPrefix = resolveSitePathPrefix(baseUrl);
 
   const grouped = useMemo(() => {
     const map = new Map<string, Note[]>();
@@ -54,14 +58,19 @@ export function TagArchiveView({
               className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60"
             >
               <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => onFilterByTag(tag)}
+                <a
+                  href={`${pathPrefix}/?tag=${encodeURIComponent(tag)}`}
+                  onClick={(e) => {
+                    if (isPlainSpaClick(e)) {
+                      e.preventDefault();
+                      onFilterByTag(tag);
+                    }
+                  }}
                   className="inline-flex items-center gap-1.5 text-base font-display font-bold text-slate-900 dark:text-white hover:text-[var(--ml-accent-text)] transition-colors"
                 >
                   <Hash className="w-4 h-4 ml-accent-text" />
                   <span>{tag}</span>
-                </button>
+                </a>
                 <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                   {en ? `${items.length} ${items.length === 1 ? 'note' : 'notes'}` : `${items.length} catatan`}
                 </span>
@@ -70,9 +79,14 @@ export function TagArchiveView({
               <ul className="space-y-2.5">
                 {items.map((note) => (
                   <li key={`${tag}-${note.slug}`}>
-                    <button
-                      type="button"
-                      onClick={() => onOpenNote(note.slug)}
+                    <a
+                      href={buildNoteHref(note.slug, baseUrl)}
+                      onClick={(e) => {
+                        if (isPlainSpaClick(e)) {
+                          e.preventDefault();
+                          onOpenNote(note.slug);
+                        }
+                      }}
                       className="w-full text-left flex items-start justify-between gap-2 text-sm text-slate-700 dark:text-slate-300 hover:text-[var(--ml-accent-text)] transition-colors"
                     >
                       <span className="line-clamp-1">{note.title}</span>
@@ -80,7 +94,7 @@ export function TagArchiveView({
                         {note.hasLockedBlocks && <Lock className="w-3 h-3 text-amber-600 dark:text-amber-400" />}
                         <ArrowUpRight className="w-3.5 h-3.5" />
                       </span>
-                    </button>
+                    </a>
                   </li>
                 ))}
               </ul>

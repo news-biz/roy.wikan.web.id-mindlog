@@ -1,9 +1,16 @@
-import { ArrowLeft, ArrowRight, Check, Copy, Edit3, Lock, Share2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, Copy, Edit3, Lock, Share2, ZoomIn } from 'lucide-react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { isEnglishLang, normalizeSiteLanguage } from '../lib/i18n';
 import { renderSafeMarkdownHtml, splitContentSegments } from '../lib/markdown';
-import { buildNotePublicUrl } from '../lib/seo';
+import {
+  buildNoteHref,
+  buildNotePublicUrl,
+  buildPageHref,
+  isPlainSpaClick,
+  resolveSitePathPrefix,
+} from '../lib/seo';
 import type { DevLogConfig, Note, SiteLanguage } from '../types/note';
+import { ImageLightbox, type LightboxImageItem } from './ImageLightbox';
 import { LockedBlockCard } from './LockedBlockCard';
 import { ShareBar } from './ShareBar';
 
@@ -41,7 +48,65 @@ export function NoteDetailView({
   onEditNote,
 }: NoteDetailViewProps) {
   const [linkCopied, setLinkCopied] = useState(false);
+  const [lightboxState, setLightboxState] = useState<{
+    images: LightboxImageItem[];
+    index: number;
+  } | null>(null);
+  const articleRef = useRef<HTMLElement | null>(null);
   const en = isEnglishLang(config.site.language);
+
+  const openLightboxForImg = useCallback((targetImg: HTMLImageElement) => {
+    const targetSrc = targetImg.currentSrc || targetImg.getAttribute('src') || '';
+    if (!targetSrc) return;
+
+    const root = articleRef.current;
+    const domImages = root
+      ? Array.from(root.querySelectorAll<HTMLImageElement>('img'))
+          .map((el) => ({
+            el,
+            src: el.currentSrc || el.getAttribute('src') || '',
+            alt: el.getAttribute('alt') || undefined,
+          }))
+          .filter((item) => Boolean(item.src))
+      : [];
+
+    if (domImages.length === 0) {
+      setLightboxState({
+        images: [{ src: targetSrc, alt: targetImg.getAttribute('alt') || undefined }],
+        index: 0,
+      });
+      return;
+    }
+
+    let matchedIndex = domImages.findIndex((item) => item.el === targetImg);
+    if (matchedIndex < 0) {
+      matchedIndex = domImages.findIndex((item) => item.src === targetSrc);
+    }
+
+    setLightboxState({
+      images: domImages.map(({ src, alt }) => ({ src, alt })),
+      index: Math.max(0, matchedIndex),
+    });
+  }, []);
+
+  const handleArticleClick = useCallback(
+    (e: React.MouseEvent<HTMLElement>) => {
+      const target = e.target as HTMLElement | null;
+      if (!target || target.tagName !== 'IMG') return;
+      const imgEl = target as HTMLImageElement;
+      const parentAnchor = imgEl.closest('a');
+      if (parentAnchor) {
+        const href = parentAnchor.getAttribute('href') || '';
+        const src = imgEl.getAttribute('src') || '';
+        if (href && href !== src && !href.startsWith('#')) {
+          return;
+        }
+        e.preventDefault();
+      }
+      openLightboxForImg(imgEl);
+    },
+    [openLightboxForImg]
+  );
 
   const segments = useMemo(() => splitContentSegments(note.contentMd), [note.contentMd]);
 
@@ -85,14 +150,19 @@ export function NoteDetailView({
     <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
       {/* Top Breadcrumb & Actions */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-6 mb-8 border-b border-slate-200 dark:border-slate-800">
-        <button
-          type="button"
-          onClick={onBack}
+        <a
+          href={buildPageHref('home', config.site.baseUrl)}
+          onClick={(e) => {
+            if (isPlainSpaClick(e)) {
+              e.preventDefault();
+              onBack();
+            }
+          }}
           className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors min-h-[40px]"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>{en ? 'Back to All Notes' : 'Kembali ke Daftar Catatan'}</span>
-        </button>
+        </a>
 
         <div className="flex items-center gap-2">
           <button
@@ -118,7 +188,7 @@ export function NoteDetailView({
       </div>
 
       {/* Article Header */}
-      <article>
+      <article ref={articleRef} onClick={handleArticleClick}>
         <header className="mb-8">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400 mb-3 tabular-nums">
             <span>{note.author}</span>
@@ -161,29 +231,46 @@ export function NoteDetailView({
           {note.tags.length > 0 && (
             <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
               <span>{en ? 'Topics:' : 'Topik:'}</span>
-              {note.tags.map((tag, idx) => (
-                <span key={tag} className="inline-flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => onSelectTag(tag)}
-                    className="font-medium ml-accent-text hover:underline"
-                  >
-                    #{tag}
-                  </button>
-                  {idx < note.tags.length - 1 && <span aria-hidden="true">·</span>}
-                </span>
-              ))}
+              {note.tags.map((tag, idx) => {
+                const tagHref = `${resolveSitePathPrefix(config.site.baseUrl)}/?tag=${encodeURIComponent(tag)}`;
+                return (
+                  <span key={tag} className="inline-flex items-center gap-3">
+                    <a
+                      href={tagHref}
+                      onClick={(e) => {
+                        if (isPlainSpaClick(e)) {
+                          e.preventDefault();
+                          onSelectTag(tag);
+                        }
+                      }}
+                      className="font-medium ml-accent-text hover:underline"
+                    >
+                      #{tag}
+                    </a>
+                    {idx < note.tags.length - 1 && <span aria-hidden="true">·</span>}
+                  </span>
+                );
+              })}
             </div>
           )}
 
           {note.coverImage && (
             <figure className="mt-6">
-              <img
-                src={note.coverImage}
-                alt={note.title}
-                referrerPolicy="no-referrer"
-                className="w-full max-h-[420px] object-cover rounded-xl border border-slate-200 dark:border-slate-800"
-              />
+              <div className="relative group inline-block w-full">
+                <img
+                  src={note.coverImage}
+                  alt={note.title}
+                  referrerPolicy="no-referrer"
+                  className="w-full max-h-[420px] object-cover rounded-xl border border-slate-200 dark:border-slate-800 cursor-zoom-in"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900/75 text-white text-xs font-medium opacity-80 group-hover:opacity-100 transition-opacity backdrop-blur-xs"
+                >
+                  <ZoomIn className="w-3.5 h-3.5" />
+                  <span>{en ? 'Tap to zoom' : 'Ketuk untuk zoom'}</span>
+                </span>
+              </div>
             </figure>
           )}
         </header>
@@ -226,10 +313,15 @@ export function NoteDetailView({
           className="mt-14 pt-8 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-4"
         >
           {prevNote ? (
-            <button
-              type="button"
-              onClick={() => onOpenNote(prevNote.slug)}
-              className="text-left p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 hover:border-blue-500/60 transition-colors"
+            <a
+              href={buildNoteHref(prevNote.slug, config.site.baseUrl)}
+              onClick={(e) => {
+                if (isPlainSpaClick(e)) {
+                  e.preventDefault();
+                  onOpenNote(prevNote.slug);
+                }
+              }}
+              className="block text-left p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 hover:border-blue-500/60 transition-colors"
             >
               <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-1">
                 <ArrowLeft className="w-3.5 h-3.5" />
@@ -238,16 +330,21 @@ export function NoteDetailView({
               <p className="text-sm font-display font-semibold text-slate-900 dark:text-slate-100 line-clamp-2">
                 {prevNote.title}
               </p>
-            </button>
+            </a>
           ) : (
             <div />
           )}
 
           {nextNote && (
-            <button
-              type="button"
-              onClick={() => onOpenNote(nextNote.slug)}
-              className="text-left sm:text-right p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 hover:border-blue-500/60 transition-colors"
+            <a
+              href={buildNoteHref(nextNote.slug, config.site.baseUrl)}
+              onClick={(e) => {
+                if (isPlainSpaClick(e)) {
+                  e.preventDefault();
+                  onOpenNote(nextNote.slug);
+                }
+              }}
+              className="block text-left sm:text-right p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 hover:border-blue-500/60 transition-colors"
             >
               <span className="inline-flex items-center justify-end gap-1.5 text-xs text-slate-500 dark:text-slate-400 mb-1">
                 <span>{en ? 'Older Note' : 'Catatan Sebelumnya'}</span>
@@ -256,7 +353,7 @@ export function NoteDetailView({
               <p className="text-sm font-display font-semibold text-slate-900 dark:text-slate-100 line-clamp-2">
                 {nextNote.title}
               </p>
-            </button>
+            </a>
           )}
         </nav>
       )}
@@ -269,10 +366,15 @@ export function NoteDetailView({
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             {relatedNotes.map((rel) => (
-              <button
+              <a
                 key={rel.slug}
-                type="button"
-                onClick={() => onOpenNote(rel.slug)}
+                href={buildNoteHref(rel.slug, config.site.baseUrl)}
+                onClick={(e) => {
+                  if (isPlainSpaClick(e)) {
+                    e.preventDefault();
+                    onOpenNote(rel.slug);
+                  }
+                }}
                 className="text-left p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/50 hover:border-blue-500/60 transition-colors flex flex-col justify-between"
               >
                 <div>
@@ -287,10 +389,19 @@ export function NoteDetailView({
                   {en ? 'Read note' : 'Baca catatan'}
                   <Copy className="w-3 h-3 hidden" />
                 </span>
-              </button>
+              </a>
             ))}
           </div>
         </section>
+      )}
+
+      {lightboxState && (
+        <ImageLightbox
+          images={lightboxState.images}
+          initialIndex={lightboxState.index}
+          language={config.site.language}
+          onClose={() => setLightboxState(null)}
+        />
       )}
     </main>
   );
