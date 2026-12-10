@@ -80,6 +80,8 @@ Worker bertindak sebagai API aman di depan database D1.
 5. Klik **Deploy** di pojok kanan atas untuk menyimpan kode Worker.
 6. Catat alamat URL Worker Anda (contoh: `https://mindlog-api.NAMA_AKUN.workers.dev`).
 
+> **Bagi Pengguna Upgrade dari Versi Lama:** Jika sebelumnya Anda sudah men-deploy `worker.js`, pastikan untuk menyalin ulang isi `worker.js` versi terbaru ke Cloudflare Worker agar seluruh pengaturan Logo (`logoFont`, `logoSloganLayout`, `logoSloganFont`, `logoWordmarkMode`) dan 10 slot `bannerRotator` ikut tersimpan di tabel `site_config` D1.
+
 ### Langkah 4B: Menghubungkan Binding D1 & Environment Variables ke Worker
 
 > **Penting:** Langkah Binding D1 dan Secrets/Variables di bawah ini dilakukan di **Settings Cloudflare Worker (`mindlog-api`)**, **bukan** di Cloudflare Pages.
@@ -143,6 +145,7 @@ window.DEVLOG_CONFIG = {
    - **Framework preset:** `Vite`
    - **Build command:** `npm run build`
    - **Build output directory:** `dist`
+   - *(Opsional — Jika memilih Opsi 1 di Langkah 5 tanpa mengedit `public/config.js`):* buka **Environment variables (advanced)** dan tambahkan `VITE_STORAGE_MODE` = `d1` serta `VITE_D1_WORKER_URL` = `https://mindlog-api.NAMA_AKUN.workers.dev`.
 4. Klik **Save and Deploy**.
 5. Tunggu 1–2 menit hingga proses build selesai. Website Anda kini aktif di alamat sementara `https://NAMA_PROYEK.pages.dev`.
 
@@ -223,5 +226,5 @@ Dengan domain kustom aktif di Cloudflare Pages + D1, website Anda sudah memenuhi
 | **Error CORS / `403 Origin tidak diizinkan`** | `ALLOWED_ORIGIN` di Worker tidak cocok dengan domain yang dibuka di browser. | Buka **Worker → Settings → Variables and Secrets → `ALLOWED_ORIGIN`**, pastikan berisi origin persis (misal `https://domainanda.com,https://nama-proyek.pages.dev`) tanpa `/` di akhir. |
 | **"Token Admin Worker ditolak oleh server Cloudflare"** | `ADMIN_SECRET` belum dibuat sebagai Secret, salah ketik, atau belum di-deploy ulang. | Periksa **Worker → Settings → Variables and Secrets**, pastikan ada Secret bernama persis `ADMIN_SECRET` dan klik Deploy jika diminta. |
 | **Terkena blokir `429 Too Many Requests` saat login** | Fitur anti-brute-force Worker mengunci IP selama 15 menit setelah 5x salah token. | Tunggu sesuai hitungan detik pada pesan error, lalu login ulang dengan token `ADMIN_SECRET` yang benar. |
-| **Error `DB is undefined` / `500` dari Worker** | Binding D1 `DB` belum terhubung ke Worker atau `schema.sql` belum dijalankan. | Cek **Worker → Settings → Bindings** (Variable name wajib `DB` mengarah ke `mindlog-db`) dan pastikan 4 tabel dari `schema.sql` sudah dibuat di Console D1. |
+| **Error `DB is undefined` / `500` dari Worker** | Binding D1 `DB` belum terhubung ke Worker atau `schema.sql` belum dijalankan. | Cek **Worker → Settings → Bindings** (Variable name wajib `DB` mengarah ke `mindlog-db`) dan pastikan ke-5 tabel dari `schema.sql` (`notes`, `images`, `page_views`, `auth_rate_limits`, `site_config`) sudah dibuat di Console D1. |
 | **Gambar gagal diunggah ("melewati batas aman D1")** | Ukuran payload WebP melebihi batas aman row D1 (`550 KB`). | Kompresor bawaan mengecilkan gambar ke `< 450 KB`; untuk gambar beresolusi sangat ekstrem, perkecil dimensi atau *crop* gambar sebelum diunggah. |

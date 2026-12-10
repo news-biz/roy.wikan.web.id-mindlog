@@ -54,12 +54,13 @@ Karena `public/config.js` adalah file statis di dalam repositori GitHub, siapa p
 
 ### Cara Praktis Memperbarui `public/config.js` Setelah Fork
 
-1. **Sebelum deploy pertama (Wajib):** Edit file `public/config.js` di repositori hasil fork Anda (atau saat build lokal) untuk mengganti `storageMode` + mengisi `github.owner`/`github.repo` (Mode A) **atau** `d1.workerUrl` milik Worker Anda sendiri (Mode B), sekaligus mengganti nama situs, penulis, kontak email/WhatsApp, dan entitas legal.
-2. **Saat menggunakan dev preview lokal (`npm run dev`):** Setiap perubahan dari GUI (termasuk data yang sudah tersimpan di `localStorage`) otomatis ditulis ke file `public/config.js` di disk server dev sesuai isi kotak **7. Salin ke `public/config.js` untuk deploy permanen**.
-   - *Catatan khusus IDE cloud (seperti Google AI Studio):* panel **`<> Code`** membaca *snapshot* workspace IDE dan **tidak otomatis ikut berubah** ketika aplikasi preview menulis file ke disk container di latar belakang (bahkan bisa menampilkan *Failed to download file* jika tab tersebut sedang terbuka saat file ditulis ulang). Gunakan tombol **Unduh `config.js`** / **Salin `config.js`** di kotak 7 sebelum melakukan *commit* atau *deploy* permanen.
-3. **Setelah website aktif & login ke Editor Room:** Buka **Editor Room → Tampilan & Config**, sesuaikan palet warna, tema gelap/terang, logo, hero, dan bahasa, lalu klik **Save Config**:
+1. **Sebelum deploy pertama (Wajib):**
+   - **Mode A (GitHub Storage):** Edit `public/config.js` di repositori hasil fork Anda untuk menyetel `storageMode: "github"`, `github.owner`, `github.repo`, serta identitas blog/penulis Anda.
+   - **Mode B (Cloudflare D1 + Worker):** Anda **tidak perlu** mengisi ratusan baris pengaturan situs di `public/config.js`! Cukup isi **bootstrap minimal 6 baris** (`storageMode: "d1"` dan `d1.workerUrl` Worker Anda) di `public/config.js` — **atau** cukup set Environment Variables `VITE_STORAGE_MODE=d1` dan `VITE_D1_WORKER_URL` di Cloudflare Pages tanpa menyentuh `public/config.js` sama sekali.
+2. **Saat menggunakan dev preview lokal (`npm run dev`):** Setiap perubahan dari GUI otomatis ditulis ke `public/config.js` di disk server dev. Pada IDE cloud (seperti Google AI Studio), gunakan tombol **Unduh `config.js`** / **Salin `config.js`** di Bagian 8 Editor Room bila ingin meng-*commit* ke GitHub.
+3. **Setelah website aktif & login ke Editor Room:** Buka **Editor Room → Tampilan & Config**, sesuaikan palet warna, tema gelap/terang, logo, tema Hero, Banner Rotator, dan bahasa, lalu klik **Save Config**:
    - Di **Mode A (login GitHub PAT)**, perubahan otomatis di-*commit* ke `public/config.js` di repo hasil fork Anda.
-   - Di **Mode B (login `ADMIN_SECRET`)**, perubahan `site` dan `adsense` otomatis tersimpan ke tabel `site_config` di database **Cloudflare D1** milik Anda (sehingga langsung berlaku untuk semua pengunjung), dan Anda juga dapat mengunduh/menyalin blok kode dari kotak **7. Salin ke `public/config.js`** agar setelan dasar langsung aktif sejak *initial load*.
+   - Di **Mode B (login `ADMIN_SECRET`)**, seluruh perubahan `site` dan `adsense` (termasuk font logo, tema Hero, dan 10 slot Banner Rotator) **langsung disimpan ke tabel `site_config` di database Cloudflare D1** dan langsung tayang ke semua pengunjung **tanpa perlu memperbarui `public/config.js` di GitHub lagi** (bahkan jika tabel `site_config` masih kosong saat login pertama, sistem otomatis memigrasikan config awal ke D1).
 
 ---
 
@@ -67,7 +68,7 @@ Karena `public/config.js` adalah file statis di dalam repositori GitHub, siapa p
 
 Panduan umum berikut berlaku untuk semua jalur setelah Anda berhasil masuk ke **Editor Room**:
 
-- **Pengaturan Tampilan, Bahasa (`id-ID` / `en-US`), 13 Palet Warna, Hero, Logo CSS, & Paginasi:** buka **Editor Room → Tampilan & Config**, lalu salin hasil konfigurasi ke `public/config.js` di repositori Anda.
+- **Pengaturan Tampilan, Bahasa (`id-ID` / `en-US`), 13 Palet Warna, Hero, Logo CSS, Banner Rotator & Paginasi:** buka **Editor Room → Tampilan & Config**. Pada **Mode B (D1)** seluruhnya langsung tersimpan di database D1; pada **Mode A (GitHub)** otomatis ter-commit ke `public/config.js` saat login GitHub PAT (atau salin dari Bagian 8).
 - **Dampak Operasional (Ubah Config, Terbit Artikel, & Paste Gambar):** tiap file tutorial di atas juga menjelaskan secara rinci file, database, cache, dan proses build apa saja yang ter-update saat Anda mengubah config, menerbitkan catatan, maupun melakukan *paste* gambar di Editorial Pad.
 - **Kepatuhan & Pengajuan Google AdSense:** lengkapi email kontak, nomor WhatsApp, serta `Publisher ID` (`ca-pub-...`) di **Editor Room → AdSense & Legal**, pastikan terdapat minimal 12–15 catatan *Published* (> 300 kata publik), dan pasang domain TLD sendiri (lihat detail lengkap pada [`doku.install.cloudflare-d1.md`](./doku.install.cloudflare-d1.md)).
 - **Dokumentasi Teknis & Changelog:** lihat [`doku.md`](./doku.md).
