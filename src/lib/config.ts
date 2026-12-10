@@ -119,6 +119,17 @@ export function isDevPreviewEnvironment(): boolean {
 
 export function getRuntimeConfig(): DevLogConfig {
   const globalCfg = (typeof window !== 'undefined' && window.DEVLOG_CONFIG) || {};
+  const rawEnvMode =
+    typeof import.meta !== 'undefined' && import.meta.env?.VITE_STORAGE_MODE
+      ? String(import.meta.env.VITE_STORAGE_MODE).trim().toLowerCase()
+      : '';
+  const envStorageMode =
+    rawEnvMode === 'd1' || rawEnvMode === 'github' ? rawEnvMode : undefined;
+  const envWorkerUrl =
+    typeof import.meta !== 'undefined' && import.meta.env?.VITE_D1_WORKER_URL
+      ? String(import.meta.env.VITE_D1_WORKER_URL).trim()
+      : '';
+
   let remoteCacheCfg: Partial<DevLogConfig> = {};
   let overrideCfg: Partial<DevLogConfig> = {};
 
@@ -264,6 +275,7 @@ export function getRuntimeConfig(): DevLogConfig {
     overrideCfg.site?.logoText ??
     remoteCacheCfg.site?.logoText ??
     globalCfg.site?.logoText ??
+    remoteCacheCfg.site?.title ??
     globalCfg.site?.title ??
     DEFAULT_CONFIG.site.logoText;
 
@@ -278,7 +290,11 @@ export function getRuntimeConfig(): DevLogConfig {
       : rawDescription;
 
   const merged: DevLogConfig = {
-    storageMode: overrideCfg.storageMode ?? globalCfg.storageMode ?? DEFAULT_CONFIG.storageMode,
+    storageMode:
+      overrideCfg.storageMode ??
+      envStorageMode ??
+      globalCfg.storageMode ??
+      DEFAULT_CONFIG.storageMode,
     site: {
       ...DEFAULT_CONFIG.site,
       ...(globalCfg.site || {}),
@@ -353,6 +369,7 @@ export function getRuntimeConfig(): DevLogConfig {
     d1: {
       ...DEFAULT_CONFIG.d1,
       ...(globalCfg.d1 || {}),
+      ...(envWorkerUrl ? { workerUrl: envWorkerUrl } : {}),
       ...(overrideCfg.d1 || {}),
     },
     admin: {
@@ -409,7 +426,8 @@ export function applyRemoteConfigCache(
     site?: Partial<DevLogConfig['site']>;
     adsense?: Partial<DevLogConfig['adsense']>;
   },
-  remoteUpdatedAt?: string | null
+  remoteUpdatedAt?: string | null,
+  options?: { forceApply?: boolean }
 ): { config: DevLogConfig; applied: boolean } {
   if (typeof window === 'undefined') {
     return { config: getRuntimeConfig(), applied: false };
@@ -429,7 +447,10 @@ export function applyRemoteConfigCache(
   }
 
   const localTs = Number(window.localStorage.getItem(LOCAL_CONFIG_UPDATED_AT_KEY) || '0');
-  const shouldApplyOnOverride = !localTs || (Number.isFinite(remoteTs) && remoteTs > 0 && remoteTs >= localTs);
+  const shouldApplyOnOverride =
+    Boolean(options?.forceApply) ||
+    !localTs ||
+    (Number.isFinite(remoteTs) && remoteTs > 0 && remoteTs >= localTs - 5000);
 
   if (shouldApplyOnOverride) {
     const rawOverride = window.localStorage.getItem(OVERRIDE_STORAGE_KEY);
@@ -532,6 +553,21 @@ export function exportConfigJsContent(cfg: DevLogConfig): string {
  * Mind Log — File Konfigurasi Pusat (public/config.js)
  */
 window.DEVLOG_CONFIG = ${JSON.stringify(clean, null, 2)};
+`;
+}
+
+export function exportD1BootstrapConfigJsContent(cfg: DevLogConfig): string {
+  const bootstrap = {
+    storageMode: 'd1',
+    d1: {
+      workerUrl: (cfg.d1.workerUrl || '').trim().replace(/\/+$/, ''),
+    },
+  };
+  return `/**
+ * Mind Log — Bootstrap Minimal Cloudflare D1 (public/config.js)
+ * Seluruh pengaturan tampilan, Hero, Logo, Banner Rotator & AdSense diambil live dari tabel site_config di D1.
+ */
+window.DEVLOG_CONFIG = ${JSON.stringify(bootstrap, null, 2)};
 `;
 }
 

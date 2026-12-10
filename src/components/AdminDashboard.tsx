@@ -33,6 +33,7 @@ import {
   buildWaMeUrl,
   clearRuntimeConfigOverride,
   exportConfigJsContent,
+  exportD1BootstrapConfigJsContent,
   formatFooterCopyright,
   saveRuntimeConfigOverride,
   syncWorkspaceConfigJs,
@@ -168,6 +169,10 @@ export function AdminDashboard({
   const [cfgDraft, setCfgDraft] = useState<DevLogConfig>(config);
   const [newAdminPass, setNewAdminPass] = useState('');
   const [copiedConfig, setCopiedConfig] = useState(false);
+  const [configExportFormat, setConfigExportFormat] = useState<'d1-bootstrap' | 'full'>(() =>
+    config.storageMode === 'd1' ? 'd1-bootstrap' : 'full'
+  );
+  const [syncingD1Explicit, setSyncingD1Explicit] = useState(false);
   const [syncingWorkspaceConfig, setSyncingWorkspaceConfig] = useState(false);
   const [workspaceConfigJustSynced, setWorkspaceConfigJustSynced] = useState(false);
   const [syncingSeo, setSyncingSeo] = useState(false);
@@ -410,9 +415,14 @@ export function AdminDashboard({
     },
     {
       id: 'export-config',
-      label: en
-        ? '8. Copy to public/config.js for permanent deploy'
-        : '8. Salin ke public/config.js untuk deploy permanen',
+      label:
+        cfgDraft.storageMode === 'd1'
+          ? en
+            ? '8. D1 Config Sync & Bootstrap config.js'
+            : '8. Sinkronisasi D1 & Bootstrap config.js'
+          : en
+          ? '8. Copy to public/config.js for permanent deploy'
+          : '8. Salin ke public/config.js untuk deploy permanen',
       icon: Copy,
       activeClass:
         'border-slate-500 dark:border-slate-400 bg-slate-200/95 dark:bg-slate-800 text-slate-950 dark:text-white ring-2 ring-slate-400/50 shadow-sm font-bold',
@@ -445,6 +455,13 @@ export function AdminDashboard({
   }, [config]);
 
   const exportedDraftCode = useMemo(() => exportConfigJsContent(cfgDraft), [cfgDraft]);
+  const displayedConfigJsCode = useMemo(
+    () =>
+      cfgDraft.storageMode === 'd1' && configExportFormat === 'd1-bootstrap'
+        ? exportD1BootstrapConfigJsContent(cfgDraft)
+        : exportedDraftCode,
+    [cfgDraft, configExportFormat, exportedDraftCode]
+  );
   const initialWorkspaceSyncDoneRef = useRef(false);
 
   useEffect(() => {
@@ -936,15 +953,15 @@ export function AdminDashboard({
   };
 
   const handleCopyConfigJs = async () => {
-    const code = exportConfigJsContent(cfgDraft);
-    await navigator.clipboard.writeText(code);
+    await navigator.clipboard.writeText(displayedConfigJsCode);
     setCopiedConfig(true);
     setTimeout(() => setCopiedConfig(false), 2000);
   };
 
   const handleDownloadConfigJs = () => {
-    const code = exportConfigJsContent(cfgDraft);
-    const blob = new Blob([code], { type: 'application/javascript;charset=utf-8' });
+    const blob = new Blob([displayedConfigJsCode], {
+      type: 'application/javascript;charset=utf-8',
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -953,6 +970,35 @@ export function AdminDashboard({
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+  };
+
+  const handleExplicitSyncToD1 = async () => {
+    setSyncingD1Explicit(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const saved = saveRuntimeConfigOverride(cfgDraft);
+      setCfgDraft(saved);
+      onConfigChanged(saved);
+      const res = await flushRemoteConfigSync(saved, { forceWorkspaceWrite: false });
+      if (res.synced && res.target === 'd1') {
+        setStatusMessage(
+          en
+            ? 'All site, Hero, Logo, Banner Rotator & AdSense settings are now saved inside Cloudflare D1 (site_config table). No GitHub config.js commit needed!'
+            : 'Seluruh pengaturan situs, Hero, Logo, Banner Rotator & AdSense berhasil disimpan ke database Cloudflare D1 (tabel site_config). Tidak perlu commit public/config.js ke GitHub!'
+        );
+      } else if (res.error) {
+        setErrorMessage(res.error);
+      } else {
+        setErrorMessage(
+          en
+            ? 'Sign in with your Worker ADMIN_SECRET on your deployed site (or enter Worker URL in Section 7A) to push settings directly to Cloudflare D1.'
+            : 'Login dengan Worker ADMIN_SECRET pada situs produksi Anda (dan pastikan URL Worker terisi di Bagian 7A) untuk mengirim seluruh config langsung ke database Cloudflare D1.'
+        );
+      }
+    } finally {
+      setSyncingD1Explicit(false);
+    }
   };
 
   const handleManualWriteWorkspaceConfigJs = async () => {
@@ -968,8 +1014,8 @@ export function AdminDashboard({
         window.setTimeout(() => setWorkspaceConfigJustSynced(false), 2500);
         setStatusMessage(
           en
-            ? 'public/config.js updated directly on disk from Section 7.'
-            : 'File public/config.js berhasil diperbarui langsung dari kotak 7.'
+            ? 'public/config.js updated directly on disk.'
+            : 'File public/config.js berhasil diperbarui langsung di disk.'
         );
       } else {
         setErrorMessage(
@@ -2507,8 +2553,8 @@ export function AdminDashboard({
                             </p>
                             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                               {en
-                                ? 'Managed SQLite database, live crawler bot stats, and WebP image API.'
-                                : 'Database SQLite terkelola, statistik bot crawler live, dan API gambar WebP.'}
+                                ? 'Managed SQLite database for notes, images, crawler stats, and live site_config (no GitHub config.js commits needed).'
+                                : 'Database SQLite terkelola untuk catatan, gambar WebP, statistik bot, dan pengaturan situs live di tabel site_config (tanpa commit config.js ke GitHub).'}
                             </p>
                           </button>
                         </div>
@@ -3072,91 +3118,175 @@ export function AdminDashboard({
                     </form>
                   )}
 
-                  {/* 8. SALIN KE PUBLIC/CONFIG.JS UNTUK DEPLOY PERMANEN */}
+                  {/* 8. SINKRONISASI D1 & BOOTSTRAP PUBLIC/CONFIG.JS */}
                   {activeAdvancedSection === 'export-config' && (
-                    <section className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100/95 dark:bg-slate-900/90 overflow-hidden">
-                      <div className="px-6 py-4 border-b border-slate-300/80 dark:border-slate-700/80 flex flex-wrap items-center justify-between gap-3">
-                        <div className="space-y-0.5">
-                          <div className="flex items-center gap-2.5">
-                            <Copy className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" />
-                            <span className="text-sm font-display font-bold text-slate-900 dark:text-white">
-                              {en ? '8. Copy to ' : '8. Salin ke '}
-                              <code className="font-mono text-xs">public/config.js</code>
-                              {en ? ' for permanent deployment' : ' untuk deploy permanen'}
-                            </span>
-                          </div>
-                          {import.meta.env.DEV && (
-                            <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
-                              {en
-                                ? 'Auto-sync active: changes here are automatically written to public/config.js.'
-                                : 'Auto-sync aktif: perubahan konfigurasi otomatis ditulis ke file public/config.js.'}
-                            </p>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          {import.meta.env.DEV && (
+                    <div className="space-y-4">
+                      {cfgDraft.storageMode === 'd1' && (
+                        <section className="rounded-xl border border-emerald-200/90 dark:border-emerald-800/60 bg-emerald-50/85 dark:bg-emerald-950/30 p-5 sm:p-6 space-y-3">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="space-y-1 max-w-2xl">
+                              <div className="flex items-center gap-2">
+                                <Globe className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                <h3 className="text-sm font-display font-bold text-slate-900 dark:text-white">
+                                  {en
+                                    ? 'Cloudflare D1 Database Is Your Config Store (site_config)'
+                                    : 'Mode Cloudflare D1: Seluruh Config Disimpan di Database D1 (site_config)'}
+                                </h3>
+                              </div>
+                              <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                                {en
+                                  ? 'In D1 mode, you do NOT need to update public/config.js in GitHub when changing themes, Hero styles, Logos, Banner Rotator, or AdSense settings. Everything saves live to your D1 site_config table. public/config.js only needs the minimal 6-line bootstrap (storageMode + workerUrl) once—or set VITE_STORAGE_MODE=d1 and VITE_D1_WORKER_URL in Cloudflare Pages.'
+                                  : 'Pada mode D1, Anda TIDAK perlu memperbarui file public/config.js di GitHub setiap kali mengganti tema, gaya Hero, Logo, Banner Rotator, maupun AdSense. Seluruh pengaturan langsung disimpan ke tabel site_config di database D1. File public/config.js di GitHub cukup berisi bootstrap minimal (storageMode + workerUrl) sekali saja—atau pakai Env Var VITE_STORAGE_MODE=d1 & VITE_D1_WORKER_URL di Cloudflare Pages.'}
+                              </p>
+                            </div>
+
                             <button
                               type="button"
-                              disabled={syncingWorkspaceConfig}
-                              onClick={handleManualWriteWorkspaceConfigJs}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 disabled:opacity-60"
+                              disabled={syncingD1Explicit}
+                              onClick={handleExplicitSyncToD1}
+                              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg ml-cta-btn transition-opacity disabled:opacity-60 shrink-0"
                             >
-                              {workspaceConfigJustSynced ? (
-                                <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                              ) : (
-                                <RefreshCw
-                                  className={`w-3.5 h-3.5 ${syncingWorkspaceConfig ? 'animate-spin' : ''}`}
-                                />
-                              )}
+                              <RefreshCw
+                                className={`w-3.5 h-3.5 ${syncingD1Explicit ? 'animate-spin' : ''}`}
+                              />
                               <span>
-                                {workspaceConfigJustSynced
+                                {syncingD1Explicit
                                   ? en
-                                    ? 'Written to public/config.js'
-                                    : 'Tersimpan ke public/config.js'
-                                  : syncingWorkspaceConfig
-                                  ? en
-                                    ? 'Writing...'
-                                    : 'Menulis...'
+                                    ? 'Syncing to D1...'
+                                    : 'Menyimpan ke D1...'
                                   : en
-                                  ? 'Write to public/config.js'
-                                  : 'Tulis ke public/config.js'}
+                                  ? 'Push All Config to D1 Now'
+                                  : 'Simpan Semua Config ke D1 Sekarang'}
                               </span>
                             </button>
+                          </div>
+
+                          {!session.d1Token && (
+                            <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300 bg-amber-100/70 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 rounded-lg px-3 py-2">
+                              {en
+                                ? 'Note: You are currently in local preview without a Worker ADMIN_SECRET session. On your live Cloudflare Pages domain, log in with ADMIN_SECRET so changes sync straight to D1 automatically.'
+                                : 'Catatan: Sesi saat ini belum membawa token ADMIN_SECRET Worker (misal mode Dev Preview). Saat login di domain Cloudflare Pages Anda dengan ADMIN_SECRET, setiap perubahan otomatis tersimpan langsung ke tabel site_config D1.'}
+                            </p>
                           )}
-                          <button
-                            type="button"
-                            onClick={handleDownloadConfigJs}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                            <span>{en ? 'Download config.js' : 'Unduh config.js'}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleCopyConfigJs}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700"
-                          >
-                            {copiedConfig ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-600" />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" />
+                        </section>
+                      )}
+
+                      <section className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100/95 dark:bg-slate-900/90 overflow-hidden">
+                        <div className="px-6 py-4 border-b border-slate-300/80 dark:border-slate-700/80 flex flex-wrap items-center justify-between gap-3">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2.5">
+                              <Copy className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" />
+                              <span className="text-sm font-display font-bold text-slate-900 dark:text-white">
+                                {cfgDraft.storageMode === 'd1'
+                                  ? en
+                                    ? '8. Bootstrap / Backup public/config.js'
+                                    : '8. Bootstrap / Backup public/config.js'
+                                  : en
+                                  ? '8. Copy to public/config.js for permanent deployment'
+                                  : '8. Salin ke public/config.js untuk deploy permanen'}
+                              </span>
+                            </div>
+                            {cfgDraft.storageMode === 'd1' && (
+                              <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-white/80 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                                <button
+                                  type="button"
+                                  onClick={() => setConfigExportFormat('d1-bootstrap')}
+                                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${
+                                    configExportFormat === 'd1-bootstrap'
+                                      ? 'ml-accent-bg'
+                                      : 'text-slate-600 dark:text-slate-300'
+                                  }`}
+                                >
+                                  {en
+                                    ? 'Minimal D1 Bootstrap (Recommended)'
+                                    : 'Bootstrap Minimal D1 (Rekomendasi)'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfigExportFormat('full')}
+                                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors ${
+                                    configExportFormat === 'full'
+                                      ? 'ml-accent-bg'
+                                      : 'text-slate-600 dark:text-slate-300'
+                                  }`}
+                                >
+                                  {en ? 'Full Config Backup' : 'Backup Lengkap'}
+                                </button>
+                              </div>
                             )}
-                            <span>
-                              {copiedConfig
-                                ? en
-                                  ? 'Copied'
-                                  : 'Tersalin'
-                                : en
-                                ? 'Copy config.js'
-                                : 'Salin config.js'}
-                            </span>
-                          </button>
+                            {import.meta.env.DEV && (
+                              <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                                {en
+                                  ? 'Local dev auto-sync active: workspace public/config.js stays updated.'
+                                  : 'Auto-sync dev lokal aktif: file public/config.js workspace otomatis diperbarui.'}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {import.meta.env.DEV && (
+                              <button
+                                type="button"
+                                disabled={syncingWorkspaceConfig}
+                                onClick={handleManualWriteWorkspaceConfigJs}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 disabled:opacity-60"
+                              >
+                                {workspaceConfigJustSynced ? (
+                                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                                ) : (
+                                  <RefreshCw
+                                    className={`w-3.5 h-3.5 ${syncingWorkspaceConfig ? 'animate-spin' : ''}`}
+                                  />
+                                )}
+                                <span>
+                                  {workspaceConfigJustSynced
+                                    ? en
+                                      ? 'Written to public/config.js'
+                                      : 'Tersimpan ke public/config.js'
+                                    : syncingWorkspaceConfig
+                                    ? en
+                                      ? 'Writing...'
+                                      : 'Menulis...'
+                                    : en
+                                    ? 'Write to public/config.js'
+                                    : 'Tulis ke public/config.js'}
+                                </span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={handleDownloadConfigJs}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              <span>{en ? 'Download config.js' : 'Unduh config.js'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleCopyConfigJs}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700"
+                            >
+                              {copiedConfig ? (
+                                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                              ) : (
+                                <Copy className="w-3.5 h-3.5" />
+                              )}
+                              <span>
+                                {copiedConfig
+                                  ? en
+                                    ? 'Copied'
+                                    : 'Tersalin'
+                                  : en
+                                  ? 'Copy config.js'
+                                  : 'Salin config.js'}
+                              </span>
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                      <pre className="p-5 text-xs font-mono text-slate-800 dark:text-slate-200 overflow-x-auto bg-white dark:bg-[#0B1120]">
-                        {exportConfigJsContent(cfgDraft)}
-                      </pre>
-                    </section>
+                        <pre className="p-5 text-xs font-mono text-slate-800 dark:text-slate-200 overflow-x-auto bg-white dark:bg-[#0B1120]">
+                          {displayedConfigJsCode}
+                        </pre>
+                      </section>
+                    </div>
                   )}
 
                   {/* 9. ADSENSE & LEGAL COMPLIANCE */}

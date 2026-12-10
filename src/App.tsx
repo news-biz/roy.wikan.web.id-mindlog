@@ -250,10 +250,25 @@ export default function App() {
     let cancelled = false;
     (async () => {
       const remote = await storage.loadRemoteConfig();
-      if (cancelled || !remote) return;
+      if (cancelled) return;
+      if (!remote) {
+        // Jika database D1 belum memiliki baris site_config sama sekali dan admin D1 sudah login,
+        // migrasikan otomatis konfigurasi aktif (site + adsense) ke tabel site_config D1.
+        if (
+          config.storageMode === 'd1' &&
+          config.d1.workerUrl.trim() &&
+          session.authenticated &&
+          session.d1Token
+        ) {
+          await storage.saveRemoteConfig(config);
+        }
+        return;
+      }
+      const forceApply = !session.authenticated || !session.d1Token;
       const { config: nextConfig, applied } = applyRemoteConfigCache(
         remote.config,
-        remote.updatedAt
+        remote.updatedAt,
+        { forceApply }
       );
       if (applied) {
         setConfig(nextConfig);
@@ -265,7 +280,14 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [config.storageMode, config.d1.workerUrl, config.github.owner, config.github.repo]);
+  }, [
+    config.storageMode,
+    config.d1.workerUrl,
+    config.github.owner,
+    config.github.repo,
+    session.authenticated,
+    session.d1Token,
+  ]);
 
   useEffect(() => {
     if (!import.meta.env.DEV || typeof window === 'undefined') return;
