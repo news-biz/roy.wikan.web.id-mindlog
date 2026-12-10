@@ -92,7 +92,13 @@ export type HeroStyleId =
   | 'inline-media-doodle'
   | 'centered-stack'
   | 'gradient-backdrop-search'
-  | 'bold-display-block';
+  | 'bold-display-block'
+  | 'usa-university'
+  | 'usa-church'
+  | 'usa-patriot-flag'
+  | 'kemerdekaan-indonesia'
+  | 'vatican-city'
+  | 'france-revolution';
 
 export type HeroFontId =
   | 'auto'
@@ -102,6 +108,18 @@ export type HeroFontId =
   | 'outfit'
   | 'urbanist'
   | 'condensed'
+  | 'collegiate'
+  | 'ivy'
+  | 'chapel'
+  | 'sacred'
+  | 'patriot'
+  | 'heritage'
+  | 'merdeka'
+  | 'proklamasi'
+  | 'vatican'
+  | 'apostolic'
+  | 'revolution'
+  | 'gazette'
   | 'jakarta'
   | 'mono';
 
