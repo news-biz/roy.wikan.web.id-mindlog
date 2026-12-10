@@ -32,6 +32,7 @@ import {
   type SeoViewType,
 } from './lib/seo';
 import { StorageAdapter } from './lib/storage/adapter';
+import { buildFrontpageSocialCopy } from './lib/socialSeoCopy';
 import type { AdminSession, DevLogConfig, Note, NoteStatus } from './types/note';
 
 const SESSION_KEY = 'devlog_admin_session_v1';
@@ -230,13 +231,15 @@ export default function App() {
     [config, session.githubToken, session.d1Token]
   );
 
-  const loadNotes = useCallback(async () => {
+  const loadNotes = useCallback(async (): Promise<Note[]> => {
     setLoading(true);
     try {
       const list = await storage.listNotes(session.authenticated);
       setNotes(list);
+      return list;
     } catch (err) {
       console.error('Gagal memuat catatan:', err);
+      return [];
     } finally {
       setLoading(false);
     }
@@ -324,53 +327,75 @@ export default function App() {
       config.site.baseUrl || (typeof window !== 'undefined' ? window.location.origin : '')
     ).replace(/\/+$/, '');
     const titlePrefix = config.site.title || 'Mind Log';
+    const frontpageCopy = buildFrontpageSocialCopy(config.site, publishedNotes);
     switch (activeRoute) {
       case 'tags':
         return {
           title: `${en ? 'Tag Archive' : 'Arsip Tag'} — ${titlePrefix}`,
           url: buildPagePublicUrl(base, 'tags'),
+          hookText:
+            frontpageCopy.topTags.length > 0
+              ? en
+                ? `Explore ${publishedNotes.length} notes across topics: ${frontpageCopy.topTags.join(', ')}.`
+                : `Jelajahi ${publishedNotes.length} catatan di berbagai topik: ${frontpageCopy.topTags.join(', ')}.`
+              : frontpageCopy.socialHook,
           narrow: false,
         };
       case 'about':
         return {
           title: `${en ? 'About Us' : 'Tentang Kami'} — ${titlePrefix}`,
           url: buildPagePublicUrl(base, 'about'),
+          hookText: (config.adsense.aboutBio || config.site.description).slice(0, 158),
           narrow: true,
         };
       case 'privacy':
         return {
           title: `${en ? 'Privacy Policy' : 'Kebijakan Privasi'} — ${titlePrefix}`,
           url: buildPagePublicUrl(base, 'privacy'),
+          hookText: en
+            ? `Privacy policy and data transparency on ${titlePrefix}.`
+            : `Kebijakan privasi dan transparansi pengelolaan data di ${titlePrefix}.`,
           narrow: true,
         };
       case 'terms':
         return {
           title: `${en ? 'Terms & Conditions' : 'Syarat & Ketentuan'} — ${titlePrefix}`,
           url: buildPagePublicUrl(base, 'terms'),
+          hookText: en
+            ? `Terms of service and content usage on ${titlePrefix}.`
+            : `Syarat dan ketentuan penggunaan konten di ${titlePrefix}.`,
           narrow: true,
         };
       case 'disclaimer':
         return {
           title: `Disclaimer — ${titlePrefix}`,
           url: buildPagePublicUrl(base, 'disclaimer'),
+          hookText: en
+            ? `Editorial and technical disclaimer for ${titlePrefix}.`
+            : `Penyangkalan informasi teknis dan editorial di ${titlePrefix}.`,
           narrow: true,
         };
       case 'contact':
         return {
           title: `${en ? 'Contact' : 'Kontak'} — ${titlePrefix}`,
           url: buildPagePublicUrl(base, 'contact'),
+          hookText: (config.adsense.contactNote || frontpageCopy.socialHook).slice(0, 158),
           narrow: true,
         };
       case 'guide':
         return {
           title: `${en ? 'Deployment Guide' : 'Panduan Deploy'} — ${titlePrefix}`,
           url: buildPagePublicUrl(base, 'guide'),
+          hookText: en
+            ? `Step-by-step guide to deploy ${titlePrefix} on GitHub Pages or Cloudflare D1.`
+            : `Panduan deploy ${titlePrefix} di GitHub Pages maupun Cloudflare D1.`,
           narrow: true,
         };
       case 'seo':
         return {
           title: `Sitemap & JSON-LD — ${titlePrefix}`,
           url: buildPagePublicUrl(base, 'seo'),
+          hookText: frontpageCopy.socialHook,
           narrow: false,
         };
       case 'note':
@@ -381,16 +406,18 @@ export default function App() {
             : typeof window !== 'undefined'
             ? window.location.href
             : `${base}/`,
+          hookText: undefined,
           narrow: true,
         };
       default:
         return {
-          title: `${titlePrefix} — ${config.site.description}`,
+          title: frontpageCopy.ogTitle || config.site.frontpageOgTitle || titlePrefix,
           url: buildPagePublicUrl(base, 'home'),
+          hookText: frontpageCopy.socialHook || config.site.frontpageSocialHook,
           narrow: false,
         };
     }
-  }, [activeRoute, config.site.baseUrl, config.site.description, config.site.title, currentNote, en]);
+  }, [activeRoute, config.adsense.aboutBio, config.adsense.contactNote, config.site, currentNote, en, publishedNotes]);
 
   // Auto-SEO, JSON-LD & Google AdSense Head Injection
   useEffect(() => {
@@ -679,6 +706,7 @@ export default function App() {
             <ShareBar
               title={pageShareMeta.title}
               url={pageShareMeta.url}
+              hookText={pageShareMeta.hookText}
               language={config.site.language}
             />
           </div>

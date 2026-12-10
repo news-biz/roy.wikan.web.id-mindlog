@@ -75,6 +75,12 @@ const DEFAULT_CONFIG: DevLogConfig = {
     notesPerPage: 5,
     footerCopyright: 'Pak Proyek',
     footerWhatsapp: '+628986886061',
+    frontpageOgImage: '',
+    frontpageOgSignature: '',
+    frontpageSeoTitle: '',
+    frontpageOgTitle: '',
+    frontpageSeoDescription: '',
+    frontpageSocialHook: '',
     bannerRotator: createDefaultBannerRotatorConfig(false),
   },
   github: {
@@ -354,6 +360,42 @@ export function getRuntimeConfig(): DevLogConfig {
       ),
       notesPerPage:
         Number.isFinite(rawPerPage) && rawPerPage >= 2 && rawPerPage <= 50 ? rawPerPage : 5,
+      frontpageOgImage: String(
+        overrideCfg.site?.frontpageOgImage ??
+          remoteCacheCfg.site?.frontpageOgImage ??
+          globalCfg.site?.frontpageOgImage ??
+          ''
+      ),
+      frontpageOgSignature: String(
+        overrideCfg.site?.frontpageOgSignature ??
+          remoteCacheCfg.site?.frontpageOgSignature ??
+          globalCfg.site?.frontpageOgSignature ??
+          ''
+      ),
+      frontpageSeoTitle: String(
+        overrideCfg.site?.frontpageSeoTitle ??
+          remoteCacheCfg.site?.frontpageSeoTitle ??
+          globalCfg.site?.frontpageSeoTitle ??
+          ''
+      ),
+      frontpageOgTitle: String(
+        overrideCfg.site?.frontpageOgTitle ??
+          remoteCacheCfg.site?.frontpageOgTitle ??
+          globalCfg.site?.frontpageOgTitle ??
+          ''
+      ),
+      frontpageSeoDescription: String(
+        overrideCfg.site?.frontpageSeoDescription ??
+          remoteCacheCfg.site?.frontpageSeoDescription ??
+          globalCfg.site?.frontpageSeoDescription ??
+          ''
+      ),
+      frontpageSocialHook: String(
+        overrideCfg.site?.frontpageSocialHook ??
+          remoteCacheCfg.site?.frontpageSocialHook ??
+          globalCfg.site?.frontpageSocialHook ??
+          ''
+      ),
       bannerRotator: normalizeBannerRotatorConfig(
         overrideCfg.site?.bannerRotator ??
           remoteCacheCfg.site?.bannerRotator ??
@@ -541,6 +583,20 @@ export function exportConfigJsContent(cfg: DevLogConfig): string {
       notesPerPage: cfg.site.notesPerPage,
       footerCopyright: cfg.site.footerCopyright,
       footerWhatsapp: cfg.site.footerWhatsapp,
+      ...(cfg.site.frontpageOgImage && !cfg.site.frontpageOgImage.startsWith('data:')
+        ? { frontpageOgImage: cfg.site.frontpageOgImage }
+        : {}),
+      ...(cfg.site.frontpageOgSignature
+        ? { frontpageOgSignature: cfg.site.frontpageOgSignature }
+        : {}),
+      ...(cfg.site.frontpageSeoTitle ? { frontpageSeoTitle: cfg.site.frontpageSeoTitle } : {}),
+      ...(cfg.site.frontpageOgTitle ? { frontpageOgTitle: cfg.site.frontpageOgTitle } : {}),
+      ...(cfg.site.frontpageSeoDescription
+        ? { frontpageSeoDescription: cfg.site.frontpageSeoDescription }
+        : {}),
+      ...(cfg.site.frontpageSocialHook
+        ? { frontpageSocialHook: cfg.site.frontpageSocialHook }
+        : {}),
       bannerRotator: cfg.site.bannerRotator,
     },
     github: cfg.github,

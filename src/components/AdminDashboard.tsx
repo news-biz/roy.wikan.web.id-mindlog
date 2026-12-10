@@ -1,9 +1,11 @@
 import {
+  AlertTriangle,
   BarChart3,
   Bot,
   Check,
   ChevronLeft,
   ChevronRight,
+  Code2,
   Copy,
   Download,
   Edit3,
@@ -21,12 +23,14 @@ import {
   RefreshCw,
   Search,
   Settings,
+  Share2,
   SlidersHorizontal,
   Sparkles,
   Sun,
   Trash2,
   Type,
   Users,
+  X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -42,10 +46,24 @@ import { hashAdminPassphrase } from '../lib/crypto';
 import { isEnglishLang, resolveLocalizedBoilerplate } from '../lib/i18n';
 import { buildParentMenuPaletteColors } from '../lib/heroThemes';
 import {
+  computeFrontpageCoverSignature,
+  syncFrontpageFeaturedCoverAndMeta,
+} from '../lib/frontpageCoverManager';
+import {
   THEME_PALETTES,
   applyPaletteToDocument,
   applyThemeBackgroundMode,
 } from '../lib/palettes';
+import { resolveAbsoluteImageUrl } from '../lib/seo';
+import { buildFrontpageSocialCopy } from '../lib/socialSeoCopy';
+import {
+  EXPECTED_WORKER_VERSION,
+  checkWorkerSyncStatus,
+  dismissWorkerAlert,
+  getWorkerScriptSource,
+  isWorkerAlertDismissed,
+  type WorkerSyncReason,
+} from '../lib/workerSync';
 import type { StorageAdapter } from '../lib/storage/adapter';
 import type {
   AdminSession,
@@ -80,7 +98,7 @@ interface AdminDashboardProps {
   onRegisterSaveNote?: (handler: (() => void) | null) => void;
   onSavingConfigChange?: (saving: boolean, justSaved: boolean) => void;
   onEditorStateChange?: (state: { saving: boolean; status: NoteStatus }) => void;
-  onNotesChanged: () => Promise<void>;
+  onNotesChanged: () => Promise<Note[] | void>;
   onConfigChanged: (next: DevLogConfig) => void;
   onThemeModeChanged: (mode: ThemeBackgroundMode) => void;
   onOpenNotePublic: (slug: string) => void;
@@ -212,10 +230,137 @@ export function AdminDashboard({
   const syncInFlightRef = useRef(false);
   const queuedConfigRef = useRef<DevLogConfig | null>(null);
   const latestStorageRef = useRef(storage);
+  const latestNotesRef = useRef<Note[]>(notes);
+  const latestConfigRef = useRef<DevLogConfig>(cfgDraft);
+  const [refreshingFrontpageCover, setRefreshingFrontpageCover] = useState(false);
+  const initialFrontpageBootstrapDoneRef = useRef(false);
+  const [workerAlertVisible, setWorkerAlertVisible] = useState(false);
+  const [workerAlertReason, setWorkerAlertReason] = useState<
+    WorkerSyncReason | 'no-url' | 'verified' | null
+  >(null);
+  const [workerRemoteVersion, setWorkerRemoteVersion] = useState<string | null>(null);
+  const [workerCheckError, setWorkerCheckError] = useState<string | null>(null);
+  const [checkingWorkerStatus, setCheckingWorkerStatus] = useState(false);
+  const [copiedWorkerScript, setCopiedWorkerScript] = useState(false);
+  const workerAlertVisibleRef = useRef(false);
+  workerAlertVisibleRef.current = workerAlertVisible;
+
+  const verifyWorkerStatus = useCallback(
+    async (opts?: {
+      forceShow?: boolean;
+      keepOpenIfVerified?: boolean;
+      targetMode?: DevLogConfig['storageMode'];
+      targetUrl?: string;
+    }) => {
+      const mode = opts?.targetMode ?? latestConfigRef.current.storageMode;
+      const workerUrl = (opts?.targetUrl ?? latestConfigRef.current.d1.workerUrl).trim();
+
+      if (mode !== 'd1') {
+        setWorkerAlertVisible(false);
+        return;
+      }
+
+      if (!workerUrl) {
+        setWorkerRemoteVersion(null);
+        setWorkerCheckError(null);
+        setWorkerAlertReason('no-url');
+        if (opts?.forceShow || !isWorkerAlertDismissed('no-url', EXPECTED_WORKER_VERSION)) {
+          setWorkerAlertVisible(true);
+        }
+        return;
+      }
+
+      setCheckingWorkerStatus(true);
+      try {
+        const res = await checkWorkerSyncStatus(workerUrl);
+        setWorkerRemoteVersion(res.remoteVersion);
+        setWorkerCheckError(res.errorDetail || null);
+
+        if (!res.upToDate) {
+          setWorkerAlertReason(res.reason);
+          if (opts?.forceShow || !isWorkerAlertDismissed(workerUrl, EXPECTED_WORKER_VERSION)) {
+            setWorkerAlertVisible(true);
+          }
+          return;
+        }
+
+        // Jika alert sedang terbuka dan user menekan Cek Ulang, pertahankan alert
+        // sampai user sendiri menekan ikon X.
+        if (opts?.keepOpenIfVerified || workerAlertVisibleRef.current) {
+          setWorkerAlertReason('verified');
+          setWorkerAlertVisible(true);
+        } else if (opts?.forceShow) {
+          const isEnLang = isEnglishLang(latestConfigRef.current.site.language);
+          setStatusMessage(
+            isEnLang
+              ? `Cloudflare Worker is up to date (v${res.remoteVersion}).`
+              : `Cloudflare Worker Anda sudah memakai versi terbaru (v${res.remoteVersion}).`
+          );
+        }
+      } finally {
+        setCheckingWorkerStatus(false);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (cfgDraft.storageMode !== 'd1') {
+      setWorkerAlertVisible(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void verifyWorkerStatus({
+        targetMode: cfgDraft.storageMode,
+        targetUrl: cfgDraft.d1.workerUrl,
+      });
+    }, 550);
+    return () => window.clearTimeout(timer);
+  }, [cfgDraft.storageMode, cfgDraft.d1.workerUrl, verifyWorkerStatus]);
+
+  const handleCopyWorkerScript = async () => {
+    try {
+      await navigator.clipboard.writeText(getWorkerScriptSource());
+      setCopiedWorkerScript(true);
+      window.setTimeout(() => setCopiedWorkerScript(false), 2600);
+    } catch {
+      setErrorMessage(
+        en
+          ? 'Failed to copy worker.js automatically. Please use Download worker.js.'
+          : 'Gagal menyalin worker.js secara otomatis. Silakan gunakan tombol Unduh worker.js.'
+      );
+    }
+  };
+
+  const handleDownloadWorkerScript = () => {
+    const blob = new Blob([getWorkerScriptSource()], {
+      type: 'application/javascript; charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'worker.js';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDismissWorkerAlert = () => {
+    const targetUrl = cfgDraft.d1.workerUrl.trim() || 'no-url';
+    dismissWorkerAlert(targetUrl, EXPECTED_WORKER_VERSION);
+    setWorkerAlertVisible(false);
+  };
 
   useEffect(() => {
     latestStorageRef.current = storage;
   }, [storage]);
+
+  useEffect(() => {
+    latestNotesRef.current = notes;
+  }, [notes]);
+
+  useEffect(() => {
+    latestConfigRef.current = cfgDraft;
+  }, [cfgDraft]);
 
   useEffect(() => {
     onSavingConfigChange?.(savingConfig, configJustSaved);
@@ -479,6 +624,26 @@ export function AdminDashboard({
     };
   }, [exportedDraftCode]);
 
+  const frontpageSocialPreview = useMemo(
+    () =>
+      buildFrontpageSocialCopy(
+        cfgDraft.site,
+        notes.filter((n) => n.status === 'published')
+      ),
+    [cfgDraft.site, notes]
+  );
+
+  const frontpageOgPreviewUrl = useMemo(() => {
+    const raw =
+      cfgDraft.site.frontpageOgImage ||
+      (cfgDraft.site.heroBgImageUrl || '');
+    if (!raw.trim()) return '';
+    if (raw.startsWith('data:')) return raw;
+    const base =
+      cfgDraft.site.baseUrl || (typeof window !== 'undefined' ? window.location.origin : '');
+    return resolveAbsoluteImageUrl(raw, base, cfgDraft.d1?.workerUrl) || raw;
+  }, [cfgDraft.site.frontpageOgImage, cfgDraft.site.heroBgImageUrl, cfgDraft.site.baseUrl, cfgDraft.d1?.workerUrl]);
+
   useEffect(() => {
     if (initialEditNote) {
       setEditingNote(initialEditNote);
@@ -550,10 +715,37 @@ export function AdminDashboard({
       } = { synced: false, target: 'local-only' };
       let workspaceResult: { written: boolean; error?: string } = { written: false };
 
+      let effectiveCfg = targetCfg;
+      try {
+        const coverSync = await syncFrontpageFeaturedCoverAndMeta({
+          config: targetCfg,
+          notes: latestNotesRef.current,
+          storage: latestStorageRef.current,
+        });
+        if (coverSync?.sitePatch) {
+          const savedWithCover = saveRuntimeConfigOverride({
+            site: {
+              ...targetCfg.site,
+              ...coverSync.sitePatch,
+            },
+            adsense: targetCfg.adsense,
+          });
+          effectiveCfg = savedWithCover;
+          setCfgDraft((prev) => ({
+            ...prev,
+            site: savedWithCover.site,
+            adsense: savedWithCover.adsense,
+          }));
+          onConfigChanged(savedWithCover);
+        }
+      } catch (coverErr) {
+        console.warn('Auto-generate cover frontpage 1080×1080 dilewati:', coverErr);
+      }
+
       try {
         [result, workspaceResult] = await Promise.all([
-          latestStorageRef.current.saveRemoteConfig(targetCfg),
-          syncWorkspaceConfigJs(targetCfg, { force: options?.forceWorkspaceWrite }),
+          latestStorageRef.current.saveRemoteConfig(effectiveCfg),
+          syncWorkspaceConfigJs(effectiveCfg, { force: options?.forceWorkspaceWrite }),
         ]);
       } finally {
         syncInFlightRef.current = false;
@@ -649,8 +841,83 @@ export function AdminDashboard({
         workspaceWritten: workspaceResult.written,
       };
     },
-    [en]
+    [en, onConfigChanged]
   );
+
+  const syncFrontpageNow = useCallback(
+    async (updatedNotes: Note[], forceImageRegen = false) => {
+      if (forceImageRegen) setRefreshingFrontpageCover(true);
+      try {
+        const baseCfg = latestConfigRef.current;
+        const coverSync = await syncFrontpageFeaturedCoverAndMeta({
+          config: baseCfg,
+          notes: updatedNotes,
+          storage: latestStorageRef.current,
+          forceImageRegen,
+        });
+        if (!coverSync?.sitePatch) return;
+        const saved = saveRuntimeConfigOverride({
+          site: {
+            ...baseCfg.site,
+            ...coverSync.sitePatch,
+          },
+          adsense: baseCfg.adsense,
+        });
+        setCfgDraft((prev) => ({
+          ...prev,
+          site: saved.site,
+          adsense: saved.adsense,
+        }));
+        onConfigChanged(saved);
+        await flushRemoteConfigSync(saved);
+        if (forceImageRegen) {
+          setStatusMessage(
+            en
+              ? '1080×1080 Frontpage featured image & social hook refreshed (previous cover deleted).'
+              : 'Featured image Frontpage 1080×1080 & hook medsos diperbarui (cover lama otomatis dihapus).'
+          );
+        }
+      } catch (err) {
+        if (forceImageRegen) {
+          setErrorMessage(
+            err instanceof Error
+              ? err.message
+              : en
+              ? 'Failed to refresh 1080×1080 frontpage featured image.'
+              : 'Gagal memperbarui featured image frontpage 1080×1080.'
+          );
+        } else {
+          console.warn('Gagal auto-refresh cover frontpage 1080×1080:', err);
+        }
+      } finally {
+        if (forceImageRegen) setRefreshingFrontpageCover(false);
+      }
+    },
+    [en, flushRemoteConfigSync, onConfigChanged]
+  );
+
+  useEffect(() => {
+    if (initialFrontpageBootstrapDoneRef.current) return;
+    if (!storage.canPersistMediaPermanently()) return;
+    if (notes.length === 0) return;
+    const publishedOnly = notes.filter((n) => n.status === 'published');
+    const liveSignature = computeFrontpageCoverSignature(cfgDraft.site, publishedOnly);
+    if (cfgDraft.site.frontpageOgImage && cfgDraft.site.frontpageOgSignature === liveSignature) {
+      initialFrontpageBootstrapDoneRef.current = true;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (initialFrontpageBootstrapDoneRef.current) return;
+      initialFrontpageBootstrapDoneRef.current = true;
+      void syncFrontpageNow(latestNotesRef.current, false);
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [
+    cfgDraft.site,
+    notes,
+    storage,
+    syncFrontpageNow,
+  ]);
 
   const scheduleRemoteConfigSync = useCallback(
     (nextCfg: DevLogConfig, immediate = false) => {
@@ -787,7 +1054,11 @@ export function AdminDashboard({
     setStatusMessage(null);
     try {
       await storage.deleteNote(note.slug);
-      await onNotesChanged();
+      const refreshedNotes = (await onNotesChanged()) || notes.filter((n) => n.slug !== note.slug);
+      void syncFrontpageNow(refreshedNotes, false);
+      if (config.storageMode === 'github' && session.githubToken) {
+        void storage.syncSeoFilesToGitHub(refreshedNotes).catch(() => {});
+      }
       setStatusMessage(
         en ? `Note "${note.title}" deleted.` : `Catatan "${note.title}" berhasil dihapus.`
       );
@@ -1160,6 +1431,178 @@ export function AdminDashboard({
         })}
       </nav>
 
+      {cfgDraft.storageMode === 'd1' && workerAlertVisible && (
+        <div
+          role="alert"
+          aria-live="polite"
+          className={`mb-6 rounded-xl border p-4 sm:p-5 shadow-sm transition-colors ${
+            workerAlertReason === 'verified'
+              ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50/95 dark:bg-emerald-950/35 text-emerald-950 dark:text-emerald-100'
+              : 'border-amber-300 dark:border-amber-700/80 bg-amber-50/95 dark:bg-amber-950/35 text-amber-950 dark:text-amber-100'
+          }`}
+        >
+          <div className="flex items-start gap-3">
+            <div
+              className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
+                workerAlertReason === 'verified'
+                  ? 'bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300'
+              }`}
+            >
+              {workerAlertReason === 'verified' ? (
+                <Check className="w-5 h-5" />
+              ) : (
+                <AlertTriangle className="w-5 h-5" />
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-2.5">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-display font-bold leading-snug">
+                    {workerAlertReason === 'verified'
+                      ? en
+                        ? `Cloudflare Worker Verified (${EXPECTED_WORKER_VERSION})`
+                        : `Cloudflare Worker Terverifikasi (${EXPECTED_WORKER_VERSION})`
+                      : workerAlertReason === 'no-url'
+                      ? en
+                        ? 'Cloudflare Worker Setup: Copy & Paste worker.js'
+                        : 'Setup Cloudflare Worker: Salin & Paste Ulang worker.js'
+                      : en
+                      ? 'Action Required: Update Your Cloudflare Worker (worker.js)'
+                      : 'Perlu Update Cloudflare Worker: Salin & Paste Ulang worker.js'}
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed opacity-90">
+                    {workerAlertReason === 'verified' ? (
+                      en ? (
+                        <>
+                          Your live Worker now matches the required code (
+                          <code className="font-mono font-semibold">{EXPECTED_WORKER_VERSION}</code>). Press
+                          the <strong>X</strong> icon on the top right to dismiss this alert.
+                        </>
+                      ) : (
+                        <>
+                          Worker aktif Anda sudah memakai kode versi terbaru (
+                          <code className="font-mono font-semibold">{EXPECTED_WORKER_VERSION}</code>). Silakan
+                          tekan ikon <strong>X</strong> di kanan atas untuk menutup pengingat ini.
+                        </>
+                      )
+                    ) : workerAlertReason === 'no-url' ? (
+                      en ? (
+                        'You selected Cloudflare Workers (Mode B). Copy worker.js below, paste & deploy it in your Cloudflare Worker dashboard, then enter your Worker URL under Appearance & Config → Backend & Security.'
+                      ) : (
+                        'Anda menggunakan jalur instalasi Cloudflare Workers (Mode B). Salin kode worker.js di bawah, paste & deploy ke Cloudflare Worker Anda, lalu masukkan URL Worker di menu Tampilan & Config → Koneksi Worker.'
+                      )
+                    ) : workerAlertReason === 'unreachable' ? (
+                      en ? (
+                        `Could not verify ${cfgDraft.d1.workerUrl.trim()} (${workerCheckError || 'unreachable'}). Copy & paste the latest worker.js (${EXPECTED_WORKER_VERSION}) into Cloudflare Workers Dashboard, click Deploy, then re-check.`
+                      ) : (
+                        `Gagal menghubungi ${cfgDraft.d1.workerUrl.trim()} (${workerCheckError || 'tidak terjangkau'}). Pastikan kode worker.js terbaru (${EXPECTED_WORKER_VERSION}) sudah di-paste & di-Deploy di Cloudflare Dashboard dan ALLOWED_ORIGIN mengizinkan domain ini.`
+                      )
+                    ) : en ? (
+                      <>
+                        Your deployed Cloudflare Worker is still running{' '}
+                        <code className="font-mono font-semibold">
+                          {workerRemoteVersion || 'an older script'}
+                        </code>
+                        , while this app requires{' '}
+                        <code className="font-mono font-semibold">{EXPECTED_WORKER_VERSION}</code> (for live{' '}
+                        <code className="font-mono">/api/seo-meta</code>, WhatsApp/Social OG previews,{' '}
+                        <code className="font-mono">site_config</code>, and cover sync). Copy{' '}
+                        <code className="font-mono font-semibold">worker.js</code> below, paste &amp; deploy
+                        in Cloudflare Dashboard, then click <strong>X</strong> to close this notice.
+                      </>
+                    ) : (
+                      <>
+                        Cloudflare Worker Anda saat ini masih memakai versi{' '}
+                        <code className="font-mono font-semibold">
+                          {workerRemoteVersion || 'lama (belum terversi)'}
+                        </code>
+                        , sedangkan aplikasi membutuhkan versi{' '}
+                        <code className="font-mono font-semibold">{EXPECTED_WORKER_VERSION}</code> (untuk{' '}
+                        <code className="font-mono">/api/seo-meta</code> WhatsApp/Medsos,{' '}
+                        <code className="font-mono">site_config</code>, dan sinkronisasi cover). Klik{' '}
+                        <strong>Salin Kode worker.js</strong>, paste &amp; Deploy ulang di Cloudflare Workers
+                        Dashboard, lalu tekan ikon <strong>X</strong> untuk menutup alert ini.
+                      </>
+                    )}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleDismissWorkerAlert}
+                  aria-label={en ? 'Dismiss Worker update alert' : 'Tutup alert update Worker'}
+                  title={en ? 'Close alert (only closes on X)' : 'Tutup alert'}
+                  className="p-1.5 rounded-lg hover:bg-black/10 dark:hover:bg-white/10 transition-colors shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={handleCopyWorkerScript}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white dark:bg-amber-500 dark:text-slate-950 hover:opacity-90 transition-opacity"
+                >
+                  {copiedWorkerScript ? (
+                    <Check className="w-3.5 h-3.5" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {copiedWorkerScript
+                      ? en
+                        ? 'Copied worker.js!'
+                        : 'Kode worker.js Tersalin!'
+                      : en
+                      ? 'Copy worker.js Code'
+                      : 'Salin Kode worker.js'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleDownloadWorkerScript}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-current/25 bg-white/75 dark:bg-slate-900/60 hover:bg-white dark:hover:bg-slate-900 transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{en ? 'Download worker.js' : 'Unduh worker.js'}</span>
+                </button>
+
+                {cfgDraft.d1.workerUrl.trim() && (
+                  <button
+                    type="button"
+                    disabled={checkingWorkerStatus}
+                    onClick={() =>
+                      void verifyWorkerStatus({
+                        forceShow: true,
+                        keepOpenIfVerified: true,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-current/25 bg-white/75 dark:bg-slate-900/60 hover:bg-white dark:hover:bg-slate-900 disabled:opacity-60 transition-colors"
+                  >
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${checkingWorkerStatus ? 'animate-spin' : ''}`}
+                    />
+                    <span>
+                      {checkingWorkerStatus
+                        ? en
+                          ? 'Checking Worker...'
+                          : 'Memeriksa Worker...'
+                        : en
+                        ? 'Re-check Worker Status'
+                        : 'Cek Ulang Status Worker'}
+                    </span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {statusMessage && (
         <div className="mb-6 px-4 py-3 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-xs font-medium text-emerald-800 dark:text-emerald-300">
           {statusMessage}
@@ -1488,15 +1931,22 @@ export function AdminDashboard({
       {/* TAB 2: EDITORIAL GUI */}
       {tab === 'editor' && (
         <NoteEditor
+          key={editingNote?.slug || editingNote?.id || 'new'}
           initialNote={editingNote}
           defaultAuthor={config.site.author}
           language={config.site.language}
+          siteConfig={config.site}
+          isDark={isDark}
           storage={storage}
           existingTags={Array.from(new Set(notes.flatMap((n) => n.tags || [])))}
           onStateChange={onEditorStateChange}
           onRegisterSubmit={onRegisterSaveNote}
           onSaveSuccess={async (saved) => {
-            await onNotesChanged();
+            const refreshedNotes = (await onNotesChanged()) || notes;
+            void syncFrontpageNow(refreshedNotes, false);
+            if (config.storageMode === 'github' && session.githubToken) {
+              void storage.syncSeoFilesToGitHub(refreshedNotes).catch(() => {});
+            }
             setEditingNote(saved);
             setStatusMessage(
               en ? `Note "${saved.title}" saved.` : `Catatan "${saved.title}" berhasil disimpan.`
@@ -2055,7 +2505,7 @@ export function AdminDashboard({
 
                     {/* KOTAK C: GAYA KALIMAT HERO UTAMA & PRATINJAU LANGSUNG — Amber Surface */}
                     {activeNewbieSection === 'hero' && (
-                      <section className="rounded-xl border border-amber-200/90 dark:border-amber-800/60 bg-amber-50/85 dark:bg-amber-950/25 p-5 sm:p-6">
+                      <section className="rounded-xl border border-amber-200/90 dark:border-amber-800/60 bg-amber-50/85 dark:bg-amber-950/25 p-5 sm:p-6 space-y-5">
                         <HeroCustomizer
                           site={cfgDraft.site}
                           backendLabel={storage.getActiveBackendLabel()}
@@ -2067,6 +2517,72 @@ export function AdminDashboard({
                             handleLiveSiteAppearance(patch, { immediateRemote })
                           }
                         />
+
+                        <div className="rounded-xl border border-emerald-200/90 dark:border-emerald-800/60 bg-white/85 dark:bg-slate-900/75 p-4 space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <Share2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                              <div>
+                                <h4 className="text-xs font-display font-bold text-slate-900 dark:text-white">
+                                  {en
+                                    ? 'Frontpage 1080×1080 Social Cover & WhatsApp Preview'
+                                    : 'Cover Frontpage 1080×1080 & Hook WhatsApp Otomatis'}
+                                </h4>
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  {en
+                                    ? 'Auto-updated & replaces older frontpage covers whenever Hero theme or articles change.'
+                                    : 'Otomatis diperbarui & menghapus cover lama tiap kali tema Hero atau daftar artikel berubah.'}
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={refreshingFrontpageCover}
+                              onClick={() => void syncFrontpageNow(notes, true)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
+                            >
+                              <RefreshCw
+                                className={`w-3.5 h-3.5 ${refreshingFrontpageCover ? 'animate-spin' : ''}`}
+                              />
+                              <span>
+                                {refreshingFrontpageCover
+                                  ? en
+                                    ? 'Updating 1080×1080...'
+                                    : 'Membuat 1080×1080...'
+                                  : en
+                                  ? 'Regenerate Cover'
+                                  : 'Buat Ulang Cover'}
+                              </span>
+                            </button>
+                          </div>
+
+                          <div className="flex flex-col sm:flex-row gap-3.5 items-start">
+                            {frontpageOgPreviewUrl ? (
+                              <img
+                                src={frontpageOgPreviewUrl}
+                                alt={frontpageSocialPreview.ogTitle}
+                                className="w-24 h-24 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                              />
+                            ) : (
+                              <div className="w-24 h-24 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-[10px] text-slate-500 text-center px-2 shrink-0">
+                                1080×1080
+                              </div>
+                            )}
+                            <div className="min-w-0 flex-1 space-y-1.5 text-xs">
+                              <p className="font-semibold text-slate-900 dark:text-slate-100 line-clamp-1">
+                                {cfgDraft.site.frontpageOgTitle || frontpageSocialPreview.ogTitle}
+                              </p>
+                              <p className="text-[11px] text-slate-600 dark:text-slate-300 line-clamp-2">
+                                {cfgDraft.site.frontpageSeoDescription ||
+                                  frontpageSocialPreview.metaDescription}
+                              </p>
+                              <p className="text-[11px] italic text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1.5 rounded-md border border-emerald-200/70 dark:border-emerald-800/50">
+                                “{cfgDraft.site.frontpageSocialHook ||
+                                  frontpageSocialPreview.socialHook}”
+                              </p>
+                            </div>
+                          </div>
+                        </div>
                       </section>
                     )}
 
@@ -2828,6 +3344,88 @@ export function AdminDashboard({
                         }
                       />
 
+                      {/* Card 5G-2: Cover Frontpage 1080x1080 & Hook Share Media Sosial Otomatis */}
+                      <section className="rounded-xl border border-emerald-200/90 dark:border-emerald-800/60 bg-emerald-50/75 dark:bg-emerald-950/25 p-5 sm:p-6 space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-emerald-200/70 dark:border-emerald-800/40">
+                          <div className="flex items-center gap-2">
+                            <Share2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                            <div>
+                              <h4 className="text-sm font-display font-bold text-slate-900 dark:text-white">
+                                {en
+                                  ? 'Frontpage 1080×1080 Featured Cover & Social Hook (WhatsApp / OG)'
+                                  : 'Featured Image Frontpage 1080×1080 & Hook Media Sosial (WhatsApp / OG)'}
+                              </h4>
+                              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                                {en
+                                  ? 'Synthesized from published article titles & Hero theme. Automatically deletes the previous cover image whenever updated.'
+                                  : 'Diramu otomatis dari judul-judul artikel terbit & gaya Hero. Cover lama otomatis dihapus agar penyimpanan bebas sampah.'}
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={refreshingFrontpageCover}
+                            onClick={() => void syncFrontpageNow(notes, true)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
+                          >
+                            <RefreshCw
+                              className={`w-3.5 h-3.5 ${refreshingFrontpageCover ? 'animate-spin' : ''}`}
+                            />
+                            <span>
+                              {refreshingFrontpageCover
+                                ? en
+                                  ? 'Rendering 1080×1080...'
+                                  : 'Membuat 1080×1080...'
+                                : en
+                                ? 'Refresh Frontpage Cover'
+                                : 'Perbarui Cover Frontpage'}
+                            </span>
+                          </button>
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row gap-4 items-start">
+                          {frontpageOgPreviewUrl ? (
+                            <img
+                              src={frontpageOgPreviewUrl}
+                              alt={frontpageSocialPreview.ogTitle}
+                              className="w-28 h-28 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shadow-sm shrink-0"
+                            />
+                          ) : (
+                            <div className="w-28 h-28 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-slate-900/60 flex items-center justify-center text-xs text-slate-500 text-center px-2 shrink-0">
+                              1080×1080 WebP
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1 space-y-2 text-xs">
+                            <div>
+                              <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                Meta &amp; OG Title
+                              </span>
+                              <p className="font-semibold text-slate-900 dark:text-white">
+                                {cfgDraft.site.frontpageOgTitle || frontpageSocialPreview.ogTitle}
+                              </p>
+                            </div>
+                            <div>
+                              <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                Meta Description
+                              </span>
+                              <p className="text-slate-700 dark:text-slate-300">
+                                {cfgDraft.site.frontpageSeoDescription ||
+                                  frontpageSocialPreview.metaDescription}
+                              </p>
+                            </div>
+                            <div>
+                              <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                                {en ? 'WhatsApp & Social Hook' : 'Hook Share WhatsApp & Medsos'}
+                              </span>
+                              <p className="mt-0.5 italic text-emerald-800 dark:text-emerald-200 bg-white/80 dark:bg-slate-900/65 px-3 py-2 rounded-lg border border-emerald-200/80 dark:border-emerald-800/50">
+                                {cfgDraft.site.frontpageSocialHook ||
+                                  frontpageSocialPreview.socialHook}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      </section>
+
                       {/* Card 5H: Footer Copyright & WhatsApp — Emerald Surface */}
                       <section className="rounded-xl border border-emerald-200/90 dark:border-emerald-800/60 bg-emerald-50/80 dark:bg-emerald-950/25 p-5 sm:p-6 space-y-4">
                         <div className="pb-3 border-b border-emerald-200/70 dark:border-emerald-800/40">
@@ -3011,22 +3609,65 @@ export function AdminDashboard({
                             </div>
                           </div>
                         ) : (
-                          <div>
-                            <label className="block text-xs font-semibold mb-1">
-                              {en ? 'Cloudflare Worker URL (Mode B)' : 'URL Cloudflare Worker (Mode B)'}
-                            </label>
-                            <input
-                              type="url"
-                              value={cfgDraft.d1.workerUrl}
-                              onChange={(e) =>
-                                setCfgDraft((p) => ({
-                                  ...p,
-                                  d1: { ...p.d1, workerUrl: e.target.value },
-                                }))
-                              }
-                              placeholder="https://mindlog-api.username.workers.dev"
-                              className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                            />
+                          <div className="space-y-3">
+                            <div>
+                              <label className="block text-xs font-semibold mb-1">
+                                {en ? 'Cloudflare Worker URL (Mode B)' : 'URL Cloudflare Worker (Mode B)'}
+                              </label>
+                              <input
+                                type="url"
+                                value={cfgDraft.d1.workerUrl}
+                                onChange={(e) =>
+                                  setCfgDraft((p) => ({
+                                    ...p,
+                                    d1: { ...p.d1, workerUrl: e.target.value },
+                                  }))
+                                }
+                                placeholder="https://mindlog-api.username.workers.dev"
+                                className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                              />
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                              <button
+                                type="button"
+                                onClick={handleCopyWorkerScript}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800"
+                              >
+                                {copiedWorkerScript ? (
+                                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                ) : (
+                                  <Code2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                                )}
+                                <span>
+                                  {copiedWorkerScript
+                                    ? en
+                                      ? 'Copied worker.js!'
+                                      : 'worker.js Tersalin!'
+                                    : en
+                                    ? `Copy worker.js (${EXPECTED_WORKER_VERSION})`
+                                    : `Salin worker.js (${EXPECTED_WORKER_VERSION})`}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={checkingWorkerStatus}
+                                onClick={() =>
+                                  void verifyWorkerStatus({
+                                    forceShow: true,
+                                    keepOpenIfVerified: workerAlertVisible,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60"
+                              >
+                                <RefreshCw
+                                  className={`w-3.5 h-3.5 ${checkingWorkerStatus ? 'animate-spin' : ''}`}
+                                />
+                                <span>
+                                  {en ? 'Check Worker Version' : 'Cek Versi Worker'}
+                                </span>
+                              </button>
+                            </div>
                           </div>
                         )}
 
@@ -3168,6 +3809,65 @@ export function AdminDashboard({
                                 : 'Catatan: Sesi saat ini belum membawa token ADMIN_SECRET Worker (misal mode Dev Preview). Saat login di domain Cloudflare Pages Anda dengan ADMIN_SECRET, setiap perubahan otomatis tersimpan langsung ke tabel site_config D1.'}
                             </p>
                           )}
+
+                          <div className="pt-2 border-t border-emerald-200/70 dark:border-emerald-800/50 flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-[11px] text-slate-700 dark:text-slate-300">
+                              {en
+                                ? `Required Cloudflare Worker script version: ${EXPECTED_WORKER_VERSION}`
+                                : `Versi script Cloudflare Worker (worker.js) dibutuhkan: ${EXPECTED_WORKER_VERSION}`}
+                              {workerRemoteVersion
+                                ? en
+                                  ? ` · Live: ${workerRemoteVersion}`
+                                  : ` · Aktif: ${workerRemoteVersion}`
+                                : ''}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={handleCopyWorkerScript}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800"
+                              >
+                                {copiedWorkerScript ? (
+                                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                ) : (
+                                  <Copy className="w-3.5 h-3.5" />
+                                )}
+                                <span>
+                                  {copiedWorkerScript
+                                    ? en
+                                      ? 'Copied worker.js!'
+                                      : 'worker.js Tersalin!'
+                                    : en
+                                    ? 'Copy worker.js'
+                                    : 'Salin worker.js'}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleDownloadWorkerScript}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                                <span>{en ? 'Download' : 'Unduh'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={checkingWorkerStatus}
+                                onClick={() =>
+                                  void verifyWorkerStatus({
+                                    forceShow: true,
+                                    keepOpenIfVerified: workerAlertVisible,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-slate-800 disabled:opacity-60"
+                              >
+                                <RefreshCw
+                                  className={`w-3.5 h-3.5 ${checkingWorkerStatus ? 'animate-spin' : ''}`}
+                                />
+                                <span>{en ? 'Check Status' : 'Cek Status'}</span>
+                              </button>
+                            </div>
+                          </div>
                         </section>
                       )}
 

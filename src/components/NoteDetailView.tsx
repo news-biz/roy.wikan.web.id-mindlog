@@ -15,6 +15,7 @@ import {
   isPlainSpaClick,
   resolveSitePathPrefix,
 } from '../lib/seo';
+import { buildArticleSocialCopy } from '../lib/socialSeoCopy';
 import type { DevLogConfig, Note, SiteLanguage } from '../types/note';
 import { ImageLightbox, type LightboxImageItem } from './ImageLightbox';
 import { LockedBlockCard } from './LockedBlockCard';
@@ -55,6 +56,7 @@ export function NoteDetailView({
 }: NoteDetailViewProps) {
   const [linkCopied, setLinkCopied] = useState(false);
   const [featuredImageSrc, setFeaturedImageSrc] = useState<string | null>(null);
+  const [featuredAspectRatio, setFeaturedAspectRatio] = useState<number | null>(null);
   const [lightboxState, setLightboxState] = useState<{
     images: LightboxImageItem[];
     index: number;
@@ -62,18 +64,31 @@ export function NoteDetailView({
   const articleRef = useRef<HTMLElement | null>(null);
   const en = isEnglishLang(config.site.language);
 
+  const explicitCover = note.coverImage?.trim() || '';
+  const isCardOgOnly = note.coverDisplayMode === 'card-og-only';
+
   const candidateImageUrls = useMemo(() => {
     const inlineUrls = extractPublicImages(note.contentMd);
     const merged: string[] = [...inlineUrls];
-    const cover = note.coverImage?.trim();
-    if (cover && !merged.includes(cover)) {
-      merged.push(cover);
+    if (explicitCover && !isCardOgOnly && !merged.includes(explicitCover)) {
+      merged.push(explicitCover);
     }
     return merged;
-  }, [note.contentMd, note.coverImage]);
+  }, [note.contentMd, explicitCover, isCardOgOnly]);
 
   useEffect(() => {
     let cancelled = false;
+    setFeaturedAspectRatio(null);
+
+    if (explicitCover) {
+      if (isCardOgOnly) {
+        setFeaturedImageSrc(null);
+      } else {
+        setFeaturedImageSrc(explicitCover);
+      }
+      return;
+    }
+
     setFeaturedImageSrc(null);
 
     if (candidateImageUrls.length < 2) {
@@ -103,13 +118,13 @@ export function NoteDetailView({
     Promise.all(candidateImageUrls.map(probeImage)).then((results) => {
       if (cancelled) return;
       const valid = results.filter((r): r is MeasuredImageCandidate => r !== null);
-      setFeaturedImageSrc(pickBestFeaturedImage(valid, note.coverImage));
+      setFeaturedImageSrc(pickBestFeaturedImage(valid, undefined));
     });
 
     return () => {
       cancelled = true;
     };
-  }, [candidateImageUrls, note.coverImage]);
+  }, [candidateImageUrls, explicitCover, isCardOgOnly]);
 
   const openLightboxForImg = useCallback((targetImg: HTMLImageElement) => {
     const targetSrc = targetImg.currentSrc || targetImg.getAttribute('src') || '';
@@ -246,6 +261,48 @@ export function NoteDetailView({
       {/* Article Header */}
       <article ref={articleRef} onClick={handleArticleClick}>
         <header className="mb-8">
+          {featuredImageSrc && (() => {
+            const isSquareOrPortrait =
+              featuredAspectRatio !== null
+                ? featuredAspectRatio <= 1.25
+                : Boolean(explicitCover && featuredImageSrc === explicitCover);
+            return (
+              <figure className="mb-7">
+                <div
+                  className={
+                    isSquareOrPortrait
+                      ? 'relative group mx-auto w-full max-w-[440px] sm:max-w-[480px]'
+                      : 'relative group inline-block w-full'
+                  }
+                >
+                  <img
+                    src={featuredImageSrc}
+                    alt={note.title}
+                    referrerPolicy="no-referrer"
+                    onLoad={(e) => {
+                      const img = e.currentTarget;
+                      if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                        setFeaturedAspectRatio(img.naturalWidth / img.naturalHeight);
+                      }
+                    }}
+                    className={
+                      isSquareOrPortrait
+                        ? 'w-full h-auto rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm cursor-zoom-in'
+                        : 'w-full max-h-[420px] object-cover rounded-xl border border-slate-200 dark:border-slate-800 cursor-zoom-in'
+                    }
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900/75 text-white text-xs font-medium opacity-80 group-hover:opacity-100 transition-opacity backdrop-blur-xs"
+                  >
+                    <ZoomIn className="w-3.5 h-3.5" />
+                    <span>{en ? 'Tap to zoom' : 'Ketuk untuk zoom'}</span>
+                  </span>
+                </div>
+              </figure>
+            );
+          })()}
+
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.825rem] text-slate-500 dark:text-slate-400 mb-3 tabular-nums">
             <span>{note.author}</span>
             <span aria-hidden="true">·</span>
@@ -309,26 +366,6 @@ export function NoteDetailView({
               })}
             </div>
           )}
-
-          {featuredImageSrc && (
-            <figure className="mt-6">
-              <div className="relative group inline-block w-full">
-                <img
-                  src={featuredImageSrc}
-                  alt={note.title}
-                  referrerPolicy="no-referrer"
-                  className="w-full max-h-[420px] object-cover rounded-xl border border-slate-200 dark:border-slate-800 cursor-zoom-in"
-                />
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900/75 text-white text-xs font-medium opacity-80 group-hover:opacity-100 transition-opacity backdrop-blur-xs"
-                >
-                  <ZoomIn className="w-3.5 h-3.5" />
-                  <span>{en ? 'Tap to zoom' : 'Ketuk untuk zoom'}</span>
-                </span>
-              </div>
-            </figure>
-          )}
         </header>
 
         {/* Segmented Content: Public Markdown + Encrypted Locked Blocks */}
@@ -357,6 +394,7 @@ export function NoteDetailView({
 
       <ShareBar
         title={`${note.title} — ${config.site.title}`}
+        hookText={buildArticleSocialCopy(note, config.site).socialHook}
         url={publicShareUrl}
         compact
         language={config.site.language}

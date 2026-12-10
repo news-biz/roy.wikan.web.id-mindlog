@@ -12,6 +12,8 @@
  * ============================================================================
  */
 
+const WORKER_SCRIPT_VERSION = '2026-12-10.og-seo-v2';
+
 const MAX_IMAGE_BYTES = 550 * 1024; // Batas aman ukuran WebP Base64 di row D1 (~550 KB)
 const MAX_NOTE_PAYLOAD_BYTES = 1024 * 1024; // 1 MB max body JSON
 const MAX_CONFIG_PAYLOAD_BYTES = 128 * 1024; // 128 KB max body untuk config tampilan, banner rotator & situs
@@ -261,11 +263,53 @@ function mapRowToNote(row) {
     hasLockedBlocks: Boolean(row.has_locked_blocks),
     lockedCount: Number(row.locked_count || 0),
     coverImage: row.cover_image || undefined,
+    coverDisplayMode: row.cover_display_mode === 'card-og-only' ? 'card-og-only' : 'poster',
     author: row.author,
     readingTimeMin: Number(row.reading_time_min || 1),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
+}
+
+let hasEnsuredCoverDisplayColumn = false;
+
+async function ensureNotesCoverDisplayColumn(env) {
+  if (hasEnsuredCoverDisplayColumn) return;
+  try {
+    await env.DB.prepare(
+      "ALTER TABLE notes ADD COLUMN cover_display_mode TEXT NOT NULL DEFAULT 'poster'"
+    ).run();
+  } catch {
+    // Abaikan jika kolom cover_display_mode sudah ada
+  }
+  hasEnsuredCoverDisplayColumn = true;
+}
+
+function extractD1ImageIdFromUrl(rawUrl) {
+  const clean = String(rawUrl || '').trim();
+  if (!clean) return null;
+  const match = clean.match(/\/api\/images\/([a-zA-Z0-9._-]+)(?:[?#].*)?$/);
+  return match ? match[1] : null;
+}
+
+async function cleanupUnusedD1Image(env, imageUrl, excludingSlug = '') {
+  const imgId = extractD1ImageIdFromUrl(imageUrl);
+  if (!imgId) return false;
+  const pattern = `%/api/images/${imgId}%`;
+  const refRow = excludingSlug
+    ? await env.DB.prepare(
+        'SELECT slug FROM notes WHERE slug != ?1 AND (cover_image LIKE ?2 OR content_md LIKE ?2) LIMIT 1'
+      )
+        .bind(excludingSlug, pattern)
+        .first()
+    : await env.DB.prepare(
+        'SELECT slug FROM notes WHERE cover_image LIKE ?1 OR content_md LIKE ?1 LIMIT 1'
+      )
+        .bind(pattern)
+        .first();
+  if (refRow) return false;
+  await env.DB.prepare('DELETE FROM images WHERE id = ?1').bind(imgId).run();
+  return true;
 }
 
 async function logPageView(request, env, slug, refererOverride = '') {
@@ -412,6 +456,25 @@ function sanitizeSiteConfigPayload(raw, existing = {}) {
   }
   if ('footerCopyright' in srcSite) site.footerCopyright = str(srcSite.footerCopyright, 160);
   if ('footerWhatsapp' in srcSite) site.footerWhatsapp = str(srcSite.footerWhatsapp, 40);
+  if ('frontpageOgImage' in srcSite) {
+    const rawOg = str(srcSite.frontpageOgImage, 1200).trim();
+    site.frontpageOgImage = rawOg && /^(https?:\/\/|\/)/i.test(rawOg) ? rawOg : '';
+  }
+  if ('frontpageOgSignature' in srcSite) {
+    site.frontpageOgSignature = str(srcSite.frontpageOgSignature, 1500);
+  }
+  if ('frontpageSeoTitle' in srcSite) {
+    site.frontpageSeoTitle = str(srcSite.frontpageSeoTitle, 220);
+  }
+  if ('frontpageOgTitle' in srcSite) {
+    site.frontpageOgTitle = str(srcSite.frontpageOgTitle, 220);
+  }
+  if ('frontpageSeoDescription' in srcSite) {
+    site.frontpageSeoDescription = str(srcSite.frontpageSeoDescription, 500);
+  }
+  if ('frontpageSocialHook' in srcSite) {
+    site.frontpageSocialHook = str(srcSite.frontpageSocialHook, 500);
+  }
   if ('bannerRotator' in srcSite) {
     const cleanRotator = sanitizeBannerRotatorPayload(srcSite.bannerRotator);
     if (cleanRotator) site.bannerRotator = cleanRotator;
@@ -439,6 +502,287 @@ function sanitizeSiteConfigPayload(raw, existing = {}) {
   return { site, adsense };
 }
 
+function stripLockedForSeoWorker(md) {
+  return String(md || '').replace(
+    /^:::locked[^\n]*\n[\s\S]*?^:::\s*$/gm,
+    ''
+  );
+}
+
+function markdownToSnippetWorker(md, maxLen = 190) {
+  const plain = stripLockedForSeoWorker(md)
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/!\[[^\]]*\]\([^)]+\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^>\s?/gm, '')
+    .replace(/[*_~>-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!plain) return '';
+  if (plain.length <= maxLen) return plain;
+  const sliced = plain.slice(0, maxLen - 1);
+  const lastSpace = sliced.lastIndexOf(' ');
+  const cut = lastSpace > 40 ? sliced.slice(0, lastSpace) : sliced;
+  return `${cut.replace(/[.,;:!?]+$/, '')}…`;
+}
+
+function stripOuterQuotesWorker(val) {
+  let clean = String(val || '').trim().replace(/\s+/g, ' ');
+  while (
+    clean.length >= 2 &&
+    ((clean.startsWith('"') && clean.endsWith('"')) ||
+      (clean.startsWith("'") && clean.endsWith("'")) ||
+      (clean.startsWith('“') && clean.endsWith('”')) ||
+      (clean.startsWith('‘') && clean.endsWith('’')))
+  ) {
+    clean = clean.slice(1, -1).trim();
+  }
+  return clean;
+}
+
+function clampSentenceWorker(text, maxLen) {
+  const clean = stripOuterQuotesWorker(text);
+  if (!clean) return '';
+  if (clean.length <= maxLen) return clean;
+  const sliced = clean.slice(0, Math.max(12, maxLen - 1));
+  const lastSpace = sliced.lastIndexOf(' ');
+  const cut = lastSpace > Math.floor(maxLen * 0.45) ? sliced.slice(0, lastSpace) : sliced;
+  return `${cut.replace(/[.,;:!?\-"'“”‘’]+$/, '')}…`;
+}
+
+function inferWorkerImageMimeType(urlOrFilename) {
+  const clean = String(urlOrFilename || '').split(/[?#]/)[0].toLowerCase();
+  if (clean.endsWith('.png')) return 'image/png';
+  if (clean.endsWith('.jpg') || clean.endsWith('.jpeg')) return 'image/jpeg';
+  if (clean.endsWith('.gif')) return 'image/gif';
+  if (clean.endsWith('.svg')) return 'image/svg+xml';
+  if (clean.endsWith('.avif')) return 'image/avif';
+  return 'image/webp';
+}
+
+function inferWorkerSquareDim(urlOrFilename, fallbackIfFrontpage = false) {
+  const clean = String(urlOrFilename || '').trim();
+  if (!clean) return null;
+  const m = clean.match(/(?:frontpage-hero|hero-cover)-(\d{3,4})-/);
+  if (m?.[1]) {
+    const dim = Number(m[1]);
+    if (dim === 540 || dim === 720 || dim === 1080) return dim;
+  }
+  return fallbackIfFrontpage ? 1080 : null;
+}
+
+async function resolveWorkerImageMetadata(env, imageUrl, fallbackIfFrontpage = false) {
+  const cleanUrl = String(imageUrl || '').trim();
+  if (!cleanUrl) {
+    return { imageType: '', ogImageWidth: null, ogImageHeight: null };
+  }
+  let imageType = inferWorkerImageMimeType(cleanUrl);
+  let dim = inferWorkerSquareDim(cleanUrl, fallbackIfFrontpage);
+
+  const d1ImgId = extractD1ImageIdFromUrl(cleanUrl);
+  if (d1ImgId && env?.DB) {
+    try {
+      const row = await env.DB.prepare(
+        'SELECT filename, mime_type FROM images WHERE id = ?1 LIMIT 1'
+      )
+        .bind(d1ImgId)
+        .first();
+      if (row) {
+        if (row.mime_type) imageType = String(row.mime_type);
+        if (row.filename) {
+          dim = inferWorkerSquareDim(String(row.filename), fallbackIfFrontpage);
+        }
+      }
+    } catch {
+      // Abaikan jika tabel images belum ada
+    }
+  }
+
+  return {
+    imageType,
+    ogImageWidth: dim,
+    ogImageHeight: dim,
+  };
+}
+
+function resolveWorkerAbsoluteImageUrl(rawUrl, siteBaseUrl, workerOrigin) {
+  const clean = String(rawUrl || '').trim();
+  if (!clean || clean.startsWith('data:')) return '';
+  if (/^https?:\/\//i.test(clean)) return clean;
+  if (clean.startsWith('/api/images/')) {
+    return `${String(workerOrigin || '').replace(/\/+$/, '')}${clean}`;
+  }
+  const base = String(siteBaseUrl || workerOrigin || '').replace(/\/+$/, '');
+  if (!base) return '';
+  return clean.startsWith('/') ? `${base}${clean}` : `${base}/${clean}`;
+}
+
+function buildArticleSocialCopyWorker(note, site = {}) {
+  const siteTitle = String(site.title || 'Mind Log').trim() || 'Mind Log';
+  const en = String(site.language || 'id-ID').toLowerCase().startsWith('en');
+  const noteTitle = stripOuterQuotesWorker(note.title || '') || siteTitle;
+  const summaryClean = stripOuterQuotesWorker(note.summary || '');
+  const snippet = markdownToSnippetWorker(note.contentMd || '', 175);
+  const rawBody = summaryClean || snippet;
+
+  const tags = (Array.isArray(note.tags) ? note.tags : []).slice(0, 3);
+  const tagText =
+    tags.length > 0 ? tags.map((t) => `#${String(t).trim().replace(/\s+/g, '')}`).join(' ') : '';
+  const readingMin = Math.max(1, Number(note.readingTimeMin || 1));
+
+  const metaDescription = clampSentenceWorker(
+    rawBody
+      ? rawBody
+      : en
+      ? `Read "${noteTitle}" (${readingMin} min read) on ${siteTitle}.`
+      : `Baca "${noteTitle}" (estimasi ${readingMin} menit baca) di ${siteTitle}.`,
+    160
+  );
+
+  const rawHook = rawBody
+    ? en
+      ? `${rawBody} — ${readingMin} min read.${tagText ? ` ${tagText}` : ''}`
+      : `${rawBody} — ${readingMin} menit baca.${tagText ? ` ${tagText}` : ''}`
+    : en
+    ? `Worth reading on ${siteTitle}: "${noteTitle}" (${readingMin} min read).`
+    : `Bacaan menarik di ${siteTitle}: "${noteTitle}" (${readingMin} menit baca).`;
+
+  return {
+    metaTitle: clampSentenceWorker(`${noteTitle} — ${siteTitle}`, 85),
+    ogTitle: noteTitle,
+    metaDescription,
+    socialHook: clampSentenceWorker(rawHook, 220),
+  };
+}
+
+function buildFrontpageSocialCopyWorker(site = {}, publishedNotes = []) {
+  const siteTitle = String(site.title || 'Mind Log').trim() || 'Mind Log';
+  const rawDesc = stripOuterQuotesWorker(site.description || '');
+  const heroHeadline = stripOuterQuotesWorker(site.heroTitle || '');
+  const en = String(site.language || 'id-ID').toLowerCase().startsWith('en');
+
+  const sorted = [...publishedNotes]
+    .filter((n) => n.status === 'published')
+    .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+
+  const titles = sorted
+    .slice(0, 3)
+    .map((n) => stripOuterQuotesWorker(n.title || ''))
+    .filter(Boolean);
+
+  const tagCounts = new Map();
+  for (const n of sorted) {
+    for (const tag of Array.isArray(n.tags) ? n.tags : []) {
+      const cleanTag = String(tag || '').trim();
+      if (!cleanTag) continue;
+      tagCounts.set(cleanTag, (tagCounts.get(cleanTag) || 0) + 1);
+    }
+  }
+  const topTags = Array.from(tagCounts.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([t]) => t);
+
+  const count = sorted.length;
+  const metaTitle = rawDesc
+    ? clampSentenceWorker(`${siteTitle} — ${rawDesc}`, 72)
+    : count > 0
+    ? `${siteTitle} — ${en ? `${count} Curated Articles & Notes` : `${count} Artikel & Catatan Terpilih`}`
+    : siteTitle;
+
+  const ogTitle =
+    count > 0 && titles[0]
+      ? `${siteTitle} · ${titles[0]}${count > 1 ? ` (+${count - 1} ${en ? 'More' : 'Artikel Lainnya'})` : ''}`
+      : heroHeadline && heroHeadline.toLowerCase() !== siteTitle.toLowerCase()
+      ? `${siteTitle} — ${heroHeadline}`
+      : siteTitle;
+
+  let metaDescription = '';
+  if (count === 0) {
+    metaDescription =
+      rawDesc ||
+      (en
+        ? `${siteTitle}: curated essays, guides, and practical notes.`
+        : `${siteTitle}: kumpulan tulisan, panduan praktis, dan catatan terstruktur.`);
+  } else if (count === 1) {
+    metaDescription = en
+      ? `Featured on ${siteTitle}: "${titles[0]}". ${rawDesc || 'Read the full story now.'}`
+      : `Sorotan utama di ${siteTitle}: "${titles[0]}". ${rawDesc || 'Baca ulasan lengkapnya sekarang.'}`;
+  } else if (count === 2) {
+    metaDescription = en
+      ? `Explore "${titles[0]}" & "${titles[1]}" on ${siteTitle}. ${rawDesc}`.trim()
+      : `Jelajahi "${titles[0]}" & "${titles[1]}" di ${siteTitle}. ${rawDesc}`.trim();
+  } else {
+    metaDescription = en
+      ? `${count} articles on ${siteTitle}, including "${titles[0]}", "${titles[1]}", and "${titles[2]}".`
+      : `${count} artikel di ${siteTitle}, antara lain "${titles[0]}", "${titles[1]}", & "${titles[2]}".`;
+  }
+
+  let socialHook = '';
+  if (count === 0) {
+    socialHook =
+      rawDesc ||
+      (en
+        ? `Discover thoughtful reads and structured notes on ${siteTitle}.`
+        : `Temukan catatan terstruktur dan bacaan pilihan di ${siteTitle}.`);
+  } else if (count === 1) {
+    const snippet = markdownToSnippetWorker(sorted[0].summary || sorted[0].contentMd || '', 95);
+    socialHook = en
+      ? `Must-read on ${siteTitle}: "${titles[0]}"${snippet ? ` — ${snippet}` : ''}`
+      : `Bacaan pilihan di ${siteTitle}: "${titles[0]}"${snippet ? ` — ${snippet}` : ''}`;
+  } else {
+    const topicSuffix =
+      topTags.length > 0
+        ? en
+          ? ` Topics: ${topTags.join(', ')}.`
+          : ` Topik: ${topTags.join(', ')}.`
+        : '';
+    socialHook = en
+      ? `Trending on ${siteTitle}: "${titles[0]}" plus "${titles[1]}" & ${count - 2 > 0 ? `${count - 2} more reads` : 'fresh notes'}.${topicSuffix}`
+      : `Rekomendasi bacaan di ${siteTitle}: "${titles[0]}" hingga "${titles[1]}" (${count} artikel aktif).${topicSuffix}`;
+  }
+
+  return {
+    metaTitle,
+    ogTitle,
+    metaDescription: clampSentenceWorker(metaDescription, 165),
+    socialHook: clampSentenceWorker(socialHook, 220),
+  };
+}
+
+async function syncD1CachedFrontpageTextMeta(env) {
+  await ensureSiteConfigTable(env);
+  const cfgRow = await env.DB.prepare(
+    'SELECT config_json FROM site_config WHERE id = ?1 LIMIT 1'
+  )
+    .bind('default')
+    .first();
+  if (!cfgRow || !cfgRow.config_json) return;
+
+  const parsed = JSON.parse(cfgRow.config_json);
+  if (!parsed || typeof parsed !== 'object' || !parsed.site) return;
+
+  const { results: pubRows } = await env.DB.prepare(
+    "SELECT * FROM notes WHERE status = 'published' ORDER BY updated_at DESC"
+  ).all();
+  const publishedNotes = (pubRows || []).map(mapRowToNote);
+  const copy = buildFrontpageSocialCopyWorker(parsed.site, publishedNotes);
+
+  const nextSite = {
+    ...parsed.site,
+    frontpageSeoTitle: copy.metaTitle,
+    frontpageOgTitle: copy.ogTitle,
+    frontpageSeoDescription: copy.metaDescription,
+    frontpageSocialHook: copy.socialHook,
+  };
+  const nextConfig = { ...parsed, site: nextSite };
+  await env.DB.prepare('UPDATE site_config SET config_json = ?1, updated_at = ?2 WHERE id = ?3')
+    .bind(JSON.stringify(nextConfig), new Date().toISOString(), 'default')
+    .run();
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
@@ -455,9 +799,20 @@ export default {
       return jsonResponse({ error: 'Origin tidak diizinkan.' }, 403, request, env);
     }
 
-    // 1. Health Check
+    // 1. Health Check & Versi Script Worker
     if (path === '/api/health' && request.method === 'GET') {
-      return jsonResponse({ ok: true, mode: 'cloudflare-d1' }, 200, request, env);
+      return jsonResponse(
+        {
+          ok: true,
+          mode: 'cloudflare-d1',
+          version: WORKER_SCRIPT_VERSION,
+          endpoints: ['notes', 'images', 'config', 'seo-meta', 'stats', 'sitemap'],
+        },
+        200,
+        request,
+        env,
+        { 'Cache-Control': 'no-store' }
+      );
     }
 
     // 2. Verifikasi Secret Editor Room (Dilindungi Rate Limit & Lockout IP)
@@ -594,13 +949,25 @@ export default {
       const tagsJson = JSON.stringify(Array.isArray(body.tags) ? body.tags : []);
       const lockedCount = Number(body.lockedCount || 0);
       const hasLocked = lockedCount > 0 ? 1 : 0;
+      const coverDisplayMode =
+        body.coverDisplayMode === 'card-og-only' ? 'card-og-only' : 'poster';
+
+      await ensureNotesCoverDisplayColumn(env);
+
+      const prevRow = await env.DB.prepare(
+        'SELECT cover_image FROM notes WHERE slug = ?1 LIMIT 1'
+      )
+        .bind(slug)
+        .first();
+      const prevCoverImage = prevRow?.cover_image ? String(prevRow.cover_image).trim() : '';
+      const nextCoverImage = body.coverImage ? String(body.coverImage).trim() : '';
 
       await env.DB.prepare(
         `INSERT INTO notes (
            id, slug, title, summary, content_md, tags_json, status,
-           has_locked_blocks, locked_count, cover_image, author, reading_time_min,
+           has_locked_blocks, locked_count, cover_image, cover_display_mode, author, reading_time_min,
            created_at, updated_at
-         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
+         ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
          ON CONFLICT(slug) DO UPDATE SET
            title = excluded.title,
            summary = excluded.summary,
@@ -610,6 +977,7 @@ export default {
            has_locked_blocks = excluded.has_locked_blocks,
            locked_count = excluded.locked_count,
            cover_image = excluded.cover_image,
+           cover_display_mode = excluded.cover_display_mode,
            author = excluded.author,
            reading_time_min = excluded.reading_time_min,
            updated_at = excluded.updated_at`
@@ -624,13 +992,23 @@ export default {
           status,
           hasLocked,
           lockedCount,
-          body.coverImage ? String(body.coverImage) : null,
+          nextCoverImage || null,
+          coverDisplayMode,
           String(body.author || 'Developer Owner'),
           Number(body.readingTimeMin || 1),
           String(body.createdAt || now),
           now
         )
         .run();
+
+      if (prevCoverImage && prevCoverImage !== nextCoverImage) {
+        const prevId = extractD1ImageIdFromUrl(prevCoverImage);
+        if (prevId && !contentMd.includes(`/api/images/${prevId}`)) {
+          await cleanupUnusedD1Image(env, prevCoverImage, slug).catch(() => {});
+        }
+      }
+
+      await syncD1CachedFrontpageTextMeta(env).catch(() => {});
 
       const saved = await env.DB.prepare('SELECT * FROM notes WHERE slug = ?1 LIMIT 1')
         .bind(slug)
@@ -659,7 +1037,16 @@ export default {
       if (!isValidSlug(slug)) {
         return jsonResponse({ error: 'Slug tidak valid.' }, 400, request, env);
       }
+      const existingNote = await env.DB.prepare(
+        'SELECT cover_image FROM notes WHERE slug = ?1 LIMIT 1'
+      )
+        .bind(slug)
+        .first();
       await env.DB.prepare('DELETE FROM notes WHERE slug = ?1').bind(slug).run();
+      if (existingNote?.cover_image) {
+        await cleanupUnusedD1Image(env, existingNote.cover_image, slug).catch(() => {});
+      }
+      await syncD1CachedFrontpageTextMeta(env).catch(() => {});
       return jsonResponse({ ok: true }, 200, request, env);
     }
 
@@ -749,6 +1136,32 @@ export default {
           ...corsHeaders(request, env),
         },
       });
+    }
+
+    // 8b. Hapus Gambar WebP Lama dari D1 (Editor Room Only)
+    if (path.startsWith('/api/images/') && request.method === 'DELETE') {
+      const ipHash = await getHashedClientIp(request, env);
+      const lockedSeconds = await checkAuthLockout(ipHash, env);
+      if (lockedSeconds > 0) {
+        return jsonResponse(
+          { error: `Akses dibatasi sementara (${lockedSeconds} detik).` },
+          429,
+          request,
+          env,
+          { 'Retry-After': String(lockedSeconds) }
+        );
+      }
+      if (!(await isAuthorized(request, env))) {
+        await recordAuthFailure(ipHash, env);
+        return jsonResponse({ error: 'Unauthorized' }, 401, request, env);
+      }
+      const id = decodeURIComponent(path.replace('/api/images/', '')).trim();
+      if (!/^[a-zA-Z0-9._-]+$/.test(id)) {
+        return jsonResponse({ error: 'Invalid image id' }, 400, request, env);
+      }
+      const excludeSlug = String(url.searchParams.get('excludeSlug') || '').trim().toLowerCase();
+      const deleted = await cleanupUnusedD1Image(env, `/api/images/${id}`, excludeSlug);
+      return jsonResponse({ ok: true, deleted }, 200, request, env);
     }
 
     // 9. Beacon Tracking View / Bot (Dilindungi Anti-Flood D1)
@@ -970,9 +1383,294 @@ export default {
         .bind('default', JSON.stringify(cleanConfig), now)
         .run();
 
+      const prevFrontpageImg = String(existingObj?.site?.frontpageOgImage || '').trim();
+      const nextFrontpageImg = String(cleanConfig?.site?.frontpageOgImage || '').trim();
+      if (prevFrontpageImg && prevFrontpageImg !== nextFrontpageImg) {
+        await cleanupUnusedD1Image(env, prevFrontpageImg).catch(() => {});
+      }
+
       return jsonResponse({ ok: true, config: cleanConfig, updatedAt: now }, 200, request, env, {
         'Cache-Control': 'no-store',
       });
+    }
+
+    // 12b. Metadata OG / WhatsApp / SEO Dinamis untuk Edge Function (GET publik)
+    if (path === '/api/seo-meta' && request.method === 'GET') {
+      const reqPath = String(url.searchParams.get('path') || '/').trim() || '/';
+      const tagFilter = String(url.searchParams.get('tag') || '').trim();
+      const originParam = String(url.searchParams.get('origin') || '').trim().replace(/\/+$/, '');
+
+      let site = {};
+      try {
+        await ensureSiteConfigTable(env);
+        const cfgRow = await env.DB.prepare(
+          'SELECT config_json FROM site_config WHERE id = ?1 LIMIT 1'
+        )
+          .bind('default')
+          .first();
+        if (cfgRow && cfgRow.config_json) {
+          const parsed = JSON.parse(cfgRow.config_json);
+          if (parsed && parsed.site) site = parsed.site;
+        }
+      } catch {
+        site = {};
+      }
+
+      const baseUrl = (originParam || site.baseUrl || env.SITE_BASE_URL || url.origin).replace(
+        /\/+$/,
+        ''
+      );
+      const workerOrigin = url.origin;
+      const isEn = String(site.language || 'id-ID').toLowerCase().startsWith('en');
+      const shortLang = isEn ? 'en' : 'id';
+      const locale = isEn ? 'en_US' : 'id_ID';
+      const siteName = String(site.title || 'Mind Log').trim() || 'Mind Log';
+      const siteAuthor = String(site.author || siteName).trim() || siteName;
+
+      const { results: pubRows } = await env.DB.prepare(
+        "SELECT * FROM notes WHERE status = 'published' ORDER BY updated_at DESC"
+      ).all();
+      const publishedNotes = (pubRows || []).map(mapRowToNote);
+
+      const frontpageCopy = buildFrontpageSocialCopyWorker(site, publishedNotes);
+      const hasGeneratedFrontpageImg = Boolean(String(site.frontpageOgImage || '').trim());
+      const frontpageImageUrl =
+        resolveWorkerAbsoluteImageUrl(site.frontpageOgImage, baseUrl, workerOrigin) ||
+        resolveWorkerAbsoluteImageUrl(site.heroBgImageUrl, baseUrl, workerOrigin);
+      const frontpageImgMeta = await resolveWorkerImageMetadata(
+        env,
+        frontpageImageUrl,
+        hasGeneratedFrontpageImg
+      );
+      const latestUpdatedIso = publishedNotes[0]?.updatedAt || new Date().toISOString();
+
+      const cleanPath = reqPath.replace(/\/+$/, '') || '/';
+      const noteMatch = cleanPath.match(/^\/note\/([^/?#]+)$/);
+
+      if (noteMatch?.[1]) {
+        const slug = decodeURIComponent(noteMatch[1]).trim().toLowerCase();
+        const note = publishedNotes.find((n) => n.slug === slug);
+        if (!note) {
+          return jsonResponse(
+            {
+              found: false,
+              kind: 'not-found',
+              title: isEn ? `Note Not Found — ${siteName}` : `Catatan Tidak Ditemukan — ${siteName}`,
+              ogTitle: isEn ? `Note Not Found — ${siteName}` : `Catatan Tidak Ditemukan — ${siteName}`,
+              description: stripOuterQuotesWorker(site.description) || frontpageCopy.metaDescription,
+              ogDescription: frontpageCopy.socialHook,
+              ogImage: frontpageImageUrl,
+              imageType: frontpageImgMeta.imageType,
+              ogImageWidth: frontpageImgMeta.ogImageWidth,
+              ogImageHeight: frontpageImgMeta.ogImageHeight,
+              imageAlt: siteName,
+              ogType: 'website',
+              canonicalUrl: `${baseUrl}/note/${encodeURIComponent(slug)}`,
+              robots: 'noindex, nofollow',
+              siteName,
+              author: siteAuthor,
+              updatedTime: latestUpdatedIso,
+              locale,
+              shortLang,
+            },
+            200,
+            request,
+            env,
+            { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' }
+          );
+        }
+
+        const articleCopy = buildArticleSocialCopyWorker(note, site);
+        const articleImage =
+          resolveWorkerAbsoluteImageUrl(note.coverImage, baseUrl, workerOrigin) ||
+          frontpageImageUrl;
+        const usesFrontpageFallback = !note.coverImage && hasGeneratedFrontpageImg;
+        const articleImgMeta = await resolveWorkerImageMetadata(
+          env,
+          articleImage,
+          usesFrontpageFallback
+        );
+
+        return jsonResponse(
+          {
+            found: true,
+            kind: 'note',
+            title: articleCopy.metaTitle,
+            ogTitle: articleCopy.ogTitle,
+            description: articleCopy.metaDescription,
+            ogDescription: articleCopy.socialHook,
+            ogImage: articleImage,
+            imageType: articleImgMeta.imageType,
+            ogImageWidth: articleImgMeta.ogImageWidth,
+            ogImageHeight: articleImgMeta.ogImageHeight,
+            imageAlt: note.title,
+            ogType: 'article',
+            canonicalUrl: `${baseUrl}/note/${encodeURIComponent(note.slug)}`,
+            robots: 'index, follow',
+            siteName,
+            author: String(note.author || siteAuthor).trim() || siteAuthor,
+            publishedTime: note.createdAt || note.updatedAt,
+            modifiedTime: note.updatedAt,
+            updatedTime: note.updatedAt,
+            tags: Array.isArray(note.tags) ? note.tags : [],
+            locale,
+            shortLang,
+          },
+          200,
+          request,
+          env,
+          { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' }
+        );
+      }
+
+      // Selalu prioritaskan hasil racikan live dari publishedNotes saat artikel ada
+      const resolvedHomeTitle =
+        publishedNotes.length > 0
+          ? frontpageCopy.metaTitle
+          : site.frontpageSeoTitle || frontpageCopy.metaTitle;
+      const resolvedHomeOgTitle =
+        publishedNotes.length > 0
+          ? frontpageCopy.ogTitle
+          : site.frontpageOgTitle || frontpageCopy.ogTitle;
+      const resolvedHomeDesc =
+        publishedNotes.length > 0
+          ? frontpageCopy.metaDescription
+          : site.frontpageSeoDescription || frontpageCopy.metaDescription;
+      const resolvedHomeHook =
+        publishedNotes.length > 0
+          ? frontpageCopy.socialHook
+          : site.frontpageSocialHook || frontpageCopy.socialHook;
+
+      if (cleanPath === '/' && tagFilter) {
+        const tagMatches = publishedNotes.filter((n) =>
+          (n.tags || []).some((t) => String(t).toLowerCase() === tagFilter.toLowerCase())
+        );
+        const tagTitle = isEn
+          ? `Topic #${tagFilter} (${tagMatches.length} Notes) — ${siteName}`
+          : `Topik #${tagFilter} (${tagMatches.length} Catatan) — ${siteName}`;
+        const tagHook = isEn
+          ? `Curated notes tagged #${tagFilter} on ${siteName}${
+              tagMatches[0]?.title ? `, starting with "${tagMatches[0].title}".` : '.'
+            }`
+          : `Kumpulan catatan bertopik #${tagFilter} di ${siteName}${
+              tagMatches[0]?.title ? `, termasuk "${tagMatches[0].title}".` : '.'
+            }`;
+
+        return jsonResponse(
+          {
+            found: true,
+            kind: 'tag-filter',
+            title: tagTitle,
+            ogTitle: tagTitle,
+            description: clampSentenceWorker(tagHook, 160),
+            ogDescription: clampSentenceWorker(tagHook, 220),
+            ogImage: frontpageImageUrl,
+            imageType: frontpageImgMeta.imageType,
+            ogImageWidth: frontpageImgMeta.ogImageWidth,
+            ogImageHeight: frontpageImgMeta.ogImageHeight,
+            imageAlt: `${siteName} #${tagFilter}`,
+            ogType: 'website',
+            canonicalUrl: `${baseUrl}/?tag=${encodeURIComponent(tagFilter)}`,
+            robots: 'index, follow',
+            siteName,
+            author: siteAuthor,
+            updatedTime: tagMatches[0]?.updatedAt || latestUpdatedIso,
+            locale,
+            shortLang,
+          },
+          200,
+          request,
+          env,
+          { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' }
+        );
+      }
+
+      const staticPages = {
+        '/tags': {
+          title: `${isEn ? 'Tag Archive' : 'Arsip Tag'} — ${siteName}`,
+          description: isEn
+            ? `Browse all ${siteName} technical notes organized by topic and tags.`
+            : `Jelajahi seluruh catatan di ${siteName} berdasarkan topik dan tag.`,
+        },
+        '/about': {
+          title: `${isEn ? 'About Us' : 'Tentang Kami'} — ${siteName}`,
+          description: isEn
+            ? `About ${siteName}, editorial vision, and author profile (${siteAuthor}).`
+            : `Tentang ${siteName}, visi penulisan, dan profil penulis (${siteAuthor}).`,
+        },
+        '/privacy': {
+          title: `${isEn ? 'Privacy Policy' : 'Kebijakan Privasi'} — ${siteName}`,
+          description: isEn
+            ? `Privacy policy, client-side encryption standards, and data protection on ${siteName}.`
+            : `Kebijakan privasi, enkripsi catatan, dan pengelolaan data pengunjung di ${siteName}.`,
+        },
+        '/terms': {
+          title: `${isEn ? 'Terms & Conditions' : 'Syarat & Ketentuan'} — ${siteName}`,
+          description: isEn
+            ? `Terms of use, content licensing, and reading guidelines on ${siteName}.`
+            : `Syarat & ketentuan penggunaan, hak cipta tulisan, dan pedoman akses di ${siteName}.`,
+        },
+        '/disclaimer': {
+          title: `Disclaimer — ${siteName}`,
+          description: isEn
+            ? `Editorial disclaimer and technical information scope on ${siteName}.`
+            : `Sangkalan editorial dan batas tanggung jawab informasi pada ${siteName}.`,
+        },
+        '/contact': {
+          title: `${isEn ? 'Contact' : 'Kontak'} — ${siteName}`,
+          description: isEn
+            ? `Reach the author of ${siteName} for collaboration, feedback, or questions.`
+            : `Hubungi pengelola ${siteName} untuk kolaborasi, masukan, atau pertanyaan.`,
+        },
+        '/guide': {
+          title: `${isEn ? 'Deployment Guide' : 'Panduan Deploy'} — ${siteName}`,
+          description: isEn
+            ? `Step-by-step guide to deploy ${siteName} to GitHub Pages, Cloudflare Pages, and Cloudflare D1.`
+            : `Panduan lengkap deploy ${siteName} ke GitHub Pages, Cloudflare Pages, dan Cloudflare D1.`,
+        },
+        '/seo': {
+          title: `Sitemap & JSON-LD — ${siteName}`,
+          description: isEn
+            ? `Inspect live JSON-LD TechArticle schema, hreflang tags, and sitemap.xml output for ${siteName}.`
+            : `Inspeksi JSON-LD TechArticle, tag hreflang, dan generator sitemap.xml otomatis di ${siteName}.`,
+        },
+        '/admin': {
+          title: `Editor Room — ${siteName}`,
+          description: stripOuterQuotesWorker(site.description) || resolvedHomeDesc,
+        },
+      };
+
+      const isAdmin = cleanPath === '/admin';
+      const customPage = staticPages[cleanPath];
+      const canonicalUrl = cleanPath === '/' ? `${baseUrl}/` : `${baseUrl}${cleanPath}`;
+
+      return jsonResponse(
+        {
+          found: true,
+          kind: cleanPath === '/' ? 'home' : 'page',
+          title: customPage?.title || resolvedHomeTitle,
+          ogTitle: customPage?.title || resolvedHomeOgTitle,
+          description: customPage?.description || resolvedHomeDesc,
+          ogDescription: customPage?.description || resolvedHomeHook,
+          ogImage: frontpageImageUrl,
+          imageType: frontpageImgMeta.imageType,
+          ogImageWidth: frontpageImgMeta.ogImageWidth,
+          ogImageHeight: frontpageImgMeta.ogImageHeight,
+          imageAlt: customPage?.title || resolvedHomeOgTitle || siteName,
+          ogType: 'website',
+          canonicalUrl,
+          robots: isAdmin ? 'noindex, nofollow' : 'index, follow',
+          siteName,
+          author: siteAuthor,
+          updatedTime: latestUpdatedIso,
+          locale,
+          shortLang,
+        },
+        200,
+        request,
+        env,
+        { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300' }
+      );
     }
 
     // 13. Dinamis ads.txt untuk verifikasi Google AdSense

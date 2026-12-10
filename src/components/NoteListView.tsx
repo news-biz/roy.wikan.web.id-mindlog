@@ -11,7 +11,7 @@ function NoteCardThumbnail({ src, alt }: { src: string; alt: string }) {
   if (failed) return null;
 
   return (
-    <div className="w-24 h-24 sm:w-36 sm:h-28 shrink-0 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/60 shadow-2xs">
+    <div className="w-24 h-24 sm:w-28 sm:h-28 shrink-0 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/60 shadow-2xs">
       <img
         src={src}
         alt={alt}

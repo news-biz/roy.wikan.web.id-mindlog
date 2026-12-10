@@ -10,12 +10,18 @@ import {
   RotateCcw,
   Save,
   SlidersHorizontal,
+  Sparkles,
   Table,
+  Trash2,
   Wand2,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { encryptSecretText } from '../lib/crypto';
+import {
+  generateHeroSquareCover,
+  type HeroCoverResolution,
+} from '../lib/heroCoverGenerator';
 import { isEnglishLang } from '../lib/i18n';
 import { compressImageToWebP } from '../lib/imageCompressor';
 import {
@@ -42,13 +48,21 @@ import {
   type PasteSourceHint,
 } from '../lib/smartPaste';
 import type { StorageAdapter } from '../lib/storage/adapter';
-import type { Note, NoteStatus, SiteLanguage } from '../types/note';
+import type {
+  CoverDisplayMode,
+  DevLogConfig,
+  Note,
+  NoteStatus,
+  SiteLanguage,
+} from '../types/note';
 import { LockedBlockCard } from './LockedBlockCard';
 
 interface NoteEditorProps {
   initialNote?: Note | null;
   defaultAuthor: string;
   language?: SiteLanguage;
+  siteConfig?: DevLogConfig['site'];
+  isDark?: boolean;
   storage: StorageAdapter;
   existingTags?: string[];
   onSaveSuccess: (saved: Note) => void;
@@ -58,6 +72,8 @@ interface NoteEditorProps {
 }
 
 const EDITOR_MODE_STORAGE_KEY = 'devlog_editor_experience_mode';
+const AUTO_HERO_COVER_STORAGE_KEY = 'devlog_auto_hero_cover_on_publish';
+const HERO_COVER_RES_STORAGE_KEY = 'devlog_hero_cover_resolution';
 
 function probeImageDimensions(url: string, timeoutMs = 1500): Promise<MeasuredImageCandidate | null> {
   return new Promise((resolve) => {
@@ -91,6 +107,8 @@ export function NoteEditor({
   initialNote,
   defaultAuthor,
   language = 'id-ID',
+  siteConfig,
+  isDark = false,
   storage,
   existingTags = [],
   onSaveSuccess,
@@ -121,6 +139,29 @@ export function NoteEditor({
   const [tagInput, setTagInput] = useState('');
   const [summary, setSummary] = useState(initialNote?.summary || '');
   const [coverImage, setCoverImage] = useState(initialNote?.coverImage || '');
+  const [coverDisplayMode, setCoverDisplayMode] = useState<CoverDisplayMode>(
+    initialNote?.coverDisplayMode === 'card-og-only' ? 'card-og-only' : 'poster'
+  );
+  const [autoGenerateHeroCover, setAutoGenerateHeroCover] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      return window.localStorage.getItem(AUTO_HERO_COVER_STORAGE_KEY) !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const [generatingCover, setGeneratingCover] = useState(false);
+  const [heroCoverResolution, setHeroCoverResolution] = useState<HeroCoverResolution>(() => {
+    if (typeof window === 'undefined') return 720;
+    try {
+      const saved = Number(window.localStorage.getItem(HERO_COVER_RES_STORAGE_KEY));
+      return saved === 540 || saved === 720 || saved === 1080 ? saved : 720;
+    } catch {
+      return 720;
+    }
+  });
+  const effectiveCoverResolution: HeroCoverResolution =
+    editorExperienceMode === 'newbie' ? 720 : heroCoverResolution;
   const [contentMd, setContentMd] = useState(initialNote?.contentMd || '');
 
   const [editorTab, setEditorTab] = useState<'write' | 'preview'>('write');
@@ -163,6 +204,9 @@ export function NoteEditor({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const uploadedDimensionsRef = useRef<Map<string, { width: number; height: number }>>(new Map());
+  const initialSavedCoverRef = useRef<string>(initialNote?.coverImage?.trim() || '');
+  const sessionUploadedCoversRef = useRef<Set<string>>(new Set());
+  const pendingRetireCoversRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     onStateChange?.({ saving, status });
@@ -558,6 +602,168 @@ export function NoteEditor({
     return best || undefined;
   };
 
+  const handleToggleAutoHeroCover = (checked: boolean) => {
+    setAutoGenerateHeroCover(checked);
+    try {
+      window.localStorage.setItem(AUTO_HERO_COVER_STORAGE_KEY, checked ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSelectHeroCoverResolution = (size: HeroCoverResolution) => {
+    setHeroCoverResolution(size);
+    try {
+      window.localStorage.setItem(HERO_COVER_RES_STORAGE_KEY, String(size));
+    } catch {
+      // ignore
+    }
+  };
+
+  const cleanupUnusedCoverUrl = async (
+    urlToDelete: string,
+    activeKeepUrls: string[],
+    markdownBody: string
+  ) => {
+    const clean = urlToDelete.trim();
+    if (!clean) return;
+    if (activeKeepUrls.some((keep) => keep.trim() === clean)) return;
+    if (extractPublicImages(markdownBody).includes(clean)) return;
+    const excludeSlug = (initialNote?.slug || slug || '').trim().toLowerCase() || undefined;
+    await storage.deleteImageByUrl(clean, { excludeSlug }).catch(() => {});
+  };
+
+  const generateAndUploadHeroCover = async (
+    targetTitle: string,
+    targetSummary: string,
+    targetTags: string[],
+    targetSize: HeroCoverResolution = effectiveCoverResolution
+  ): Promise<{ url: string; sizeBytes: number; width: number; height: number }> => {
+    const excerptForCover =
+      targetSummary.trim() || extractPublicExcerpt(contentMd, 115) || '';
+    const compressed = await generateHeroSquareCover({
+      title: targetTitle.trim(),
+      summary: excerptForCover,
+      tags: targetTags,
+      author: initialNote?.author || defaultAuthor || 'Developer Owner',
+      dateIso: initialNote?.createdAt || new Date().toISOString(),
+      siteTitle: siteConfig?.title || 'Mind Log',
+      siteBaseUrl: siteConfig?.baseUrl || '',
+      heroStyle: siteConfig?.heroStyle || 'default',
+      heroFont: siteConfig?.heroFont || 'auto',
+      heroAccentOverride: siteConfig?.heroAccentOverride,
+      paletteId: siteConfig?.palette || 'professional',
+      bgMode: isDark ? 'dark' : siteConfig?.paletteMode || 'light',
+      language,
+      readingTimeMin: calculateReadingTime(contentMd),
+      size: targetSize,
+    });
+    const uploadedUrl = await storage.uploadImage(compressed);
+    uploadedDimensionsRef.current.set(uploadedUrl, {
+      width: compressed.width,
+      height: compressed.height,
+    });
+    sessionUploadedCoversRef.current.add(uploadedUrl);
+
+    const prevCover = coverImage.trim();
+    if (prevCover && prevCover !== uploadedUrl) {
+      if (prevCover === initialSavedCoverRef.current) {
+        pendingRetireCoversRef.current.add(prevCover);
+      } else if (sessionUploadedCoversRef.current.has(prevCover)) {
+        sessionUploadedCoversRef.current.delete(prevCover);
+        await cleanupUnusedCoverUrl(
+          prevCover,
+          [uploadedUrl, initialSavedCoverRef.current],
+          contentMd
+        );
+      } else {
+        pendingRetireCoversRef.current.add(prevCover);
+      }
+    }
+
+    return {
+      url: uploadedUrl,
+      sizeBytes: compressed.sizeBytes,
+      width: compressed.width,
+      height: compressed.height,
+    };
+  };
+
+  const handleGenerateHeroCoverClick = async () => {
+    if (!title.trim()) {
+      setFeedback({
+        type: 'error',
+        text: en
+          ? 'Enter the article title first before generating a Hero-styled cover.'
+          : 'Isi judul artikel terlebih dahulu sebelum membuat cover dari Gaya Hero.',
+      });
+      return;
+    }
+
+    const activeTags =
+      editorExperienceMode === 'newbie' && tags.length === 0
+        ? suggestSmartTagsFromContent(title, contentMd, 3, existingTags)
+        : tags;
+    const activeSummary = summary.trim() || extractPublicExcerpt(contentMd, 115);
+
+    setGeneratingCover(true);
+    setFeedback(null);
+    try {
+      const { url, sizeBytes, width, height } = await generateAndUploadHeroCover(
+        title,
+        activeSummary,
+        activeTags,
+        effectiveCoverResolution
+      );
+      setCoverImage(url);
+      const kb = Math.max(1, Math.round(sizeBytes / 1024));
+      setFeedback({
+        type: 'info',
+        text: en
+          ? `${width}×${height} square Hero cover generated (${kb} KB WebP) and uploaded to permanent storage. Previous unused covers for this article will be cleaned up.`
+          : `Cover bujur sangkar ${width}×${height} dari Gaya Hero berhasil dibuat (${kb} KB WebP) dan diunggah permanen. Cover lama artikel yang tidak terpakai akan dibersihkan.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : en
+            ? 'Failed to generate Hero cover image.'
+            : 'Gagal membuat gambar cover dari Gaya Hero.',
+      });
+    } finally {
+      setGeneratingCover(false);
+    }
+  };
+
+  const handleClearCoverClick = () => {
+    const prevCover = coverImage.trim();
+    setCoverImage('');
+    if (!prevCover) return;
+    if (prevCover === initialSavedCoverRef.current) {
+      pendingRetireCoversRef.current.add(prevCover);
+    } else if (sessionUploadedCoversRef.current.has(prevCover)) {
+      sessionUploadedCoversRef.current.delete(prevCover);
+      void cleanupUnusedCoverUrl(prevCover, [initialSavedCoverRef.current], contentMd);
+    } else {
+      pendingRetireCoversRef.current.add(prevCover);
+    }
+  };
+
+  const handleCancelEditor = async () => {
+    const unsavedSessionCovers = Array.from(sessionUploadedCoversRef.current).filter(
+      (u) => u && u !== initialSavedCoverRef.current
+    );
+    for (const u of unsavedSessionCovers) {
+      await cleanupUnusedCoverUrl(u, [initialSavedCoverRef.current], contentMd);
+    }
+    sessionUploadedCoversRef.current.clear();
+    pendingRetireCoversRef.current.clear();
+    onCancel();
+  };
+
   const handleSubmitNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
@@ -629,9 +835,32 @@ export function NoteEditor({
         ? extractPublicExcerpt(contentMd, 158)
         : summary.trim() || extractPublicExcerpt(contentMd, 158);
 
-      const finalCoverImage = isNewbie
-        ? await resolveAutoFeaturedImage(contentMd)
-        : coverImage.trim() || (await resolveAutoFeaturedImage(contentMd));
+      const inlineImages = extractPublicImages(contentMd);
+      let finalCoverImage = coverImage.trim();
+
+      if (!finalCoverImage) {
+        finalCoverImage = (await resolveAutoFeaturedImage(contentMd)) || '';
+      }
+
+      if (
+        !finalCoverImage &&
+        status === 'published' &&
+        autoGenerateHeroCover &&
+        inlineImages.length === 0
+      ) {
+        try {
+          const generated = await generateAndUploadHeroCover(
+            title,
+            finalSummary,
+            finalTags,
+            effectiveCoverResolution
+          );
+          finalCoverImage = generated.url;
+          setCoverImage(generated.url);
+        } catch (coverErr) {
+          console.warn('Gagal auto-generate cover Hero saat publish:', coverErr);
+        }
+      }
 
       const notePayload: Note = {
         id: initialNote?.id || finalSlug,
@@ -643,7 +872,8 @@ export function NoteEditor({
         status,
         hasLockedBlocks: lockedCount > 0,
         lockedCount,
-        coverImage: finalCoverImage,
+        coverImage: finalCoverImage || undefined,
+        coverDisplayMode: finalCoverImage ? coverDisplayMode : undefined,
         author: initialNote?.author || defaultAuthor || 'Developer Owner',
         readingTimeMin: calculateReadingTime(contentMd),
         createdAt: initialNote?.createdAt || now,
@@ -652,6 +882,23 @@ export function NoteEditor({
       };
 
       const saved = await storage.saveNote(notePayload);
+
+      const obsoleteUrls = new Set<string>([
+        ...pendingRetireCoversRef.current,
+        ...sessionUploadedCoversRef.current,
+      ]);
+      if (initialSavedCoverRef.current && initialSavedCoverRef.current !== finalCoverImage) {
+        obsoleteUrls.add(initialSavedCoverRef.current);
+      }
+      for (const oldUrl of obsoleteUrls) {
+        if (oldUrl && oldUrl !== finalCoverImage) {
+          await cleanupUnusedCoverUrl(oldUrl, [finalCoverImage], contentMd);
+        }
+      }
+      pendingRetireCoversRef.current.clear();
+      sessionUploadedCoversRef.current.clear();
+      initialSavedCoverRef.current = finalCoverImage;
+
       onSaveSuccess(saved);
     } catch (err) {
       setFeedback({
@@ -722,7 +969,7 @@ export function NoteEditor({
 
           <button
             type="button"
-            onClick={onCancel}
+            onClick={handleCancelEditor}
             className="px-4 py-2 text-xs font-semibold rounded-lg border border-red-950/60 bg-red-800 hover:bg-red-900 text-white shadow-xs transition-colors min-h-[40px]"
           >
             {en ? 'Cancel' : 'Batal'}
@@ -998,6 +1245,157 @@ export function NoteEditor({
           </div>
         </>
       )}
+
+      {/* Square Hero-Styled Featured Cover Panel (Mobile-First 1:1 Poster & Social OG) */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+          <div className="w-24 h-24 shrink-0 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 flex items-center justify-center shadow-2xs">
+            {coverImage.trim() ? (
+              <img
+                src={coverImage.trim()}
+                alt={title || 'Cover preview'}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="text-center px-2">
+                <Sparkles className="w-5 h-5 mx-auto text-slate-400 mb-1" />
+                <span className="block text-[10px] leading-tight text-slate-400 font-medium">
+                  1:1 Square
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="flex-1 min-w-0 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-xs font-bold text-slate-900 dark:text-white">
+                  {en
+                    ? 'Square Featured Cover (Hero Theme & Font)'
+                    : 'Featured Image Bujur Sangkar (Gaya Hero Aktif)'}
+                </h3>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {en
+                    ? `Renders your H1 title, tags, excerpt & author on a ${effectiveCoverResolution}×${effectiveCoverResolution} WebP cover using the active Hero style.`
+                    : `Menangkap judul H1, kutipan, tag, tanggal & penulis ke gambar WebP ${effectiveCoverResolution}×${effectiveCoverResolution} sesuai model, warna & font Hero.`}
+                </p>
+              </div>
+            </div>
+
+            {editorExperienceMode === 'advanced' && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  {en ? 'Cover Size:' : 'Ukuran Cover:'}
+                </span>
+                <div className="inline-flex items-center gap-1 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950">
+                  {([540, 720, 1080] as const).map((sizeOption) => {
+                    const active = heroCoverResolution === sizeOption;
+                    return (
+                      <button
+                        key={sizeOption}
+                        type="button"
+                        onClick={() => handleSelectHeroCoverResolution(sizeOption)}
+                        aria-pressed={active}
+                        className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors tabular-nums ${
+                          active
+                            ? 'bg-slate-900 text-white dark:bg-blue-600'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        {sizeOption}×{sizeOption}
+                        {sizeOption === 720 ? ' (Default)' : ''}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={generatingCover || saving}
+                onClick={handleGenerateHeroCoverClick}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 text-white dark:bg-blue-600 hover:opacity-90 disabled:opacity-50 transition-opacity"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>
+                  {generatingCover
+                    ? en
+                      ? `Generating ${effectiveCoverResolution}×${effectiveCoverResolution}...`
+                      : `Membuat Cover ${effectiveCoverResolution}×${effectiveCoverResolution}...`
+                    : coverImage.trim()
+                    ? en
+                      ? 'Regenerate Cover from Hero Style'
+                      : 'Buat Cover (lagi) dari Gaya Hero'
+                    : en
+                    ? 'Generate Cover from Hero Style'
+                    : 'Buat Cover dari Gaya Hero'}
+                </span>
+              </button>
+
+              {coverImage.trim() && (
+                <button
+                  type="button"
+                  onClick={handleClearCoverClick}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{en ? 'Clear Cover' : 'Hapus Cover'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="pt-2.5 border-t border-slate-200/80 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={autoGenerateHeroCover}
+              onChange={(e) => handleToggleAutoHeroCover(e.target.checked)}
+              className="rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+            />
+            <span>
+              {en
+                ? 'Auto-generate square Hero cover on publish (if cover & article images are empty)'
+                : 'Otomatis buat cover bujur sangkar saat publish (jika coverImage & gambar artikel kosong)'}
+            </span>
+          </label>
+
+          <div className="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setCoverDisplayMode('poster')}
+              aria-pressed={coverDisplayMode === 'poster'}
+              className={`px-2.5 py-1 rounded-md font-semibold transition-colors ${
+                coverDisplayMode === 'poster'
+                  ? 'bg-slate-900 text-white dark:bg-blue-600'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              {en
+                ? 'Poster Cover (Above H1 + Card & OG)'
+                : 'Poster Cover (Di atas H1 + Kartu & OG)'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setCoverDisplayMode('card-og-only')}
+              aria-pressed={coverDisplayMode === 'card-og-only'}
+              className={`px-2.5 py-1 rounded-md font-semibold transition-colors ${
+                coverDisplayMode === 'card-og-only'
+                  ? 'bg-slate-900 text-white dark:bg-blue-600'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              {en
+                ? 'Card & Social OG Only (Hidden inside article)'
+                : 'Kartu Daftar & OG Saja (Tidak tampil di artikel)'}
+            </button>
+          </div>
+        </div>
+      </div>
 
       {/* Editorial Toolbar */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">

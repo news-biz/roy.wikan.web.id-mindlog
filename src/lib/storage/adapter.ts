@@ -107,6 +107,19 @@ export class StorageAdapter {
     return 'Penyimpanan Browser Lokal (Pratinjau)';
   }
 
+  /**
+   * True jika backend aktif dapat menyimpan file WebP secara permanen (D1 ber-token, GitHub PAT, atau mode lokal penuh).
+   */
+  public canPersistMediaPermanently(): boolean {
+    if (this.isD1Configured) {
+      return !this.isDevLocalD1Fallback && Boolean(this.d1Token);
+    }
+    if (this.isGitHubConfigured) {
+      return Boolean(this.githubToken);
+    }
+    return true;
+  }
+
   // ---------------------------------------------------------------------------
   // LIST NOTES
   // ---------------------------------------------------------------------------
@@ -243,10 +256,22 @@ export class StorageAdapter {
       return;
     }
 
+    let coverToCleanup = '';
+    try {
+      const target = await this.getNoteBySlug(slug, true);
+      coverToCleanup = target?.coverImage?.trim() || '';
+    } catch {
+      // ignore
+    }
+
     if (this.isGitHubConfigured && this.githubToken) {
       await this.deleteNoteFromGitHub(slug);
     }
     await this.deleteLocalNote(slug);
+
+    if (coverToCleanup) {
+      await this.deleteImageByUrl(coverToCleanup, { excludeSlug: slug }).catch(() => {});
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -292,6 +317,81 @@ export class StorageAdapter {
       // Abaikan jika kuota localStorage penuh; tetap kembalikan dataUrl
     }
     return img.dataUrl;
+  }
+
+  // ---------------------------------------------------------------------------
+  // DELETE IMAGE (Hapus featured image lama agar tidak menumpuk sampah)
+  // ---------------------------------------------------------------------------
+  async deleteImageByUrl(
+    imageUrl: string,
+    options?: { excludeSlug?: string; existingNotes?: Note[] }
+  ): Promise<boolean> {
+    const targetUrl = (imageUrl || '').trim();
+    if (!targetUrl) return false;
+
+    const cleanNotes = options?.existingNotes;
+    if (cleanNotes && cleanNotes.length > 0) {
+      const stillReferencedByAnotherNote = cleanNotes.some(
+        (n) =>
+          n.slug !== options?.excludeSlug &&
+          (n.coverImage?.trim() === targetUrl || n.contentMd.includes(targetUrl))
+      );
+      if (stillReferencedByAnotherNote) {
+        return false;
+      }
+    }
+
+    // 1. Bersihkan dari cache localStorage jika ada
+    try {
+      const raw = localStorage.getItem(LOCAL_IMAGES_KEY);
+      if (raw) {
+        const map = JSON.parse(raw) as Record<string, string>;
+        let changed = false;
+        for (const [k, v] of Object.entries(map)) {
+          if (v === targetUrl || targetUrl.endsWith(`/${k}`)) {
+            delete map[k];
+            changed = true;
+          }
+        }
+        if (changed) {
+          localStorage.setItem(LOCAL_IMAGES_KEY, JSON.stringify(map));
+        }
+      }
+    } catch {
+      // ignore localStorage cleanup errors
+    }
+
+    if (targetUrl.startsWith('data:')) {
+      return true;
+    }
+
+    // 2. Hapus dari Cloudflare D1 (/api/images/:id)
+    if (this.isD1Configured && !this.isDevLocalD1Fallback && this.d1Token) {
+      const d1Match = targetUrl.match(/\/api\/images\/([a-zA-Z0-9._-]+)(?:[?#].*)?$/);
+      if (d1Match?.[1]) {
+        const qs = options?.excludeSlug
+          ? `?excludeSlug=${encodeURIComponent(options.excludeSlug)}`
+          : '';
+        const res = await fetch(
+          `${this.config.d1.workerUrl}/api/images/${encodeURIComponent(d1Match[1])}${qs}`,
+          {
+            method: 'DELETE',
+            headers: {
+              Authorization: `Bearer ${this.d1Token}`,
+            },
+          }
+        );
+        return res.ok;
+      }
+    }
+
+    // 3. Hapus dari GitHub Repository (hanya file di folder imagesPath repo aktif)
+    if (this.isGitHubConfigured && this.githubToken) {
+      const deleted = await this.deleteImageFromGitHubByUrl(targetUrl, options?.excludeSlug);
+      return deleted;
+    }
+
+    return true;
   }
 
   // ---------------------------------------------------------------------------
@@ -801,6 +901,81 @@ export class StorageAdapter {
     return `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(
       repo
     )}/${encodeURIComponent(branch || 'main')}/${filePath}`;
+  }
+
+  private async deleteImageFromGitHubByUrl(
+    rawUrl: string,
+    excludeSlug?: string
+  ): Promise<boolean> {
+    const { owner, repo, branch, imagesPath } = this.config.github;
+    const cleanBranch = branch || 'main';
+    const cleanDir = imagesPath.replace(/^\/+|\/+$/g, '');
+
+    const encodedPrefix = `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(
+      repo
+    )}/${encodeURIComponent(cleanBranch)}/`;
+    const plainPrefix = `https://raw.githubusercontent.com/${owner}/${repo}/${cleanBranch}/`;
+
+    let repoRelPath = '';
+    if (rawUrl.startsWith(encodedPrefix)) {
+      try {
+        repoRelPath = decodeURIComponent(rawUrl.slice(encodedPrefix.length));
+      } catch {
+        repoRelPath = rawUrl.slice(encodedPrefix.length);
+      }
+    } else if (rawUrl.startsWith(plainPrefix)) {
+      repoRelPath = rawUrl.slice(plainPrefix.length);
+    } else {
+      return false;
+    }
+
+    // Lindungi file lain di luar folder imagesPath
+    if (!cleanDir || !repoRelPath.startsWith(`${cleanDir}/`)) {
+      return false;
+    }
+
+    // Cek catatan GitHub lain agar tidak menghapus gambar yang masih dipakai artikel lain
+    try {
+      const allNotes = await this.listNotesFromGitHub();
+      const usedElsewhere = allNotes.some(
+        (n) =>
+          n.slug !== excludeSlug &&
+          (n.coverImage?.trim() === rawUrl || n.contentMd.includes(rawUrl))
+      );
+      if (usedElsewhere) return false;
+    } catch {
+      // Jika list catatan gagal, lanjutkan hanya jika gambar memang file hero-cover
+      if (!repoRelPath.includes('/hero-cover-')) return false;
+    }
+
+    const encodedPath = repoRelPath
+      .split('/')
+      .map((seg) => encodeURIComponent(seg))
+      .join('/');
+    const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(
+      repo
+    )}/contents/${encodedPath}`;
+
+    const checkRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(cleanBranch)}`, {
+      headers: this.getGitHubHeaders(),
+    });
+    if (!checkRes.ok) return false;
+    const existing = (await checkRes.json()) as { sha?: string };
+    if (!existing.sha) return false;
+
+    const delRes = await fetch(apiUrl, {
+      method: 'DELETE',
+      headers: {
+        ...this.getGitHubHeaders(),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        message: `chore(media): hapus cover lama ${repoRelPath.split('/').pop() || 'image'}`,
+        sha: existing.sha,
+        branch: cleanBranch,
+      }),
+    });
+    return delRes.ok;
   }
 
   // ---------------------------------------------------------------------------
