@@ -14,7 +14,7 @@
 
 const MAX_IMAGE_BYTES = 550 * 1024; // Batas aman ukuran WebP Base64 di row D1 (~550 KB)
 const MAX_NOTE_PAYLOAD_BYTES = 1024 * 1024; // 1 MB max body JSON
-const MAX_CONFIG_PAYLOAD_BYTES = 64 * 1024; // 64 KB max body untuk config tampilan & situs
+const MAX_CONFIG_PAYLOAD_BYTES = 128 * 1024; // 128 KB max body untuk config tampilan, banner rotator & situs
 const MAX_SMALL_PAYLOAD_BYTES = 4096; // 4 KB max body untuk auth/track
 
 // Pengaturan Anti-Brute-Force & Anti-Flood L7
@@ -297,6 +297,75 @@ async function ensureSiteConfigTable(env) {
   ).run();
 }
 
+function sanitizeBannerRotatorPayload(raw) {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const str = (val, maxLen) => String(val ?? '').slice(0, maxLen);
+  const safeHex = (val, fallback) => {
+    const s = str(val, 16).trim();
+    return /^#[0-9a-fA-F]{3,8}$/.test(s) ? s.toLowerCase() : fallback;
+  };
+  const safeUrl = (val) => {
+    const s = str(val, 600).trim();
+    if (!s) return '';
+    return /^(https?:\/\/|\/)/i.test(s) ? s : '';
+  };
+
+  const rawSlots = Array.isArray(raw.slots) ? raw.slots.slice(0, 10) : [];
+  const slots = rawSlots.map((slot, idx) => {
+    const s = slot && typeof slot === 'object' ? slot : {};
+    const numSec = Number(s.autoHideSeconds);
+    const autoHideSeconds = Number.isFinite(numSec)
+      ? Math.max(2, Math.min(120, Math.round(numSec)))
+      : 10;
+    const secondaryAction =
+      s.secondaryBtnAction === 'dismiss' ||
+      s.secondaryBtnAction === 'next-slot' ||
+      s.secondaryBtnAction === 'open-url'
+        ? s.secondaryBtnAction
+        : 'dismiss';
+    const primaryAction =
+      s.primaryBtnAction === 'dismiss' ||
+      s.primaryBtnAction === 'next-slot' ||
+      s.primaryBtnAction === 'open-url'
+        ? s.primaryBtnAction
+        : 'dismiss';
+    const reappearRule =
+      s.reappearRule === 'every-visit' ||
+      s.reappearRule === 'once-per-session' ||
+      s.reappearRule === 'once-per-day'
+        ? s.reappearRule
+        : 'every-visit';
+
+    return {
+      id: Number(s.id) >= 1 && Number(s.id) <= 10 ? Math.round(Number(s.id)) : idx + 1,
+      enabled: Boolean(s.enabled),
+      label: str(s.label, 80),
+      bgColor: safeHex(s.bgColor, '#ffffff'),
+      accentColor: safeHex(s.accentColor, '#0f172a'),
+      message: str(s.message, 500),
+      linkLabel: str(s.linkLabel, 80),
+      linkUrl: safeUrl(s.linkUrl),
+      linkNewTab: Boolean(s.linkNewTab),
+      secondaryBtnLabel: str(s.secondaryBtnLabel, 60),
+      secondaryBtnAction: secondaryAction,
+      secondaryBtnUrl: safeUrl(s.secondaryBtnUrl),
+      primaryBtnLabel: str(s.primaryBtnLabel, 60),
+      primaryBtnAction: primaryAction,
+      primaryBtnUrl: safeUrl(s.primaryBtnUrl),
+      dismissMode: s.dismissMode === 'click-only' ? 'click-only' : 'auto-disappear',
+      autoHideSeconds,
+      reappearRule,
+    };
+  });
+
+  return {
+    enabled: Boolean(raw.enabled),
+    rotationOrder: raw.rotationOrder === 'random' ? 'random' : 'sequential',
+    afterDisappear: raw.afterDisappear === 'rotate-next' ? 'rotate-next' : 'stay-hidden',
+    slots,
+  };
+}
+
 function sanitizeSiteConfigPayload(raw, existing = {}) {
   const prevSite = existing && typeof existing.site === 'object' && existing.site ? existing.site : {};
   const prevAdsense =
@@ -318,7 +387,11 @@ function sanitizeSiteConfigPayload(raw, existing = {}) {
   if ('palette' in srcSite) site.palette = str(srcSite.palette, 64);
   if ('paletteMode' in srcSite) site.paletteMode = srcSite.paletteMode === 'dark' ? 'dark' : 'light';
   if ('logoStyle' in srcSite) site.logoStyle = str(srcSite.logoStyle, 64);
+  if ('logoFont' in srcSite) site.logoFont = str(srcSite.logoFont, 40);
   if ('logoSlogan' in srcSite) site.logoSlogan = str(srcSite.logoSlogan, 160);
+  if ('logoSloganLayout' in srcSite) site.logoSloganLayout = str(srcSite.logoSloganLayout, 40);
+  if ('logoSloganFont' in srcSite) site.logoSloganFont = str(srcSite.logoSloganFont, 40);
+  if ('logoWordmarkMode' in srcSite) site.logoWordmarkMode = str(srcSite.logoWordmarkMode, 40);
   if ('showHeroKicker' in srcSite) site.showHeroKicker = Boolean(srcSite.showHeroKicker);
   if ('heroKicker' in srcSite) site.heroKicker = str(srcSite.heroKicker, 240);
   if ('heroStyle' in srcSite) site.heroStyle = str(srcSite.heroStyle, 64);
@@ -339,6 +412,10 @@ function sanitizeSiteConfigPayload(raw, existing = {}) {
   }
   if ('footerCopyright' in srcSite) site.footerCopyright = str(srcSite.footerCopyright, 160);
   if ('footerWhatsapp' in srcSite) site.footerWhatsapp = str(srcSite.footerWhatsapp, 40);
+  if ('bannerRotator' in srcSite) {
+    const cleanRotator = sanitizeBannerRotatorPayload(srcSite.bannerRotator);
+    if (cleanRotator) site.bannerRotator = cleanRotator;
+  }
 
   const adsense = { ...prevAdsense };
   if ('publisherId' in srcAdsense) adsense.publisherId = str(srcAdsense.publisherId, 64).trim();

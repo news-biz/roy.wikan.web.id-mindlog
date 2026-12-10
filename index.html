@@ -74,10 +74,14 @@
       (function () {
         try {
           var cfg = window.DEVLOG_CONFIG || {};
+          var remoteRaw = localStorage.getItem('devlog_remote_config_cache');
+          var remoteParsed = remoteRaw ? JSON.parse(remoteRaw) : {};
+          var remoteCfg = (remoteParsed && remoteParsed.config) || {};
           var overrideRaw = localStorage.getItem('devlog_runtime_config_override');
           var override = overrideRaw ? JSON.parse(overrideRaw) : {};
           var defaultBgMode =
             (override.site && override.site.paletteMode) ||
+            (remoteCfg.site && remoteCfg.site.paletteMode) ||
             (cfg.site && cfg.site.paletteMode) ||
             'light';
           var savedTheme = localStorage.getItem('devlog_theme');
@@ -91,6 +95,7 @@
 
           var palette =
             (override.site && override.site.palette) ||
+            (remoteCfg.site && remoteCfg.site.palette) ||
             (cfg.site && cfg.site.palette) ||
             localStorage.getItem('devlog_palette') ||
             'professional';
@@ -98,6 +103,7 @@
 
           var rawLang = String(
             (override.site && override.site.language) ||
+              (remoteCfg.site && remoteCfg.site.language) ||
               (cfg.site && cfg.site.language) ||
               'id-ID'
           ).toLowerCase();

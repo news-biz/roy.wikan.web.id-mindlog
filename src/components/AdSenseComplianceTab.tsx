@@ -92,11 +92,20 @@ export function AdSenseComplianceTab({
       ...form,
       publisherId: parsedPub ? parsedPub.caPub : form.publisherId.trim(),
     });
+    const isD1 = config.storageMode === 'd1' && Boolean(config.d1.workerUrl.trim());
     setFeedback({
       type: 'ok',
-      text: en
-        ? 'AdSense compliance & legal page details saved. Copy public/config.js to commit permanently.'
-        : 'Data kepatuhan AdSense & halaman legal berhasil disimpan. Jangan lupa salin config.js untuk deploy permanen.',
+      text: isD1
+        ? session.d1Token
+          ? en
+            ? 'AdSense compliance & legal page details saved and synced directly to Cloudflare D1 (no public/config.js commit needed).'
+            : 'Data kepatuhan AdSense & halaman legal berhasil disimpan dan disinkronkan langsung ke database Cloudflare D1 (tidak perlu update public/config.js).'
+          : en
+          ? 'AdSense compliance & legal details saved in this browser. Sign in with Worker ADMIN_SECRET on your deployed site to sync automatically to Cloudflare D1.'
+          : 'Data kepatuhan AdSense disimpan di browser. Login dengan Secret Worker ADMIN_SECRET agar tersinkron otomatis ke database Cloudflare D1.'
+        : en
+        ? 'AdSense compliance & legal page details saved. Copy public/config.js or sign in with GitHub PAT to commit permanently.'
+        : 'Data kepatuhan AdSense & halaman legal berhasil disimpan. Jangan lupa salin config.js atau login GitHub PAT untuk deploy permanen.',
     });
   };
 
