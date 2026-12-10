@@ -182,32 +182,54 @@ function isSafeThumbnailSrc(src: string): boolean {
 }
 
 /**
- * Mengambil gambar pertama dari segmen Markdown PUBLIK di dalam artikel
- * (blok terenkripsi :::locked::: diabaikan agar tidak pernah bocor ke thumbnail beranda).
+ * Mengambil seluruh URL gambar unik dari segmen Markdown PUBLIK di dalam artikel
+ * (blok terenkripsi :::locked::: diabaikan agar tidak pernah bocor ke thumbnail/featured image).
  */
-export function extractFirstPublicImage(contentMd: string): string | null {
-  if (!contentMd) return null;
+export function extractPublicImages(contentMd: string): string[] {
+  if (!contentMd) return [];
   const publicMd = splitContentSegments(contentMd)
     .filter((seg) => seg.type === 'markdown')
     .map((seg) => seg.content)
     .join('\n');
+
+  const found: Array<{ index: number; url: string }> = [];
 
   // 1. Cek sintaks Markdown: ![alt](url "title") atau ![alt](<url>)
   const mdImgRegex = /!\[[^\]]*\]\(\s*<?([^\s)>"]+)>?(?:\s+["'][^"']*["'])?\s*\)/g;
   let match: RegExpExecArray | null;
   while ((match = mdImgRegex.exec(publicMd)) !== null) {
     const candidate = (match[1] || '').trim();
-    if (isSafeThumbnailSrc(candidate)) return candidate;
+    if (isSafeThumbnailSrc(candidate)) {
+      found.push({ index: match.index, url: candidate });
+    }
   }
 
   // 2. Cek tag HTML <img> langsung di dalam Markdown
   const htmlImgRegex = /<img\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi;
   while ((match = htmlImgRegex.exec(publicMd)) !== null) {
     const candidate = (match[1] || '').trim();
-    if (isSafeThumbnailSrc(candidate)) return candidate;
+    if (isSafeThumbnailSrc(candidate)) {
+      found.push({ index: match.index, url: candidate });
+    }
   }
 
-  return null;
+  found.sort((a, b) => a.index - b.index);
+  const unique: string[] = [];
+  const seen = new Set<string>();
+  for (const item of found) {
+    if (!seen.has(item.url)) {
+      seen.add(item.url);
+      unique.push(item.url);
+    }
+  }
+  return unique;
+}
+
+/**
+ * Mengambil gambar pertama dari segmen Markdown PUBLIK di dalam artikel.
+ */
+export function extractFirstPublicImage(contentMd: string): string | null {
+  return extractPublicImages(contentMd)[0] ?? null;
 }
 
 export function extractNoteThumbnail(note: Pick<Note, 'coverImage' | 'contentMd'>): string | null {
@@ -216,6 +238,47 @@ export function extractNoteThumbnail(note: Pick<Note, 'coverImage' | 'contentMd'
   const cover = note.coverImage?.trim();
   if (cover && isSafeThumbnailSrc(cover)) return cover;
   return null;
+}
+
+export function isWorthyFeaturedDimension(width: number, height: number): boolean {
+  if (!Number.isFinite(width) || !Number.isFinite(height)) return false;
+  if (width < 400 || height < 220) return false;
+  const ratio = width / height;
+  return ratio >= 0.5 && ratio <= 3.5;
+}
+
+export interface MeasuredImageCandidate {
+  url: string;
+  width: number;
+  height: number;
+}
+
+/**
+ * Hanya memilih featured image jika artikel memiliki LEBIH DARI 1 gambar berdimensi layak.
+ */
+export function pickBestFeaturedImage(
+  candidates: MeasuredImageCandidate[],
+  preferredCoverUrl?: string
+): string | null {
+  const worthy = candidates.filter((c) => isWorthyFeaturedDimension(c.width, c.height));
+  if (worthy.length < 2) return null;
+
+  const trimmedPreferred = preferredCoverUrl?.trim();
+  if (trimmedPreferred) {
+    const matched = worthy.find((c) => c.url === trimmedPreferred);
+    if (matched) return matched.url;
+  }
+
+  const ranked = [...worthy].sort((a, b) => {
+    const aLandscape = a.width >= a.height ? 1 : 0;
+    const bLandscape = b.width >= b.height ? 1 : 0;
+    if (aLandscape !== bLandscape) return bLandscape - aLandscape;
+    const areaA = Math.min(a.width * a.height, 1920 * 1080);
+    const areaB = Math.min(b.width * b.height, 1920 * 1080);
+    return areaB - areaA;
+  });
+
+  return ranked[0]?.url ?? null;
 }
 
 /**

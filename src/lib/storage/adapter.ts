@@ -624,13 +624,21 @@ export async function verifyGitHubToken(token: string): Promise<{ login: string;
 
 export async function verifyD1Secret(workerUrl: string, token: string): Promise<boolean> {
   const cleanUrl = workerUrl.replace(/\/+$/, '');
-  const res = await fetch(`${cleanUrl}/api/auth/verify`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token.trim()}`,
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${cleanUrl}/api/auth/verify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token.trim()}`,
+      },
+    });
+  } catch {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    throw new Error(
+      `Koneksi ke Worker (${cleanUrl}) diblokir oleh CORS atau jaringan. Pastikan variabel ALLOWED_ORIGIN di Cloudflare Worker sudah menyertakan "${origin}" (atau "*" sementara untuk uji coba).`
+    );
+  }
   if (!res.ok) {
     const errBody = (await res.json().catch(() => ({}))) as { error?: string };
     if (res.status === 429) {
