@@ -109,6 +109,8 @@ Masih di halaman Worker `mindlog-api`:
 
 ## Langkah 5: Mengonfigurasi `public/config.js` di Repositori GitHub
 
+> **Penting bagi Pengguna yang Mem-Fork:** File `public/config.js` pada repositori hasil fork bisa saja masih memuat `d1.workerUrl`, nama situs, email, atau nomor WhatsApp milik pemilik repositori asal. Aplikasi **tidak** otomatis mengganti URL Worker atau identitas yang sudah terisi tersebut—Anda **wajib** mengganti `d1.workerUrl` ke URL Worker Anda sendiri (Langkah 4) serta memperbarui data situs/legal Anda. *(Untuk detail field mana yang otomatis saat kosong `""` vs manual, lihat [`doku.install.md`](./doku.install.md) dan [`doku.md`](./doku.md)).*
+
 1. Buka repositori hasil fork Anda di GitHub.
 2. Buka file `public/config.js` → klik ikon pensil (**Edit this file**).
 3. Atur `storageMode` ke `"d1"`, masukkan URL Worker Anda pada `d1.workerUrl` (**tanpa garis miring `/` di akhir**), serta isi informasi situs Anda:

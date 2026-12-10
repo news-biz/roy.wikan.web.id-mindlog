@@ -34,6 +34,33 @@ Semua skenario utama dimulai dengan menyalin kode aplikasi Mind Log ke akun GitH
 
 ---
 
+## Perlakuan File Konfigurasi Pusat (`public/config.js`) Saat Fork & Instalasi Ulang
+
+Karena `public/config.js` adalah file statis di dalam repositori GitHub, siapa pun yang melakukan **Fork** atau **Use this template** akan menerima salinan `public/config.js` persis seperti kondisi terakhir di repositori asal.
+
+### Apakah `public/config.js` Bisa Otomatis Menyesuaikan Data Pemilik Fork?
+
+**Tidak sepenuhnya otomatis.** Hanya beberapa field kosong (`""`) yang mampu menyesuaikan diri secara otomatis di browser, sedangkan **koneksi backend dan identitas personal wajib diganti sendiri**:
+
+1. **Yang otomatis menyesuaikan (hanya jika dibiarkan kosong `""`):**
+   - `site.baseUrl`: otomatis mendeteksi domain aktif saat dibuka (`https://username.github.io/nama-repo` atau `https://domainanda.com`).
+   - `adsense.contactEmail`: jika `""`, otomatis menghasilkan `halo@domain-aktif`.
+   - `adsense.contactPhone`: jika `""`, otomatis mengambil dari `site.footerWhatsapp`.
+   - `adsense.legalEntityName`: jika `""`, otomatis mengambil format `<site.title> (<site.author>)`.
+   - *(Penting: jika pada repo asal field-field di atas sudah terisi data pemilik asal, penyesuaian otomatis tersebut **tidak aktif** dan data pemilik asal akan tetap tampil sampai Anda menghapus atau menggantinya).*
+2. **Yang TIDAK bisa otomatis menyesuaikan (wajib diubah setelah Fork):**
+   - **Arah Penyimpanan (`storageMode`, `d1.workerUrl`, `github.owner`, `github.repo`):** Aplikasi tidak dapat menebak nama repo GitHub Anda ataupun URL Cloudflare Worker milik Anda. Jika Anda langsung men-deploy hasil fork tanpa mengubah `public/config.js` yang masih berisi `d1.workerUrl` pemilik asal, situs Anda akan mengirim request API ke Worker milik pemilik asal (diblokir CORS atau memuat artikel publik milik pemilik asal), dan Anda tidak akan bisa login karena `ADMIN_SECRET`-nya berbeda.
+   - **Identitas Situs & Legal (`title`, `logoText`, `author`, `footerCopyright`, `footerWhatsapp`, `aboutBio`, `publisherId`):** Wajib disesuaikan ke identitas blog/penulis Anda sendiri.
+
+### Cara Praktis Memperbarui `public/config.js` Setelah Fork
+
+1. **Sebelum deploy pertama (Wajib):** Edit file `public/config.js` di repositori hasil fork Anda (atau saat build lokal) untuk mengganti `storageMode` + mengisi `github.owner`/`github.repo` (Mode A) **atau** `d1.workerUrl` milik Worker Anda sendiri (Mode B), sekaligus mengganti nama situs, penulis, kontak email/WhatsApp, dan entitas legal.
+2. **Setelah website aktif & login ke Editor Room:** Buka **Editor Room → Tampilan & Config**, sesuaikan palet warna, tema gelap/terang, logo, hero, dan bahasa, lalu klik **Save Config**:
+   - Di **Mode A (login GitHub PAT)**, perubahan otomatis di-*commit* ke `public/config.js` di repo hasil fork Anda.
+   - Di **Mode B (login `ADMIN_SECRET`)**, perubahan `site` dan `adsense` otomatis tersimpan ke tabel `site_config` di database **Cloudflare D1** milik Anda (sehingga langsung berlaku untuk semua pengunjung), dan Anda juga dapat menyalin ulang blok kode dari bagian **7. Salin ke `public/config.js`** agar setelan dasar langsung aktif sejak *initial load*.
+
+---
+
 ## Referensi Tambahan Setelah Website Aktif
 
 Panduan umum berikut berlaku untuk semua jalur setelah Anda berhasil masuk ke **Editor Room**:

@@ -14,7 +14,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { encryptSecretText } from '../lib/crypto';
 import { isEnglishLang } from '../lib/i18n';
 import { compressImageToWebP } from '../lib/imageCompressor';
@@ -53,6 +53,8 @@ interface NoteEditorProps {
   existingTags?: string[];
   onSaveSuccess: (saved: Note) => void;
   onCancel: () => void;
+  onStateChange?: (state: { saving: boolean; status: NoteStatus }) => void;
+  onRegisterSubmit?: (submitFn: (() => void) | null) => void;
 }
 
 const EDITOR_MODE_STORAGE_KEY = 'devlog_editor_experience_mode';
@@ -93,6 +95,8 @@ export function NoteEditor({
   existingTags = [],
   onSaveSuccess,
   onCancel,
+  onStateChange,
+  onRegisterSubmit,
 }: NoteEditorProps) {
   const en = isEnglishLang(language);
   const isEditing = Boolean(initialNote);
@@ -155,9 +159,24 @@ export function NoteEditor({
   );
   const [encrypting, setEncrypting] = useState(false);
 
+  const formRef = useRef<HTMLFormElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const uploadedDimensionsRef = useRef<Map<string, { width: number; height: number }>>(new Map());
+
+  useEffect(() => {
+    onStateChange?.({ saving, status });
+  }, [saving, status, onStateChange]);
+
+  useEffect(() => {
+    if (!onRegisterSubmit) return;
+    onRegisterSubmit(() => {
+      formRef.current?.requestSubmit();
+    });
+    return () => {
+      onRegisterSubmit(null);
+    };
+  }, [onRegisterSubmit]);
 
   const handleSetEditorExperienceMode = (nextMode: 'newbie' | 'advanced') => {
     setEditorExperienceMode(nextMode);
@@ -546,6 +565,7 @@ export function NoteEditor({
         type: 'error',
         text: en ? 'Note title is required.' : 'Judul catatan wajib diisi.',
       });
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
     if (!contentMd.trim()) {
@@ -553,6 +573,7 @@ export function NoteEditor({
         type: 'error',
         text: en ? 'Note content cannot be empty.' : 'Isi catatan masih kosong.',
       });
+      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
 
@@ -582,6 +603,7 @@ export function NoteEditor({
             ? 'Invalid URL slug or reserved system route name. Use lowercase letters, numbers, and hyphens (-).'
             : 'Slug URL tidak valid atau menggunakan nama rute sistem yang dicadangkan. Gunakan huruf kecil, angka, dan tanda hubung (-).',
         });
+        formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return;
       }
       finalSlug = rawSlug;
@@ -644,7 +666,7 @@ export function NoteEditor({
   const previewSegments = useMemo(() => splitContentSegments(contentMd), [contentMd]);
 
   return (
-    <form onSubmit={handleSubmitNote} className="space-y-6">
+    <form ref={formRef} onSubmit={handleSubmitNote} className="space-y-6 scroll-mt-20">
       {/* Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div>

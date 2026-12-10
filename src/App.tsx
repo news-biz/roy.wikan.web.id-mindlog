@@ -1,6 +1,6 @@
 import { Moon, Sun } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AdminDashboard } from './components/AdminDashboard';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AdminDashboard, type AdminTab } from './components/AdminDashboard';
 import { AdminLoginModal } from './components/AdminLoginModal';
 import { BannerRotatorDisplay } from './components/BannerRotatorDisplay';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
@@ -31,7 +31,7 @@ import {
   type SeoViewType,
 } from './lib/seo';
 import { StorageAdapter } from './lib/storage/adapter';
-import type { AdminSession, DevLogConfig, Note } from './types/note';
+import type { AdminSession, DevLogConfig, Note, NoteStatus } from './types/note';
 
 const SESSION_KEY = 'devlog_admin_session_v1';
 const DEV_LOGGED_OUT_KEY = 'devlog_dev_logged_out_v1';
@@ -153,7 +153,34 @@ export default function App() {
   const [selectedTag, setSelectedTag] = useState(initial.tag);
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [pendingEditNote, setPendingEditNote] = useState<Note | null>(null);
+  const [adminTab, setAdminTab] = useState<AdminTab>('notes');
+  const [composeRequestNonce, setComposeRequestNonce] = useState(0);
+  const [isSavingConfig, setIsSavingConfig] = useState(false);
+  const [configJustSaved, setConfigJustSaved] = useState(false);
+  const [editorState, setEditorState] = useState<{ saving: boolean; status: NoteStatus }>({
+    saving: false,
+    status: 'published',
+  });
+  const saveConfigHandlerRef = useRef<(() => Promise<void>) | null>(null);
+  const saveNoteHandlerRef = useRef<(() => void) | null>(null);
   const [jsonLd, setJsonLd] = useState<Record<string, unknown>>({});
+
+  const handleRegisterSaveConfig = useCallback((handler: (() => Promise<void>) | null) => {
+    saveConfigHandlerRef.current = handler;
+  }, []);
+
+  const handleRegisterSaveNote = useCallback((handler: (() => void) | null) => {
+    saveNoteHandlerRef.current = handler;
+  }, []);
+
+  const handleSavingConfigChange = useCallback((saving: boolean, justSaved: boolean) => {
+    setIsSavingConfig(saving);
+    setConfigJustSaved(justSaved);
+  }, []);
+
+  const handleEditorStateChange = useCallback((next: { saving: boolean; status: NoteStatus }) => {
+    setEditorState(next);
+  }, []);
 
   const [isDark, setIsDark] = useState<boolean>(() => {
     if (typeof document === 'undefined') return false;
@@ -416,6 +443,7 @@ export default function App() {
   const handleLogout = () => {
     setSession({ authenticated: false, method: 'passphrase' });
     setPendingEditNote(null);
+    setAdminTab('notes');
     window.sessionStorage.setItem(DEV_LOGGED_OUT_KEY, '1');
     window.sessionStorage.removeItem(SESSION_KEY);
     window.localStorage.removeItem(SESSION_KEY);
@@ -444,11 +472,32 @@ export default function App() {
         logoWordmarkMode={config.site.logoWordmarkMode}
         activeRoute={activeRoute}
         isAuthenticated={session.authenticated}
+        adminTab={adminTab}
+        isSavingConfig={isSavingConfig}
+        configJustSaved={configJustSaved}
+        isSavingNote={editorState.saving}
+        editorNoteStatus={editorState.status}
         fontScale={fontScale}
         onIncreaseFontScale={handleIncreaseFontScale}
         onDecreaseFontScale={handleDecreaseFontScale}
         onNavigate={(r) => navigateUrl(r)}
         onOpenAdmin={handleOpenAdmin}
+        onHeaderSaveConfig={() => {
+          void saveConfigHandlerRef.current?.();
+        }}
+        onHeaderSaveNote={() => {
+          saveNoteHandlerRef.current?.();
+        }}
+        onHeaderQuickCompose={() => {
+          setPendingEditNote(null);
+          setComposeRequestNonce((n) => n + 1);
+          setAdminTab('editor');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onHeaderQuickConfig={() => {
+          setAdminTab('settings');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
       />
 
       <div className="flex-1">
@@ -508,6 +557,7 @@ export default function App() {
               onSelectTag={(tag) => navigateUrl('home', null, tag)}
               onEditNote={(noteToEdit) => {
                 setPendingEditNote(noteToEdit);
+                setAdminTab('editor');
                 navigateUrl('admin');
               }}
             />
@@ -555,6 +605,13 @@ export default function App() {
             storage={storage}
             isDark={isDark}
             initialEditNote={pendingEditNote}
+            activeTab={adminTab}
+            onTabChange={setAdminTab}
+            composeRequestNonce={composeRequestNonce}
+            onRegisterSaveConfig={handleRegisterSaveConfig}
+            onRegisterSaveNote={handleRegisterSaveNote}
+            onSavingConfigChange={handleSavingConfigChange}
+            onEditorStateChange={handleEditorStateChange}
             onNotesChanged={loadNotes}
             onConfigChanged={(next) => setConfig(next)}
             onThemeModeChanged={(mode) => setIsDark(mode === 'dark')}

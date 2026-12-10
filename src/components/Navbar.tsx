@@ -1,4 +1,14 @@
-import { ALargeSmall, Menu, Minus, X } from 'lucide-react';
+import {
+  ALargeSmall,
+  Check,
+  Edit3,
+  Menu,
+  Minus,
+  RefreshCw,
+  Save,
+  Settings,
+  X,
+} from 'lucide-react';
 import { useState } from 'react';
 import { isEnglishLang } from '../lib/i18n';
 import { buildPageHref, isPlainSpaClick } from '../lib/seo';
@@ -8,9 +18,11 @@ import type {
   LogoSloganLayoutId,
   LogoStyleMode,
   LogoWordmarkMode,
+  NoteStatus,
   SiteLanguage,
   ThemePaletteId,
 } from '../types/note';
+import type { AdminTab } from './AdminDashboard';
 import { BrandLogo } from './BrandLogo';
 
 export type ActiveRoute =
@@ -39,11 +51,20 @@ interface NavbarProps {
   logoWordmarkMode?: LogoWordmarkMode;
   activeRoute: ActiveRoute;
   isAuthenticated: boolean;
+  adminTab?: AdminTab;
+  isSavingConfig?: boolean;
+  configJustSaved?: boolean;
+  isSavingNote?: boolean;
+  editorNoteStatus?: NoteStatus;
   fontScale: number;
   onIncreaseFontScale: () => void;
   onDecreaseFontScale: () => void;
   onNavigate: (route: ActiveRoute) => void;
   onOpenAdmin: () => void;
+  onHeaderSaveConfig?: () => void;
+  onHeaderSaveNote?: () => void;
+  onHeaderQuickCompose?: () => void;
+  onHeaderQuickConfig?: () => void;
 }
 
 export function Navbar({
@@ -58,11 +79,21 @@ export function Navbar({
   logoSloganFont = 'auto',
   logoWordmarkMode = 'solid',
   activeRoute,
+  isAuthenticated,
+  adminTab = 'notes',
+  isSavingConfig = false,
+  configJustSaved = false,
+  isSavingNote = false,
+  editorNoteStatus = 'published',
   fontScale,
   onIncreaseFontScale,
   onDecreaseFontScale,
   onNavigate,
   onOpenAdmin,
+  onHeaderSaveConfig,
+  onHeaderSaveNote,
+  onHeaderQuickCompose,
+  onHeaderQuickConfig,
 }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const en = isEnglishLang(language);
@@ -93,7 +124,7 @@ export function Navbar({
               handleNav('home');
             }
           }}
-          className="min-w-0 max-w-full inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ml-accent)] rounded-md"
+          className="min-w-0 flex-1 md:flex-initial max-w-full inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ml-accent)] rounded-md"
         >
           <BrandLogo
             logoText={logoText}
@@ -138,8 +169,8 @@ export function Navbar({
           })}
         </nav>
 
-        {/* Zone 3: Font Size Enlarge Icon + Primary Action */}
-        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        {/* Zone 3: Font Size Enlarge Icon + Contextual Admin / Primary Action */}
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           <div
             className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 overflow-hidden"
             role="group"
@@ -173,7 +204,7 @@ export function Navbar({
                   ? `Font size: ${fontScale}% — tap to enlarge`
                   : `Ukuran huruf: ${fontScale}% — ketuk untuk perbesar`
               }
-              className={`inline-flex items-center justify-center gap-1 px-2.5 h-[40px] text-[12px] font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ml-accent)] ${
+              className={`inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 h-[38px] sm:h-[40px] text-[12px] font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ml-accent)] ${
                 isEnlarged
                   ? 'ml-accent-soft-bg'
                   : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -184,16 +215,107 @@ export function Navbar({
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setMobileOpen(false);
-              onOpenAdmin();
-            }}
-            className="hidden md:inline-flex items-center justify-center px-4 py-2 text-[12px] font-semibold rounded-lg ml-cta-btn transition-colors whitespace-nowrap shrink-0 min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ml-accent)]"
-          >
-            Editor Room
-          </button>
+          {activeRoute === 'admin' && isAuthenticated ? (
+            adminTab === 'settings' ? (
+              <button
+                type="button"
+                disabled={isSavingConfig}
+                onClick={() => {
+                  setMobileOpen(false);
+                  onHeaderSaveConfig?.();
+                }}
+                className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 min-h-[38px] sm:min-h-[40px] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ml-accent)] ${
+                  configJustSaved
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                    : 'ml-cta-btn'
+                }`}
+              >
+                {isSavingConfig ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+                ) : configJustSaved ? (
+                  <Check className="w-3.5 h-3.5 shrink-0" />
+                ) : (
+                  <Save className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>
+                  {isSavingConfig
+                    ? en
+                      ? 'Saving...'
+                      : 'Menyimpan...'
+                    : configJustSaved
+                    ? en
+                      ? 'Saved!'
+                      : 'Tersimpan!'
+                    : 'Save Config'}
+                </span>
+              </button>
+            ) : adminTab === 'editor' ? (
+              <button
+                type="button"
+                disabled={isSavingNote}
+                onClick={() => {
+                  setMobileOpen(false);
+                  onHeaderSaveNote?.();
+                }}
+                className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg ml-cta-btn transition-colors whitespace-nowrap shrink-0 min-h-[38px] sm:min-h-[40px] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ml-accent)]"
+              >
+                {isSavingNote ? (
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
+                ) : (
+                  <Save className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>
+                  {isSavingNote
+                    ? en
+                      ? 'Saving...'
+                      : 'Menyimpan...'
+                    : editorNoteStatus === 'draft'
+                    ? en
+                      ? 'Save Draft'
+                      : 'Simpan Draft'
+                    : en
+                    ? 'Save & Publish'
+                    : 'Simpan & Terbitkan'}
+                </span>
+              </button>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    onHeaderQuickCompose?.();
+                  }}
+                  className="inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg ml-cta-btn transition-colors whitespace-nowrap shrink-0 min-h-[36px] sm:min-h-[38px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ml-accent)]"
+                >
+                  <Edit3 className="w-3.5 h-3.5 shrink-0" />
+                  <span>{en ? 'Write' : 'Tulis'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileOpen(false);
+                    onHeaderQuickConfig?.();
+                  }}
+                  className="inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 min-h-[36px] sm:min-h-[38px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ml-accent)]"
+                >
+                  <Settings className="w-3.5 h-3.5 shrink-0" />
+                  <span>Config</span>
+                </button>
+              </div>
+            )
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onOpenAdmin();
+              }}
+              className="hidden md:inline-flex items-center justify-center px-4 py-2 text-[12px] font-semibold rounded-lg ml-cta-btn transition-colors whitespace-nowrap shrink-0 min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ml-accent)]"
+            >
+              Editor Room
+            </button>
+          )}
 
           <button
             type="button"

@@ -144,6 +144,39 @@ Karena aturan GitHub tidak mengizinkan *fork* repo milik akun sendiri dan *fork*
 2. **Metode 2 — 1 Repo Public + Database Privat (Mode B):** Pertahankan 1 repo *Public* untuk kode frontend, sementara seluruh catatan, gambar WebP, dan blok tergembok disimpan di **Cloudflare D1** privat.
 - Pada kedua metode, segmen `:::locked:::` (`ENC_V1:...`) tetap terenkripsi **AES-GCM 256-bit** dengan kunci di luar repositori; pastikan token **GitHub PAT** dan **`ADMIN_SECRET`** tidak pernah di-*commit* ke `public/config.js`.
 
+### G. Perlakuan `public/config.js` pada Proyek Open Source & Saat Repo Di-Fork
+
+File `public/config.js` adalah berkas JavaScript statis yang di-*bundle*/disalin langsung ke `dist/config.js` dan dimuat di `<head>` (`index.html`) sebagai `window.DEVLOG_CONFIG`. Karena sifatnya sebagai berkas statis di dalam repositori Git, **orang lain yang melakukan *fork* atau *clone* akan mewarisi isi `public/config.js` apa adanya sesuai kondisi terakhir di repositori asal**.
+
+#### 1. Apakah `public/config.js` Bisa Otomatis Menyesuaikan Konteks Orang Lain?
+
+**Sebagian kecil BISA otomatis (khusus untuk field yang dikosongkan `""`), namun sebagian besar TIDAK BISA otomatis penuh tanpa penyesuaian dari pemilik *fork*:**
+
+| Kelompok Field di `public/config.js` | Status Penyesuaian Otomatis | Penjelasan Teknis (`src/lib/config.ts` & `src/lib/storage/adapter.ts`) |
+| :--- | :--- | :--- |
+| `site.baseUrl` | **Otomatis (jika `""`)** | Jika bernilai `""`, otomatis mendeteksi `window.location.origin` (termasuk subpath `username.github.io/nama-repo` pada GitHub Pages). Jika sudah diisi domain tertentu, domain itu yang dipakai. |
+| `adsense.contactEmail`, `adsense.contactPhone`, `adsense.legalEntityName` | **Otomatis (jika `""`)** | Jika `contactEmail` kosong `""`, dibentuk otomatis menjadi `halo@<domain-aktif>` (atau `redaksi@mindlog.example.com` di localhost/github.io/pages.dev). Jika `contactPhone` kosong, mengambil `site.footerWhatsapp`. Jika `legalEntityName` kosong, membentuk `"<site.title> (<site.author>)"`. **Jika sudah terisi nilai pemilik asal, tidak akan ditimpa otomatis.** |
+| Teks *boilerplate* (`heroTitle`, `description`, `aboutBio`, `contactNote`) | **Otomatis bahasa saja (jika masih default)** | `resolveLocalizedBoilerplate()` menukar teks ke `id-ID`/`en-US` hanya jika nilainya sama persis dengan konstanta default di `src/lib/i18n.ts`. Jika sudah dikustomisasi pemilik asal, teks tersebut ikut terbawa ke repo hasil *fork*. |
+| `storageMode`, `d1.workerUrl`, `github.owner`, `github.repo` | **TIDAK otomatis** | Aplikasi statis di browser tidak dapat menebak URL Cloudflare Worker baru atau nama akun/repo GitHub milik pengguna lain. Jika `public/config.js` hasil *fork* masih menunjuk ke `d1.workerUrl` milik pemilik repo asal, browser akan memanggil Worker asal tersebut (terblokir CORS jika `ALLOWED_ORIGIN` ketat, atau membaca artikel/config D1 publik milik pemilik asal jika `ALLOWED_ORIGIN: "*"`), sementara pemilik *fork* tidak bisa login menulis karena tidak memiliki `ADMIN_SECRET` Worker asal. |
+| `site.title`, `site.logoText`, `site.author`, `site.palette`, `site.footerCopyright`, `site.footerWhatsapp`, `adsense.publisherId` | **TIDAK otomatis** | Identitas brand, nama penulis, kontak WhatsApp, serta ID AdSense bersifat personal dan selalu mengikuti isi `public/config.js` (atau override yang tersimpan di backend masing-masing). |
+
+#### 2. Urutan Prioritas Penggabungan Konfigurasi di Runtime
+
+Saat aplikasi berjalan (`getRuntimeConfig()`), konfigurasi digabungkan dengan urutan prioritas dari tertinggi ke terendah:
+1. **`localStorage` (`devlog_runtime_config_override`)** — perubahan langsung di browser admin saat menyunting di **Editor Room → Tampilan & Config** (hanya berlaku di browser tersebut sampai disinkronkan ke backend).
+2. **Cache / Konfigurasi Remote (`devlog_remote_config_cache`)** — dimuat otomatis saat aplikasi dibuka dari **`GET /api/config`** (tabel `site_config` di Cloudflare D1 milik Mode B) atau dari file **`public/config.js` di repo GitHub** (Mode A).
+3. **Statis `window.DEVLOG_CONFIG` (`public/config.js`)** — nilai dasar saat *initial page load* (termasuk skrip anti-FOUC di `index.html` untuk tema gelap/terang, palet warna, dan `<html lang>`).
+4. **`DEFAULT_CONFIG` (`src/lib/config.ts`)** — nilai fallback bawaan aplikasi.
+
+#### 3. Alur yang Benar untuk Maintainer Open Source vs Pengguna yang Mem-Fork
+
+- **Untuk Pemilik Repo Open Source (Maintainer):**
+  - Sebelum merilis repo *Public* untuk di-*fork* orang lain, idealnya pertahankan `public/config.js` pada branch utama tetap bersih/generik (`storageMode: "github"`, `github.owner: ""`, `github.repo: ""`, `d1.workerUrl: ""`, `site.baseUrl: ""`, `adsense.contactEmail: ""`, `adsense.legalEntityName: ""`, nama netral `"Mind Log"`).
+  - Simpan konfigurasi & data produksi pribadi Anda di **repo Template Private terpisah** (Metode 1), atau simpan kustomisasi tampilan pribadi pada tabel `site_config` di **Cloudflare D1 pribadi** Anda (Metode 2) tanpa harus menuliskan email/kontak pribadi ke `public/config.js` publik—meskipun `d1.workerUrl` tetap perlu mengarah ke Worker produksi Anda pada deployment Anda sendiri (misal di branch produksi atau repo Private terpisah).
+- **Untuk Pengguna Lain yang Mem-Fork & Menginstal:**
+  1. **Langkah wajib pertama setelah Fork:** Buka `public/config.js`, putuskan koneksi ke backend pemilik asal dengan mengubah `storageMode` + mengisi `github.owner`/`github.repo` (Mode A) **atau** mengganti `d1.workerUrl` ke URL Worker Anda sendiri (Mode B), serta bersihkan/ganti field identitas (`title`, `logoText`, `author`, `footerCopyright`, `footerWhatsapp`, `contactEmail`, `legalEntityName`, `aboutBio`, `publisherId`).
+  2. **Setelah deploy & login ke Editor Room:** Gunakan **Tampilan & Config → Save Config** di header bar. Pada Mode A (login GitHub PAT), aplikasi otomatis meng-*commit* pembaruan ke `public/config.js` di repo *fork* Anda; pada Mode B (login `ADMIN_SECRET`), aplikasi otomatis menyimpan `site` dan `adsense` ke database D1 milik Anda sendiri (`POST /api/config`), dan Anda juga dapat menyalin kode `public/config.js` dari bagian **7. Salin ke `public/config.js`** agar perubahan langsung aktif sejak *initial paint* tanpa menunggu fetch API.
+
 ---
 
 ## 3. Changelog / Riwayat Perubahan Kode
