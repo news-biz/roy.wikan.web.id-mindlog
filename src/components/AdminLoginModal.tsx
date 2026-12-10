@@ -1,5 +1,6 @@
-import { Eye, EyeOff, KeyRound, ShieldCheck, X } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, ShieldCheck, X, Zap } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { isDevPreviewEnvironment } from '../lib/config';
 import { hashAdminPassphrase, verifyAdminPassphrase } from '../lib/crypto';
 import { isEnglishLang } from '../lib/i18n';
 import { verifyD1Secret, verifyGitHubToken } from '../lib/storage/adapter';
@@ -88,38 +89,56 @@ export function AdminLoginModal({
   const [rememberToken, setRememberToken] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const devPreview = isDevPreviewEnvironment();
   const [lockRemainingSec, setLockRemainingSec] = useState<number>(() => {
+    if (devPreview) {
+      resetLocalFailures();
+      return 0;
+    }
     const g = readLoginGuard();
     return g.lockedUntil > Date.now() ? Math.ceil((g.lockedUntil - Date.now()) / 1000) : 0;
   });
 
   useEffect(() => {
-    if (lockRemainingSec <= 0) return;
+    if (devPreview || lockRemainingSec <= 0) return;
     const timer = window.setInterval(() => {
       const g = readLoginGuard();
       const rem = g.lockedUntil > Date.now() ? Math.ceil((g.lockedUntil - Date.now()) / 1000) : 0;
       setLockRemainingSec(rem);
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [lockRemainingSec]);
+  }, [devPreview, lockRemainingSec]);
 
   const isFirstRunPassphraseSetup =
     !isD1Mode && allowPassphraseTab && authTab === 'passphrase' && !existingHash;
+
+  const handleInstantDevEnter = () => {
+    resetLocalFailures();
+    onAuthenticated(
+      {
+        authenticated: true,
+        method: 'local-setup',
+      },
+      false
+    );
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
-    const guard = readLoginGuard();
-    if (guard.lockedUntil > Date.now()) {
-      const rem = Math.ceil((guard.lockedUntil - Date.now()) / 1000);
-      setLockRemainingSec(rem);
-      setErrorMsg(
-        en
-          ? `Too many failed attempts. Wait ${rem} seconds before retrying.`
-          : `Terlalu banyak percobaan gagal. Tunggu ${rem} detik sebelum mencoba lagi.`
-      );
-      return;
+    if (!devPreview) {
+      const guard = readLoginGuard();
+      if (guard.lockedUntil > Date.now()) {
+        const rem = Math.ceil((guard.lockedUntil - Date.now()) / 1000);
+        setLockRemainingSec(rem);
+        setErrorMsg(
+          en
+            ? `Too many failed attempts. Wait ${rem} seconds before retrying.`
+            : `Terlalu banyak percobaan gagal. Tunggu ${rem} detik sebelum mencoba lagi.`
+        );
+        return;
+      }
     }
 
     if (!secretInput.trim()) {
@@ -199,10 +218,12 @@ export function AdminLoginModal({
         rememberToken
       );
     } catch (err) {
-      const nextGuard = recordLocalFailure();
-      if (nextGuard.lockedUntil > Date.now()) {
-        const rem = Math.ceil((nextGuard.lockedUntil - Date.now()) / 1000);
-        setLockRemainingSec(rem);
+      if (!devPreview) {
+        const nextGuard = recordLocalFailure();
+        if (nextGuard.lockedUntil > Date.now()) {
+          const rem = Math.ceil((nextGuard.lockedUntil - Date.now()) / 1000);
+          setLockRemainingSec(rem);
+        }
       }
       setErrorMsg(
         err instanceof Error
@@ -261,6 +282,28 @@ export function AdminLoginModal({
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {devPreview && (
+          <div className="mb-5 p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/90 dark:bg-emerald-950/40 space-y-2.5">
+            <p className="text-xs font-medium text-emerald-900 dark:text-emerald-200 leading-relaxed">
+              {en
+                ? 'AI Studio / local dev environment detected. Enter Editor Room directly without waiting on Worker CORS or passwords.'
+                : 'Lingkungan Dev Preview AI Studio terdeteksi. Masuk langsung ke Editor Room tanpa hambatan password atau CORS Worker.'}
+            </p>
+            <button
+              type="button"
+              onClick={handleInstantDevEnter}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-colors min-h-[40px]"
+            >
+              <Zap className="w-4 h-4" />
+              <span>
+                {en
+                  ? 'Enter Editor Room Now (Dev Preview)'
+                  : 'Masuk Langsung Editor Room (Dev Preview)'}
+              </span>
+            </button>
+          </div>
+        )}
 
         {!isD1Mode && allowPassphraseTab && (
           <div className="grid grid-cols-2 gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 mb-5">

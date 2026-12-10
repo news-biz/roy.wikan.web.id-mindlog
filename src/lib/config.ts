@@ -84,6 +84,16 @@ function inferDefaultEmail(hostname: string): string {
   return `halo@${hostname.replace(/^www\./, '')}`;
 }
 
+export function isDevPreviewEnvironment(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    /^ais-(?:dev|pre)-[^.]+\.[^.]+\.run\.app$/i.test(host)
+  );
+}
+
 export function getRuntimeConfig(): DevLogConfig {
   const globalCfg = (typeof window !== 'undefined' && window.DEVLOG_CONFIG) || {};
   let overrideCfg: Partial<DevLogConfig> = {};

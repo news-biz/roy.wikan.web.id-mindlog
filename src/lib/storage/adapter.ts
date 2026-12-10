@@ -4,6 +4,7 @@ import type {
   Note,
   VaultStats,
 } from '../../types/note';
+import { isDevPreviewEnvironment } from '../config';
 import {
   countLockedBlocks,
   parseMarkdownWithFrontmatter,
@@ -91,7 +92,12 @@ export class StorageAdapter {
     return this.config.storageMode === 'd1' && Boolean(this.config.d1.workerUrl.trim());
   }
 
+  private get isDevLocalD1Fallback(): boolean {
+    return this.isD1Configured && !this.d1Token && isDevPreviewEnvironment();
+  }
+
   public getActiveBackendLabel(): string {
+    if (this.isDevLocalD1Fallback) return 'Cloudflare D1 + Dev Preview Lokal';
     if (this.isD1Configured) return 'Cloudflare D1 + Worker (Mode B)';
     if (this.isGitHubConfigured) return 'GitHub Repository (Mode A)';
     return 'Penyimpanan Browser Lokal (Pratinjau)';
@@ -101,6 +107,22 @@ export class StorageAdapter {
   // LIST NOTES
   // ---------------------------------------------------------------------------
   async listNotes(includeDrafts = false): Promise<Note[]> {
+    if (this.isDevLocalD1Fallback) {
+      const local = await this.listLocalNotes();
+      let remote: Note[] = [];
+      try {
+        remote = await this.listNotesFromD1(false);
+      } catch {
+        // Worker tidak dapat diakses (misal CORS di preview); pakai data lokal saja
+      }
+      const mergedMap = new Map<string, Note>();
+      for (const n of remote) mergedMap.set(n.slug, n);
+      for (const n of local) mergedMap.set(n.slug, n);
+      const combined = Array.from(mergedMap.values()).sort((a, b) =>
+        b.updatedAt.localeCompare(a.updatedAt)
+      );
+      return includeDrafts ? combined : combined.filter((n) => n.status === 'published');
+    }
     if (this.isD1Configured) {
       try {
         return await this.listNotesFromD1(includeDrafts);
@@ -126,6 +148,14 @@ export class StorageAdapter {
   // GET SINGLE NOTE
   // ---------------------------------------------------------------------------
   async getNoteBySlug(slug: string, includeDrafts = false): Promise<Note | null> {
+    if (this.isDevLocalD1Fallback) {
+      const allLocal = await this.listLocalNotes();
+      const foundLocal = allLocal.find(
+        (n) => n.slug === slug && (includeDrafts || n.status === 'published')
+      );
+      if (foundLocal) return foundLocal;
+    }
+
     if (this.isD1Configured) {
       try {
         const headers: Record<string, string> = {};
@@ -158,7 +188,7 @@ export class StorageAdapter {
       updatedAt: new Date().toISOString(),
     });
 
-    if (this.isD1Configured) {
+    if (this.isD1Configured && !this.isDevLocalD1Fallback) {
       if (!this.d1Token) {
         throw new Error('Token Admin Worker diperlukan untuk menyimpan ke Cloudflare D1.');
       }
@@ -192,7 +222,7 @@ export class StorageAdapter {
   // DELETE NOTE
   // ---------------------------------------------------------------------------
   async deleteNote(slug: string): Promise<void> {
-    if (this.isD1Configured) {
+    if (this.isD1Configured && !this.isDevLocalD1Fallback) {
       if (!this.d1Token) {
         throw new Error('Token Admin Worker diperlukan untuk menghapus catatan di D1.');
       }
@@ -219,7 +249,7 @@ export class StorageAdapter {
   // UPLOAD IMAGE (WebP Compressed)
   // ---------------------------------------------------------------------------
   async uploadImage(img: CompressedImageResult): Promise<string> {
-    if (this.isD1Configured) {
+    if (this.isD1Configured && !this.isDevLocalD1Fallback) {
       if (!this.d1Token) {
         throw new Error('Login Admin Worker diperlukan untuk mengunggah gambar ke D1.');
       }
