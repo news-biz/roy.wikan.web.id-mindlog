@@ -1,6 +1,8 @@
 import type { DevLogConfig, Note } from '../types/note';
+import { computeFrontpageCoverSignature } from './frontpageCoverManager';
 import { getOgLocale, getShortLangCode, isEnglishLang, normalizeSiteLanguage } from './i18n';
-import { extractNoteThumbnail, extractPublicExcerpt } from './markdown';
+import { extractNoteThumbnail } from './markdown';
+import { buildArticleSocialCopy, buildFrontpageSocialCopy } from './socialSeoCopy';
 
 function setMetaTag(selector: string, attrName: 'name' | 'property', attrValue: string, content: string) {
   let el = document.querySelector<HTMLMetaElement>(selector);
@@ -10,6 +12,47 @@ function setMetaTag(selector: string, attrName: 'name' | 'property', attrValue: 
     document.head.appendChild(el);
   }
   el.setAttribute('content', content);
+}
+
+function removeMetaTag(selector: string) {
+  document.querySelectorAll(selector).forEach((el) => el.remove());
+}
+
+export function inferImageMimeType(url: string): string {
+  const clean = url.split(/[?#]/)[0].toLowerCase();
+  if (clean.endsWith('.png')) return 'image/png';
+  if (clean.endsWith('.jpg') || clean.endsWith('.jpeg')) return 'image/jpeg';
+  if (clean.endsWith('.gif')) return 'image/gif';
+  if (clean.endsWith('.svg')) return 'image/svg+xml';
+  if (clean.endsWith('.avif')) return 'image/avif';
+  return 'image/webp';
+}
+
+export function inferSquareDimensionFromUrl(url: string | null | undefined, fallbackIfFrontpage = false): number | null {
+  const clean = (url || '').trim();
+  if (!clean) return null;
+  const heroMatch = clean.match(/(?:frontpage-hero|hero-cover)-(\d{3,4})-/);
+  if (heroMatch?.[1]) {
+    const dim = Number(heroMatch[1]);
+    if (dim === 540 || dim === 720 || dim === 1080) return dim;
+  }
+  return fallbackIfFrontpage ? 1080 : null;
+}
+
+export function resolveAbsoluteImageUrl(
+  rawUrl: string | null | undefined,
+  baseUrl: string,
+  d1WorkerUrl?: string
+): string | null {
+  const clean = rawUrl?.trim();
+  if (!clean || clean.startsWith('data:')) return null;
+  if (/^https?:\/\//i.test(clean)) return clean;
+  if (clean.startsWith('/api/images/') && d1WorkerUrl?.trim()) {
+    return `${d1WorkerUrl.trim().replace(/\/+$/, '')}${clean}`;
+  }
+  const cleanBase = baseUrl.replace(/\/+$/, '');
+  if (clean.startsWith('/')) return `${cleanBase}${clean}`;
+  return `${cleanBase}/${clean.replace(/^\/+/, '')}`;
 }
 
 function setLinkTag(rel: string, href: string) {
@@ -145,11 +188,23 @@ export function applyAutoSeo(
   const isAdmin = options.view === 'admin';
   const note = options.note;
   const publishedNotes = (options.notes || []).filter((n) => n.status === 'published');
+  const d1WorkerUrl = config.storageMode === 'd1' ? config.d1.workerUrl : '';
+  const frontpageCopy = buildFrontpageSocialCopy(config.site, publishedNotes);
+  const articleCopy = note ? buildArticleSocialCopy(note, config.site) : null;
+  const liveSignature = computeFrontpageCoverSignature(config.site, publishedNotes);
+  const useCachedFrontpageCopy =
+    publishedNotes.length === 0 || config.site.frontpageOgSignature === liveSignature;
 
-  let pageTitle = en
-    ? `${siteTitle} – Encrypted & SEO-Ready Developer Notes`
-    : `${siteTitle} – Catatan Developer Terenkripsi & Ramah SEO`;
-  let description = siteDesc;
+  let pageTitle =
+    (useCachedFrontpageCopy ? config.site.frontpageSeoTitle?.trim() : '') || frontpageCopy.metaTitle;
+  let ogTitle =
+    (useCachedFrontpageCopy ? config.site.frontpageOgTitle?.trim() : '') || frontpageCopy.ogTitle;
+  let description =
+    (useCachedFrontpageCopy ? config.site.frontpageSeoDescription?.trim() : '') ||
+    frontpageCopy.metaDescription;
+  let ogDescription =
+    (useCachedFrontpageCopy ? config.site.frontpageSocialHook?.trim() : '') ||
+    frontpageCopy.socialHook;
   let canonicalUrl = buildPagePublicUrl(baseUrl, 'home');
   let robotsContent = 'index, follow';
   let ogType = 'website';
@@ -158,6 +213,8 @@ export function applyAutoSeo(
 
   if (isAdmin) {
     pageTitle = `Editor Room | ${siteTitle}`;
+    ogTitle = pageTitle;
+    ogDescription = siteDesc;
     robotsContent = 'noindex, nofollow';
     canonicalUrl = buildPagePublicUrl(baseUrl, 'admin');
     schemaType = 'WebPage';
@@ -166,9 +223,11 @@ export function applyAutoSeo(
     pageTitle = en
       ? `Deployment Guide & Architecture | ${siteTitle}`
       : `Panduan Instalasi & Arsitektur | ${siteTitle}`;
+    ogTitle = pageTitle;
     description = en
       ? `Step-by-step guide to deploy ${siteTitle} to GitHub Pages, Cloudflare Pages, and Cloudflare D1.`
       : `Panduan lengkap deploy ${siteTitle} ke GitHub Pages, Cloudflare Pages, dan Cloudflare D1.`;
+    ogDescription = description;
     canonicalUrl = buildPagePublicUrl(baseUrl, 'guide');
     schemaType = 'WebPage';
     currentBreadcrumbName = en ? 'Deploy Guide' : 'Panduan Deploy';
@@ -176,61 +235,77 @@ export function applyAutoSeo(
     pageTitle = en
       ? `Sitemap & JSON-LD Inspector | ${siteTitle}`
       : `Generator Sitemap & SEO Inspector | ${siteTitle}`;
+    ogTitle = pageTitle;
     description = en
       ? `Inspect live JSON-LD TechArticle schema, hreflang tags, and sitemap.xml output for ${siteTitle}.`
       : `Inspeksi JSON-LD TechArticle, tag hreflang, dan generator sitemap.xml otomatis untuk Googlebot di ${siteTitle}.`;
+    ogDescription = description;
     canonicalUrl = buildPagePublicUrl(baseUrl, 'seo');
     schemaType = 'WebPage';
     currentBreadcrumbName = 'Sitemap & JSON-LD';
   } else if (options.view === 'tags') {
     pageTitle = en ? `Tag Archive | ${siteTitle}` : `Arsip Tag | ${siteTitle}`;
+    ogTitle = pageTitle;
     description = en
       ? `Browse all ${siteTitle} technical notes organized by topic and tags.`
       : `Jelajahi seluruh catatan ${siteTitle} yang dikelompokkan berdasarkan topik dan tag.`;
+    ogDescription = description;
     canonicalUrl = buildPagePublicUrl(baseUrl, 'tags');
     schemaType = 'CollectionPage';
     currentBreadcrumbName = en ? 'Tag Archive' : 'Arsip Tag';
   } else if (options.view === 'about') {
     pageTitle = en ? `About Us | ${siteTitle}` : `Tentang Kami | ${siteTitle}`;
+    ogTitle = pageTitle;
     description = config.adsense.aboutBio.slice(0, 158);
+    ogDescription = description;
     canonicalUrl = buildPagePublicUrl(baseUrl, 'about');
     schemaType = 'AboutPage';
     currentBreadcrumbName = en ? 'About' : 'Tentang';
   } else if (options.view === 'privacy') {
     pageTitle = en ? `Privacy Policy | ${siteTitle}` : `Kebijakan Privasi | ${siteTitle}`;
+    ogTitle = pageTitle;
     description = en
       ? `Privacy Policy, cookie usage, local browser storage, and Google AdSense transparency on ${siteTitle}.`
       : `Kebijakan Privasi, penggunaan cookie, penyimpanan lokal, dan transparansi periklanan Google AdSense di ${siteTitle}.`;
+    ogDescription = description;
     canonicalUrl = buildPagePublicUrl(baseUrl, 'privacy');
     schemaType = 'WebPage';
     currentBreadcrumbName = en ? 'Privacy Policy' : 'Kebijakan Privasi';
   } else if (options.view === 'terms') {
     pageTitle = en ? `Terms & Conditions | ${siteTitle}` : `Syarat & Ketentuan | ${siteTitle}`;
+    ogTitle = pageTitle;
     description = en
       ? `Terms and conditions governing content, code snippets, and use of ${siteTitle}.`
       : `Syarat dan ketentuan penggunaan konten, cuplikan kode, serta layanan situs ${siteTitle}.`;
+    ogDescription = description;
     canonicalUrl = buildPagePublicUrl(baseUrl, 'terms');
     schemaType = 'WebPage';
     currentBreadcrumbName = en ? 'Terms & Conditions' : 'Syarat & Ketentuan';
   } else if (options.view === 'disclaimer') {
     pageTitle = `Disclaimer | ${siteTitle}`;
+    ogTitle = pageTitle;
     description = en
       ? `Technical information disclaimer, code usage responsibility, and external link transparency on ${siteTitle}.`
       : `Penyangkalan informasi teknis, tanggung jawab penggunaan kode, dan transparansi tautan pada ${siteTitle}.`;
+    ogDescription = description;
     canonicalUrl = buildPagePublicUrl(baseUrl, 'disclaimer');
     schemaType = 'WebPage';
     currentBreadcrumbName = 'Disclaimer';
   } else if (options.view === 'contact') {
     pageTitle = en ? `Contact Us | ${siteTitle}` : `Hubungi Kami | ${siteTitle}`;
+    ogTitle = pageTitle;
     description = en
       ? `Official contact channels, publisher details, and correspondence information for ${siteTitle}.`
       : `Informasi kontak resmi, lokasi, dan saluran korespondensi pengelola ${siteTitle}.`;
+    ogDescription = description;
     canonicalUrl = buildPagePublicUrl(baseUrl, 'contact');
     schemaType = 'ContactPage';
     currentBreadcrumbName = en ? 'Contact' : 'Kontak';
-  } else if (note) {
-    pageTitle = `${note.title} | ${siteTitle}`;
-    description = note.summary?.trim() || extractPublicExcerpt(note.contentMd, 158) || siteDesc;
+  } else if (note && articleCopy) {
+    pageTitle = articleCopy.metaTitle;
+    ogTitle = articleCopy.ogTitle;
+    description = articleCopy.metaDescription;
+    ogDescription = articleCopy.socialHook;
     canonicalUrl = buildNotePublicUrl(baseUrl, note.slug);
     ogType = 'article';
     robotsContent = note.status === 'published' ? 'index, follow' : 'noindex, nofollow';
@@ -238,18 +313,100 @@ export function applyAutoSeo(
     currentBreadcrumbName = note.title;
   }
 
+  const latestUpdatedIso =
+    note?.updatedAt || publishedNotes[0]?.updatedAt || new Date().toISOString();
+  const activeAuthor = note?.author || config.site.author || 'Developer Owner';
+
   document.title = pageTitle;
   setMetaTag('meta[name="description"]', 'name', 'description', description);
+  setMetaTag('meta[name="author"]', 'name', 'author', activeAuthor);
   setMetaTag('meta[name="robots"]', 'name', 'robots', robotsContent);
   setMetaTag('meta[property="og:type"]', 'property', 'og:type', ogType);
   setMetaTag('meta[property="og:locale"]', 'property', 'og:locale', ogLocale);
   setMetaTag('meta[property="og:site_name"]', 'property', 'og:site_name', siteTitle);
-  setMetaTag('meta[property="og:title"]', 'property', 'og:title', pageTitle);
-  setMetaTag('meta[property="og:description"]', 'property', 'og:description', description);
+  setMetaTag('meta[property="og:updated_time"]', 'property', 'og:updated_time', latestUpdatedIso);
+  setMetaTag('meta[property="og:title"]', 'property', 'og:title', ogTitle);
+  setMetaTag('meta[property="og:description"]', 'property', 'og:description', ogDescription);
   setMetaTag('meta[property="og:url"]', 'property', 'og:url', canonicalUrl);
   setMetaTag('meta[name="twitter:card"]', 'name', 'twitter:card', 'summary_large_image');
-  setMetaTag('meta[name="twitter:title"]', 'name', 'twitter:title', pageTitle);
-  setMetaTag('meta[name="twitter:description"]', 'name', 'twitter:description', description);
+  setMetaTag('meta[name="twitter:url"]', 'name', 'twitter:url', canonicalUrl);
+  setMetaTag('meta[name="twitter:title"]', 'name', 'twitter:title', ogTitle);
+  setMetaTag('meta[name="twitter:description"]', 'name', 'twitter:description', ogDescription);
+
+  removeMetaTag('meta[data-mindlog-article-meta="1"]');
+  if (note && ogType === 'article') {
+    const appendArticleMeta = (prop: string, val: string) => {
+      const m = document.createElement('meta');
+      m.setAttribute('property', prop);
+      m.setAttribute('content', val);
+      m.setAttribute('data-mindlog-article-meta', '1');
+      document.head.appendChild(m);
+    };
+    appendArticleMeta('article:published_time', note.createdAt || latestUpdatedIso);
+    appendArticleMeta('article:modified_time', note.updatedAt || latestUpdatedIso);
+    appendArticleMeta('article:author', activeAuthor);
+    for (const tag of (note.tags || []).slice(0, 4)) {
+      if (tag.trim()) appendArticleMeta('article:tag', tag.trim());
+    }
+  }
+
+  const firstPublishedThumb =
+    publishedNotes.map((n) => extractNoteThumbnail(n)).find((u) => u && !u.startsWith('data:')) ||
+    null;
+
+  const frontpageResolvedImage = resolveAbsoluteImageUrl(
+    config.site.frontpageOgImage || config.site.heroBgImageUrl || firstPublishedThumb,
+    baseUrl,
+    d1WorkerUrl
+  );
+
+  const activeOgImage = isAdmin
+    ? null
+    : note
+    ? resolveAbsoluteImageUrl(extractNoteThumbnail(note), baseUrl, d1WorkerUrl) ||
+      frontpageResolvedImage
+    : frontpageResolvedImage;
+
+  if (activeOgImage) {
+    const imgAlt = note?.title || ogTitle || pageTitle;
+    const isUsingFrontpageCover =
+      activeOgImage === frontpageResolvedImage && Boolean(config.site.frontpageOgImage);
+    const squareDim = inferSquareDimensionFromUrl(activeOgImage, isUsingFrontpageCover);
+
+    setMetaTag('meta[property="og:image"]', 'property', 'og:image', activeOgImage);
+    if (activeOgImage.startsWith('https://')) {
+      setMetaTag('meta[property="og:image:secure_url"]', 'property', 'og:image:secure_url', activeOgImage);
+    } else {
+      removeMetaTag('meta[property="og:image:secure_url"]');
+    }
+    setMetaTag(
+      'meta[property="og:image:type"]',
+      'property',
+      'og:image:type',
+      inferImageMimeType(activeOgImage)
+    );
+    setMetaTag('meta[property="og:image:alt"]', 'property', 'og:image:alt', imgAlt);
+    setMetaTag('meta[name="twitter:image"]', 'name', 'twitter:image', activeOgImage);
+    setMetaTag('meta[name="twitter:image:alt"]', 'name', 'twitter:image:alt', imgAlt);
+
+    if (squareDim) {
+      setMetaTag('meta[property="og:image:width"]', 'property', 'og:image:width', String(squareDim));
+      setMetaTag('meta[property="og:image:height"]', 'property', 'og:image:height', String(squareDim));
+    } else {
+      removeMetaTag('meta[property="og:image:width"]');
+      removeMetaTag('meta[property="og:image:height"]');
+    }
+  } else {
+    removeMetaTag('meta[property="og:image"]');
+    removeMetaTag('meta[property="og:image:secure_url"]');
+    removeMetaTag('meta[property="og:image:type"]');
+    removeMetaTag('meta[property="og:image:alt"]');
+    removeMetaTag('meta[property="og:image:width"]');
+    removeMetaTag('meta[property="og:image:height"]');
+    removeMetaTag('meta[name="twitter:image"]');
+    removeMetaTag('meta[name="twitter:image:alt"]');
+  }
+
   setLinkTag('canonical', canonicalUrl);
   syncHreflangTags(shortLang, canonicalUrl, robotsContent === 'index, follow');
 
@@ -263,11 +420,12 @@ export function applyAutoSeo(
 
   const toPostSchema = (item: Note) => {
     const postUrl = buildNotePublicUrl(baseUrl, item.slug);
-    const thumb = extractNoteThumbnail(item);
+    const thumb = resolveAbsoluteImageUrl(extractNoteThumbnail(item), baseUrl, d1WorkerUrl);
+    const itemCopy = buildArticleSocialCopy(item, config.site);
     return {
       '@type': 'BlogPosting',
       headline: item.title,
-      description: item.summary?.trim() || extractPublicExcerpt(item.contentMd, 158) || siteDesc,
+      description: itemCopy.metaDescription,
       url: postUrl,
       mainEntityOfPage: postUrl,
       datePublished: item.createdAt,
@@ -279,7 +437,7 @@ export function applyAutoSeo(
       },
       publisher: publisherObj,
       keywords: item.tags.join(', '),
-      ...(thumb && !thumb.startsWith('data:') ? { image: thumb } : {}),
+      ...(thumb ? { image: thumb } : {}),
       isAccessibleForFree: true,
     };
   };
@@ -298,7 +456,7 @@ export function applyAutoSeo(
   let jsonLd: Record<string, unknown>;
 
   if (note) {
-    const thumb = extractNoteThumbnail(note);
+    const thumb = resolveAbsoluteImageUrl(extractNoteThumbnail(note), baseUrl, d1WorkerUrl);
     jsonLd = {
       '@context': 'https://schema.org',
       '@graph': [
@@ -321,7 +479,7 @@ export function applyAutoSeo(
           },
           publisher: publisherObj,
           keywords: note.tags.join(', '),
-          ...(thumb && !thumb.startsWith('data:') ? { image: thumb } : {}),
+          ...(thumb ? { image: thumb } : {}),
           isAccessibleForFree: true,
         },
         {
@@ -378,6 +536,7 @@ export function applyAutoSeo(
           description,
           url: homeUrl,
           inLanguage: resolvedLang,
+          ...(frontpageResolvedImage ? { image: frontpageResolvedImage } : {}),
           author: {
             '@type': 'Person',
             name: siteAuthor,

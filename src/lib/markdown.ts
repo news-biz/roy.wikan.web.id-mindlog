@@ -404,10 +404,10 @@ export function extractFirstPublicImage(contentMd: string): string | null {
 }
 
 export function extractNoteThumbnail(note: Pick<Note, 'coverImage' | 'contentMd'>): string | null {
-  const inlineImg = extractFirstPublicImage(note.contentMd);
-  if (inlineImg) return inlineImg;
   const cover = note.coverImage?.trim();
   if (cover && isSafeThumbnailSrc(cover)) return cover;
+  const inlineImg = extractFirstPublicImage(note.contentMd);
+  if (inlineImg) return inlineImg;
   return null;
 }
 
@@ -502,6 +502,9 @@ export function parseMarkdownWithFrontmatter(rawFile: string, fallbackSlug = '')
   const lockedCount = countLockedBlocks(body);
   const now = new Date().toISOString();
 
+  const coverDisplayMode =
+    meta.coverDisplayMode === 'card-og-only' ? 'card-og-only' : 'poster';
+
   return {
     id: meta.id || slug,
     slug,
@@ -513,6 +516,7 @@ export function parseMarkdownWithFrontmatter(rawFile: string, fallbackSlug = '')
     hasLockedBlocks: lockedCount > 0,
     lockedCount,
     coverImage: meta.coverImage || undefined,
+    coverDisplayMode: meta.coverImage ? coverDisplayMode : undefined,
     author: meta.author || 'Developer Owner',
     readingTimeMin: Number(meta.readingTimeMin) || calculateReadingTime(body),
     createdAt: meta.createdAt || now,
@@ -543,6 +547,9 @@ export function serializeNoteToMarkdown(note: Note): string {
 
   if (note.coverImage) {
     lines.push(`coverImage: "${esc(note.coverImage)}"`);
+    if (note.coverDisplayMode === 'card-og-only') {
+      lines.push(`coverDisplayMode: "card-og-only"`);
+    }
   }
 
   lines.push('---', '', note.contentMd.trim(), '');

@@ -2,6 +2,8 @@ export type StorageMode = 'github' | 'd1';
 
 export type NoteStatus = 'draft' | 'published';
 
+export type CoverDisplayMode = 'poster' | 'card-og-only';
+
 export type SiteLanguage = 'id-ID' | 'en-US';
 
 export type ThemeBackgroundMode = 'light' | 'dark';
@@ -222,6 +224,12 @@ export interface DevLogConfig {
     notesPerPage: number;
     footerCopyright: string;
     footerWhatsapp: string;
+    frontpageOgImage?: string;
+    frontpageOgSignature?: string;
+    frontpageSeoTitle?: string;
+    frontpageOgTitle?: string;
+    frontpageSeoDescription?: string;
+    frontpageSocialHook?: string;
     bannerRotator: BannerRotatorConfig;
   };
   github: {
@@ -251,6 +259,7 @@ export interface Note {
   hasLockedBlocks: boolean;
   lockedCount: number;
   coverImage?: string;
+  coverDisplayMode?: CoverDisplayMode;
   author: string;
   readingTimeMin: number;
   createdAt: string;
