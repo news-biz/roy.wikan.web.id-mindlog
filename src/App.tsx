@@ -436,7 +436,11 @@ export default function App() {
         baseUrl={config.site.baseUrl}
         palette={config.site.palette}
         logoStyle={config.site.logoStyle}
+        logoFont={config.site.logoFont}
         logoSlogan={config.site.logoSlogan}
+        logoSloganLayout={config.site.logoSloganLayout}
+        logoSloganFont={config.site.logoSloganFont}
+        logoWordmarkMode={config.site.logoWordmarkMode}
         activeRoute={activeRoute}
         isAuthenticated={session.authenticated}
         fontScale={fontScale}
@@ -452,6 +456,7 @@ export default function App() {
             config={config}
             notes={publishedNotes}
             loading={loading}
+            isDark={isDark}
             selectedTag={selectedTag}
             onSelectTag={(tag) => navigateUrl('home', null, tag)}
             onOpenNote={(slug) => navigateUrl('note', slug)}

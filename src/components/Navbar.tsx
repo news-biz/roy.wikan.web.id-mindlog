@@ -1,9 +1,17 @@
 import { ALargeSmall, Menu, Minus, X } from 'lucide-react';
 import { useState } from 'react';
 import { isEnglishLang } from '../lib/i18n';
-import { resolveLogoVariant } from '../lib/palettes';
 import { buildPageHref, isPlainSpaClick } from '../lib/seo';
-import type { LogoStyleMode, SiteLanguage, ThemePaletteId } from '../types/note';
+import type {
+  LogoFontId,
+  LogoSloganFontId,
+  LogoSloganLayoutId,
+  LogoStyleMode,
+  LogoWordmarkMode,
+  SiteLanguage,
+  ThemePaletteId,
+} from '../types/note';
+import { BrandLogo } from './BrandLogo';
 
 export type ActiveRoute =
   | 'home'
@@ -24,7 +32,11 @@ interface NavbarProps {
   baseUrl?: string;
   palette: ThemePaletteId;
   logoStyle: LogoStyleMode;
+  logoFont?: LogoFontId;
   logoSlogan: string;
+  logoSloganLayout?: LogoSloganLayoutId;
+  logoSloganFont?: LogoSloganFontId;
+  logoWordmarkMode?: LogoWordmarkMode;
   activeRoute: ActiveRoute;
   isAuthenticated: boolean;
   fontScale: number;
@@ -40,7 +52,11 @@ export function Navbar({
   baseUrl,
   palette,
   logoStyle,
+  logoFont = 'auto',
   logoSlogan,
+  logoSloganLayout = 'stacked-below',
+  logoSloganFont = 'auto',
+  logoWordmarkMode = 'solid',
   activeRoute,
   fontScale,
   onIncreaseFontScale,
@@ -51,8 +67,6 @@ export function Navbar({
   const [mobileOpen, setMobileOpen] = useState(false);
   const en = isEnglishLang(language);
 
-  const logoVariant = resolveLogoVariant(palette, logoStyle);
-  const trimmedSlogan = (logoSlogan || '').trim();
   const isEnlarged = fontScale > 100;
 
   const navItems: Array<{ id: 'home' | 'tags' | 'about' | 'contact'; label: string }> = [
@@ -79,15 +93,18 @@ export function Navbar({
               handleNav('home');
             }
           }}
-          data-logo-variant={logoVariant}
-          className="ml-logo text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ml-accent)] rounded-md"
+          className="min-w-0 max-w-full inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ml-accent)] rounded-md"
         >
-          <span className="ml-logo-wordmark">
-            <span className="ml-logo-text">{(logoText || '').trim() || 'Mind Log'}</span>
-          </span>
-          {trimmedSlogan && (
-            <span className="ml-logo-slogan">{trimmedSlogan}</span>
-          )}
+          <BrandLogo
+            logoText={logoText}
+            logoSlogan={logoSlogan}
+            palette={palette}
+            logoStyle={logoStyle}
+            logoFont={logoFont}
+            logoSloganLayout={logoSloganLayout}
+            logoSloganFont={logoSloganFont}
+            logoWordmarkMode={logoWordmarkMode}
+          />
         </a>
 
         {/* Zone 2: 4 single-line navigation links */}

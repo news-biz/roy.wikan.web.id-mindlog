@@ -321,6 +321,18 @@ function sanitizeSiteConfigPayload(raw, existing = {}) {
   if ('logoSlogan' in srcSite) site.logoSlogan = str(srcSite.logoSlogan, 160);
   if ('showHeroKicker' in srcSite) site.showHeroKicker = Boolean(srcSite.showHeroKicker);
   if ('heroKicker' in srcSite) site.heroKicker = str(srcSite.heroKicker, 240);
+  if ('heroStyle' in srcSite) site.heroStyle = str(srcSite.heroStyle, 64);
+  if ('heroFont' in srcSite) site.heroFont = str(srcSite.heroFont, 40);
+  if ('heroHighlight' in srcSite) site.heroHighlight = str(srcSite.heroHighlight, 120);
+  if ('heroAccentOverride' in srcSite) {
+    const rawHex = str(srcSite.heroAccentOverride, 16).trim();
+    site.heroAccentOverride = /^#[0-9a-fA-F]{3,6}$/.test(rawHex) ? rawHex.toLowerCase() : '';
+  }
+  if ('heroBgImageUrl' in srcSite) {
+    const rawImg = str(srcSite.heroBgImageUrl, 1200).trim();
+    site.heroBgImageUrl =
+      rawImg && /^(https?:\/\/|\/)/i.test(rawImg) ? rawImg : '';
+  }
   if ('notesPerPage' in srcSite) {
     const n = Number(srcSite.notesPerPage);
     site.notesPerPage = Number.isFinite(n) && n >= 2 && n <= 50 ? Math.round(n) : 5;
