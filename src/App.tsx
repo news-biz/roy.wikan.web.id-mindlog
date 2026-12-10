@@ -2,6 +2,7 @@ import { Moon, Sun } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AdminDashboard } from './components/AdminDashboard';
 import { AdminLoginModal } from './components/AdminLoginModal';
+import { BannerRotatorDisplay } from './components/BannerRotatorDisplay';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
 import { GuideView } from './components/GuideView';
 import { LegalPagesView } from './components/LegalPagesView';
@@ -709,6 +710,38 @@ export default function App() {
         language={config.site.language}
         baseUrl={config.site.baseUrl}
         onOpenPrivacy={() => navigateUrl('privacy')}
+      />
+
+      <BannerRotatorDisplay
+        rotator={config.site.bannerRotator}
+        paletteId={config.site.palette}
+        isDark={isDark}
+        heroAccentOverride={config.site.heroAccentOverride}
+        language={config.site.language}
+        baseUrl={config.site.baseUrl}
+        cookieNoticeEnabled={config.adsense.enableCookieNotice}
+        isAdminRoute={activeRoute === 'admin'}
+        onNavigateInternal={(rawPath) => {
+          const clean = rawPath.split('#')[0];
+          const [pathPart, queryPart] = clean.split('?');
+          const trimmed = pathPart.replace(/\/+$/, '') || '/';
+          if (trimmed === '/') {
+            const tag = queryPart ? new URLSearchParams(queryPart).get('tag') || '' : '';
+            navigateUrl('home', null, tag);
+            return;
+          }
+          const noteMatch = trimmed.match(/^\/note\/([^/?#]+)$/);
+          if (noteMatch?.[1]) {
+            navigateUrl('note', decodeURIComponent(noteMatch[1]));
+            return;
+          }
+          const seg = trimmed.replace(/^\/+/, '') as ActiveRoute;
+          if (PATH_VIEW_ROUTES.has(seg)) {
+            navigateUrl(seg);
+            return;
+          }
+          navigateUrl('home');
+        }}
       />
 
       {loginModalOpen && (

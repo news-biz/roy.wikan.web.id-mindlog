@@ -15,6 +15,7 @@ import {
   LayoutTemplate,
   Lock,
   LogOut,
+  Megaphone,
   Moon,
   Palette,
   Plus,
@@ -54,6 +55,7 @@ import type {
   VaultStats,
 } from '../types/note';
 import { AdSenseComplianceTab } from './AdSenseComplianceTab';
+import { BannerRotatorCustomizer } from './BannerRotatorCustomizer';
 import { HeroCustomizer } from './HeroCustomizer';
 import type { LegalPageId } from './LegalPagesView';
 import { LogoCustomizer } from './LogoCustomizer';
@@ -288,8 +290,16 @@ export function AdminDashboard({
       iconClass: 'text-emerald-600 dark:text-emerald-400',
     },
     {
+      id: 'cfg-banner-rotator',
+      label: '5. Banner Rotator',
+      icon: Megaphone,
+      btnClass:
+        'border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/90 dark:bg-indigo-950/40 text-indigo-950 dark:text-indigo-100 hover:bg-indigo-100/80 dark:hover:bg-indigo-900/50',
+      iconClass: 'text-indigo-600 dark:text-indigo-400',
+    },
+    {
       id: 'cfg-backend-security',
-      label: en ? '5. Repo & Security' : '5. Repo & Password',
+      label: en ? '6. Repo & Security' : '6. Repo & Password',
       icon: Lock,
       btnClass:
         'border-amber-200 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/40 text-amber-950 dark:text-amber-100 hover:bg-amber-100/80 dark:hover:bg-amber-900/50',
@@ -297,7 +307,7 @@ export function AdminDashboard({
     },
     {
       id: 'cfg-export',
-      label: en ? '6. Export config.js' : '6. Salin config.js',
+      label: en ? '7. Export config.js' : '7. Salin config.js',
       icon: Copy,
       btnClass:
         'border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 hover:bg-slate-200/80 dark:hover:bg-slate-800',
@@ -305,7 +315,7 @@ export function AdminDashboard({
     },
     {
       id: 'cfg-adsense-legal',
-      label: '7. AdSense & Legal',
+      label: '8. AdSense & Legal',
       icon: FileCheck2,
       btnClass:
         'border-cyan-200 dark:border-cyan-800/70 bg-cyan-50/90 dark:bg-cyan-950/40 text-cyan-950 dark:text-cyan-100 hover:bg-cyan-100/80 dark:hover:bg-cyan-900/50',
@@ -2391,7 +2401,35 @@ export function AdminDashboard({
               </div>
             </section>
 
-            {/* 5. REPO & PASSWORD — Amber Surface */}
+            {/* 5. BANNER ROTATOR (10 SLOT) — Indigo Surface */}
+            <section
+              id="cfg-banner-rotator"
+              className="scroll-mt-24 rounded-xl border border-indigo-200/90 dark:border-indigo-800/60 bg-indigo-50/80 dark:bg-indigo-950/25 p-6 space-y-5"
+            >
+              <div className="pb-4 border-b border-indigo-200/70 dark:border-indigo-800/40">
+                <div className="flex items-center gap-2.5 mb-1">
+                  <Megaphone className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                  <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
+                    {en ? '5. Banner Rotator (10 Configurable Slots)' : '5. Banner Rotator (10 Slot Rotasi)'}
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  {en
+                    ? 'Configure up to 10 rotating bottom banners matching the privacy notice layout — each with its own base color, copy, links, buttons, and auto-hide or click-to-dismiss rules.'
+                    : 'Atur hingga 10 slot banner mengambang berdesain identik dengan banner privasi — masing-masing memiliki warna dasar, kalimat, link, tombol, opsi, serta durasi hilang otomatis atau klik tombol yang berbeda.'}
+                </p>
+              </div>
+
+              <BannerRotatorCustomizer
+                site={cfgDraft.site}
+                isDark={isDark}
+                onUpdateBannerRotator={(nextRotator, immediateRemote) =>
+                  handleLiveSiteAppearance({ bannerRotator: nextRotator }, { immediateRemote })
+                }
+              />
+            </section>
+
+            {/* 6. REPO & PASSWORD — Amber Surface */}
             <section
               id="cfg-backend-security"
               className="scroll-mt-24 rounded-xl border border-amber-200/90 dark:border-amber-800/60 bg-amber-50/85 dark:bg-amber-950/25 p-6 space-y-5"
@@ -2400,7 +2438,7 @@ export function AdminDashboard({
                 <div className="flex items-center gap-2.5 mb-1">
                   <Lock className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
                   <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
-                    {en ? '5. Repository / Worker & Editor Room Security' : '5. Repository / Worker & Password Editor Room'}
+                    {en ? '6. Repository / Worker & Editor Room Security' : '6. Repository / Worker & Password Editor Room'}
                   </h3>
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-400">
@@ -2556,7 +2594,7 @@ export function AdminDashboard({
               <div className="flex items-center gap-2.5">
                 <Copy className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" />
                 <span className="text-sm font-display font-bold text-slate-900 dark:text-white">
-                  {en ? '6. Copy to ' : '6. Salin ke '}
+                  {en ? '7. Copy to ' : '7. Salin ke '}
                   <code className="font-mono text-xs">public/config.js</code>
                   {en ? ' for permanent deployment' : ' untuk deploy permanen'}
                 </span>
@@ -2575,7 +2613,7 @@ export function AdminDashboard({
             </pre>
           </section>
 
-          {/* 7. ADSENSE & LEGAL — Cyan Surface */}
+          {/* 8. ADSENSE & LEGAL — Cyan Surface */}
           <section
             id="cfg-adsense-legal"
             className="scroll-mt-24 rounded-xl border border-cyan-200/90 dark:border-cyan-800/60 bg-cyan-50/80 dark:bg-cyan-950/25 p-6 space-y-5"
@@ -2584,7 +2622,7 @@ export function AdminDashboard({
               <div className="flex items-center gap-2.5 mb-1">
                 <FileCheck2 className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0" />
                 <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
-                  7. AdSense &amp; Legal Compliance
+                  8. AdSense &amp; Legal Compliance
                 </h3>
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-400">

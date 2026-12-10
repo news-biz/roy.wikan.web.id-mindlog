@@ -10,6 +10,10 @@ import {
   DEFAULT_SITE_DESC_ID,
   normalizeSiteLanguage,
 } from './i18n';
+import {
+  createDefaultBannerRotatorConfig,
+  normalizeBannerRotatorConfig,
+} from './bannerRotator';
 import { isValidHeroFont, isValidHeroStyle, normalizeHexColor } from './heroThemes';
 import {
   isValidLogoFont,
@@ -71,6 +75,7 @@ const DEFAULT_CONFIG: DevLogConfig = {
     notesPerPage: 5,
     footerCopyright: 'Pak Proyek',
     footerWhatsapp: '+628986886061',
+    bannerRotator: createDefaultBannerRotatorConfig(false),
   },
   github: {
     owner: '',
@@ -333,6 +338,12 @@ export function getRuntimeConfig(): DevLogConfig {
       ),
       notesPerPage:
         Number.isFinite(rawPerPage) && rawPerPage >= 2 && rawPerPage <= 50 ? rawPerPage : 5,
+      bannerRotator: normalizeBannerRotatorConfig(
+        overrideCfg.site?.bannerRotator ??
+          remoteCacheCfg.site?.bannerRotator ??
+          globalCfg.site?.bannerRotator,
+        isEn
+      ),
     },
     github: {
       ...DEFAULT_CONFIG.github,
@@ -509,6 +520,7 @@ export function exportConfigJsContent(cfg: DevLogConfig): string {
       notesPerPage: cfg.site.notesPerPage,
       footerCopyright: cfg.site.footerCopyright,
       footerWhatsapp: cfg.site.footerWhatsapp,
+      bannerRotator: cfg.site.bannerRotator,
     },
     github: cfg.github,
     d1: cfg.d1,

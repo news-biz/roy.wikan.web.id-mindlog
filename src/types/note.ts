@@ -48,6 +48,40 @@ export type LogoSloganFontId =
 
 export type LogoWordmarkMode = 'solid' | 'dual-tone' | 'editorial-mix';
 
+export type BannerRotatorOrder = 'sequential' | 'random';
+export type BannerRotatorDismissMode = 'auto-disappear' | 'click-only';
+export type BannerRotatorButtonAction = 'dismiss' | 'next-slot' | 'open-url';
+export type BannerRotatorReappearRule = 'every-visit' | 'once-per-session' | 'once-per-day';
+export type BannerRotatorAfterDisappear = 'stay-hidden' | 'rotate-next';
+
+export interface BannerRotatorSlot {
+  id: number;
+  enabled: boolean;
+  label: string;
+  bgColor: string;
+  accentColor: string;
+  message: string;
+  linkLabel: string;
+  linkUrl: string;
+  linkNewTab: boolean;
+  secondaryBtnLabel: string;
+  secondaryBtnAction: BannerRotatorButtonAction;
+  secondaryBtnUrl: string;
+  primaryBtnLabel: string;
+  primaryBtnAction: BannerRotatorButtonAction;
+  primaryBtnUrl: string;
+  dismissMode: BannerRotatorDismissMode;
+  autoHideSeconds: number;
+  reappearRule: BannerRotatorReappearRule;
+}
+
+export interface BannerRotatorConfig {
+  enabled: boolean;
+  rotationOrder: BannerRotatorOrder;
+  afterDisappear: BannerRotatorAfterDisappear;
+  slots: BannerRotatorSlot[];
+}
+
 export type HeroStyleId =
   | 'default'
   | 'editorial-serif-boxed'
@@ -128,6 +162,7 @@ export interface DevLogConfig {
     notesPerPage: number;
     footerCopyright: string;
     footerWhatsapp: string;
+    bannerRotator: BannerRotatorConfig;
   };
   github: {
     owner: string;
