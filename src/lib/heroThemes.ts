@@ -149,6 +149,160 @@ export const HERO_FONT_OPTIONS: HeroFontDefinition[] = [
     previewSample: 'Cahiers de Paris',
   },
   {
+    id: 'christmas',
+    nameId: 'Mountains of Christmas (Natal Klasik)',
+    nameEn: 'Mountains of Christmas (Festive Holiday)',
+    cssFamily: 'var(--font-christmas)',
+    previewSample: 'Joyeux Noël',
+  },
+  {
+    id: 'yuletide',
+    nameId: 'Alice (Winter Storybook Serif)',
+    nameEn: 'Alice (Winter Storybook Serif)',
+    cssFamily: 'var(--font-yuletide)',
+    previewSample: 'Winter Evening',
+  },
+  {
+    id: 'valentine',
+    nameId: 'Yeseva One (Romantis Editorial)',
+    nameEn: 'Yeseva One (Romantic Editorial)',
+    cssFamily: 'var(--font-valentine)',
+    previewSample: 'Amour & Notes',
+  },
+  {
+    id: 'romance',
+    nameId: 'Dancing Script (Kaligrafi Valentine)',
+    nameEn: 'Dancing Script (Valentine Calligraphy)',
+    cssFamily: 'var(--font-romance)',
+    previewSample: 'Love Letters',
+  },
+  {
+    id: 'euro',
+    nameId: 'Montserrat (Euro Civic Geometris)',
+    nameEn: 'Montserrat (European Institutional)',
+    cssFamily: 'var(--font-euro)',
+    previewSample: 'EUROPA DISPATCH',
+  },
+  {
+    id: 'europa',
+    nameId: 'Source Serif 4 (European Press Serif)',
+    nameEn: 'Source Serif 4 (European Broadsheet)',
+    cssFamily: 'var(--font-europa)',
+    previewSample: 'Brussels Review',
+  },
+  {
+    id: 'memoriam',
+    nameId: 'Crimson Pro (In Memoriam Duka Cita)',
+    nameEn: 'Crimson Pro (Memorial & Elegy Serif)',
+    cssFamily: 'var(--font-memoriam)',
+    previewSample: 'In Memoriam',
+  },
+  {
+    id: 'elegy',
+    nameId: 'Cardo (Klasik Belasungkawa)',
+    nameEn: 'Cardo (Classical Elegy Serif)',
+    cssFamily: 'var(--font-elegy)',
+    previewSample: 'Kenangan Abadi',
+  },
+  {
+    id: 'messiri',
+    nameId: 'El Messiri (Kaligrafi Geometris)',
+    nameEn: 'El Messiri (Islamic Geometric Display)',
+    cssFamily: 'var(--font-messiri)',
+    previewSample: 'Eid Mubarak',
+  },
+  {
+    id: 'amiri',
+    nameId: 'Amiri (Klasik Ramadhan)',
+    nameEn: 'Amiri (Classical Ramadhan Serif)',
+    cssFamily: 'var(--font-amiri)',
+    previewSample: 'Marhaban Ya Ramadhan',
+  },
+  {
+    id: 'philosopher',
+    nameId: 'Philosopher (Elegan Budaya & Dharma)',
+    nameEn: 'Philosopher (Cultural & Lunar Serif)',
+    cssFamily: 'var(--font-philosopher)',
+    previewSample: 'Harmoni & Cahaya',
+  },
+  {
+    id: 'prata',
+    nameId: 'Prata (Kontras Hening Nyepi)',
+    nameEn: 'Prata (Serene Carved Serif)',
+    cssFamily: 'var(--font-prata)',
+    previewSample: 'Hening Semesta',
+  },
+  {
+    id: 'vollkorn',
+    nameId: 'Vollkorn (Heritage Hangat)',
+    nameEn: 'Vollkorn (Warm Heritage Serif)',
+    cssFamily: 'var(--font-vollkorn)',
+    previewSample: 'Teladan & Syukur',
+  },
+  {
+    id: 'broadsheet',
+    nameId: 'DM Serif Display (Headline Koran Klasik)',
+    nameEn: 'DM Serif Display (Broadsheet Headline)',
+    cssFamily: 'var(--font-broadsheet)',
+    previewSample: 'Warta Utama',
+  },
+  {
+    id: 'blackletter',
+    nameId: 'UnifrakturMaguntia (Masthead Koran Antik)',
+    nameEn: 'UnifrakturMaguntia (Classic Press Masthead)',
+    cssFamily: 'var(--font-blackletter)',
+    previewSample: 'The Daily Chronicle',
+  },
+  {
+    id: 'fredoka',
+    nameId: 'Fredoka (Ceria Ulang Tahun)',
+    nameEn: 'Fredoka (Playful Celebration Rounded)',
+    cssFamily: 'var(--font-fredoka)',
+    previewSample: 'Selamat Ulang Tahun',
+  },
+  {
+    id: 'anniversary',
+    nameId: 'Great Vibes (Kaligrafi Anniversary)',
+    nameEn: 'Great Vibes (Formal Script Anniversary)',
+    cssFamily: 'var(--font-anniversary)',
+    previewSample: 'Happy Anniversary',
+  },
+  {
+    id: 'abril',
+    nameId: 'Abril Fatface (Gala Tahun Baru)',
+    nameEn: 'Abril Fatface (Midnight Gala Display)',
+    cssFamily: 'var(--font-abril)',
+    previewSample: 'Happy New Year',
+  },
+  {
+    id: 'mincho',
+    nameId: 'Shippori Mincho (Jepang Minimalis)',
+    nameEn: 'Shippori Mincho (Japanese Editorial Serif)',
+    cssFamily: 'var(--font-mincho)',
+    previewSample: 'Wabi-Sabi Notes',
+  },
+  {
+    id: 'zen',
+    nameId: 'Zen Kaku Gothic New (Sans Jepang Bersih)',
+    nameEn: 'Zen Kaku Gothic New (Clean Japanese Sans)',
+    cssFamily: 'var(--font-zen)',
+    previewSample: 'Shiori Archive',
+  },
+  {
+    id: 'ibm-mono',
+    nameId: 'IBM Plex Mono (Terminal Workstation)',
+    nameEn: 'IBM Plex Mono (POSIX Terminal Mono)',
+    cssFamily: 'var(--font-ibm-mono)',
+    previewSample: '$ cat notes.md',
+  },
+  {
+    id: 'tech-mono',
+    nameId: 'Share Tech Mono (Hacker Matrix)',
+    nameEn: 'Share Tech Mono (Cyber & Hacker Mono)',
+    cssFamily: 'var(--font-tech-mono)',
+    previewSample: 'ACCESS_GRANTED',
+  },
+  {
     id: 'jakarta',
     nameId: 'Plus Jakarta Sans (Modern Bersih)',
     nameEn: 'Plus Jakarta Sans (Clean Modern)',
@@ -201,6 +355,42 @@ export function resolveHeroFontFamily(heroFont: HeroFontId | undefined, heroStyl
       return 'var(--font-vatican)';
     case 'france-revolution':
       return 'var(--font-revolution)';
+    case 'christmas':
+      return 'var(--font-christmas)';
+    case 'valentines-day':
+      return 'var(--font-valentine)';
+    case 'euro-flag':
+      return 'var(--font-euro)';
+    case 'berduka-cita':
+      return 'var(--font-memoriam)';
+    case 'idul-fitri':
+    case 'idul-adha':
+      return 'var(--font-messiri)';
+    case 'ramadhan':
+      return 'var(--font-amiri)';
+    case 'imlek':
+    case 'waisak':
+      return 'var(--font-philosopher)';
+    case 'nyepi':
+      return 'var(--font-prata)';
+    case 'hari-ibu':
+    case 'anniversary':
+      return 'var(--font-sacred)';
+    case 'hari-ayah':
+    case 'syukuran':
+      return 'var(--font-vollkorn)';
+    case 'tahun-baru':
+      return 'var(--font-abril)';
+    case 'ulang-tahun':
+      return 'var(--font-fredoka)';
+    case 'koran-klasik':
+      return 'var(--font-broadsheet)';
+    case 'terminal':
+      return 'var(--font-ibm-mono)';
+    case 'hacker':
+      return 'var(--font-tech-mono)';
+    case 'jepang-minimalis':
+      return 'var(--font-mincho)';
     default:
       return 'var(--font-display)';
   }
@@ -422,6 +612,266 @@ export const HERO_STYLE_OPTIONS: HeroStyleDefinition[] = [
       '1789 French Revolution broadsheet design with Bleu-Blanc-Rouge Tricolore ribbon, cockade emblem, Bodoni Moda & Spectral type, and Gazette de Paris.',
     tagId: 'Prancis 1789',
     tagEn: 'Tricolore',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'christmas',
+    nameId: 'Christmas (Natal & Winter Evergreen)',
+    nameEn: 'Christmas (Festive Evergreen & Gold)',
+    summaryId:
+      'Nuansa Natal klasik: pita hijau cemara & merah holly beraksen emas, ilustrasi daun holly, tipografi Mountains of Christmas & Alice, serta panel Catatan Natal.',
+    summaryEn:
+      'Classic Christmas aesthetic with pine evergreen & holly crimson trim, warm gold accents, Mountains of Christmas & Alice type, and Winter Dispatch.',
+    tagId: 'Natal',
+    tagEn: 'Christmas',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'valentines-day',
+    nameId: "Valentine's Day (Velvet Rose & Letters)",
+    nameEn: "Valentine's Day (Velvet Rose & Letters)",
+    summaryId:
+      'Estetika surat cinta klasik: palet mawar beludru & emas sampanye, emblem hati line-art, tipografi Yeseva One & Dancing Script, serta panel Lembar Kasih.',
+    summaryEn:
+      'Romantic editorial stationery with velvet rose & champagne gold accents, minimalist heart crest, Yeseva One & Dancing Script type, and Love Letters.',
+    tagId: 'Valentine',
+    tagEn: "Valentine's",
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'euro-flag',
+    nameId: 'Euro Flag (European Union 12 Stars)',
+    nameEn: 'Euro Flag (European Union 12 Stars)',
+    summaryId:
+      'Tema bendera Uni Eropa: pita biru Reflex Blue (#003399) dengan lingkaran 12 bintang emas (#FFCC00), tipografi Montserrat & Source Serif 4, serta Warta Eropa.',
+    summaryEn:
+      'Official European Union flag theme featuring Reflex Blue (#003399), circle of 12 gold stars (#FFCC00), Montserrat & Source Serif 4 type, and Europa Dispatch.',
+    tagId: 'Uni Eropa',
+    tagEn: 'Euro Flag',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'berduka-cita',
+    nameId: 'Berduka Cita (Pita Hitam In Memoriam)',
+    nameEn: 'In Memoriam (Solemn Mourning Ribbon)',
+    summaryId:
+      'Tampilan belasungkawa yang tenang & penuh hormat: pita duka hitam-perak, emblem pita duka & bunga melati putih, tipografi Crimson Pro & Cardo, serta Lembar Kenangan.',
+    summaryEn:
+      'Solemn, dignified mourning layout featuring black-and-silver ribbon trim, minimalist mourning ribbon & jasmine emblem, Crimson Pro & Cardo type, and In Memoriam.',
+    tagId: 'Duka Cita',
+    tagEn: 'In Memoriam',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'idul-fitri',
+    nameId: 'Idul Fitri (Ketupat Zamrud & Emas)',
+    nameEn: 'Eid al-Fitr (Emerald Ketupat & Gold)',
+    summaryId:
+      'Nuansa kemenangan Idul Fitri: pita hijau zamrud & emas, ornamen ketupat & bintang Rub el Hizb, tipografi El Messiri & Amiri, serta panel Lembar Silaturahmi.',
+    summaryEn:
+      'Festive Eid al-Fitr theme with emerald & gold trim, geometric ketupat & 8-point star crest, El Messiri & Amiri type, and Eid Dispatch.',
+    tagId: 'Idul Fitri',
+    tagEn: 'Eid al-Fitr',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'ramadhan',
+    nameId: 'Ramadhan (Lentera Malam & Sabit Emas)',
+    nameEn: 'Ramadhan (Crescent Moon & Lantern)',
+    summaryId:
+      'Atmosfer teduh bulan suci Ramadhan: biru nila malam & emas lentera fanous, lambang bulan sabit & bintang, tipografi Amiri & Philosopher, serta Catatan Ramadhan.',
+    summaryEn:
+      'Serene Ramadhan night aesthetic with indigo & lantern gold, crescent moon & fanous emblem, Amiri & Philosopher type, and Ramadhan Journal.',
+    tagId: 'Ramadhan',
+    tagEn: 'Ramadhan',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'idul-adha',
+    nameId: 'Idul Adha (Mihrab Perunggu & Pasir)',
+    nameEn: 'Eid al-Adha (Bronze Mihrab & Sand)',
+    summaryId:
+      'Nuansa khidmat 10 Dzulhijjah: perunggu hangat, arang ka’bah & emas, ornamen lengkung mihrab, tipografi El Messiri & Lora, serta panel Catatan Hikmah.',
+    summaryEn:
+      'Dignified Eid al-Adha aesthetic with desert bronze & charcoal gold, geometric mihrab arch emblem, El Messiri & Lora type, and Hikmah Dispatch.',
+    tagId: 'Idul Adha',
+    tagEn: 'Eid al-Adha',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'imlek',
+    nameId: 'Imlek (Lampion Merah & Emas Kekaisaran)',
+    nameEn: 'Lunar New Year (Vermilion & Imperial Gold)',
+    summaryId:
+      'Semarak Tahun Baru Imlek: pita merah vermilion & kisi emas, emblem lampion & cap stempel tradisional, tipografi Philosopher & Source Serif 4, serta Catatan Musim Semi.',
+    summaryEn:
+      'Celebratory Lunar New Year design with vermilion & gold lattice border, red lantern & seal stamp crest, Philosopher & Source Serif 4 type.',
+    tagId: 'Imlek',
+    tagEn: 'Lunar New Year',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'nyepi',
+    nameId: 'Nyepi (Hening Batu Basalt & Kamboja)',
+    nameEn: 'Nyepi (Silent Basalt & Frangipani)',
+    summaryId:
+      'Ketenangan Hari Raya Nyepi: kanvas batu basalt & pasir lembut, ornamen bunga kamboja Bali minimalis, tipografi Prata & Cardo, serta panel Hening Semesta.',
+    summaryEn:
+      'Contemplative Balinese Day of Silence theme with basalt & stone tones, minimalist frangipani emblem, Prata & Cardo type, and Silent Reflections.',
+    tagId: 'Nyepi',
+    tagEn: 'Silent Day',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'waisak',
+    nameId: 'Waisak (Teratai Suci & Emas Saffron)',
+    nameEn: 'Vesak (Sacred Lotus & Saffron Gold)',
+    summaryId:
+      'Keteduhan Tri Suci Waisak: pita lima warna Buddhis, emblem bunga teratai & roda dharma, tipografi Philosopher & Alice, serta panel Lembar Dharma.',
+    summaryEn:
+      'Peaceful Vesak aesthetic with 5-band Buddhist flag hairline, blooming lotus emblem, Philosopher & Alice type, and Dharma Reflections.',
+    tagId: 'Waisak',
+    tagEn: 'Vesak',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'hari-ibu',
+    nameId: 'Hari Ibu (Mawar Hangat & Melati)',
+    nameEn: "Mother's Day (Warm Rose & Botanical)",
+    summaryId:
+      'Penghormatan hangat untuk Hari Ibu: mawar terakota lembut, sage & emas, emblem bunga melati, tipografi Cormorant Garamond & Great Vibes, serta Catatan Kasih.',
+    summaryEn:
+      "Warm tribute for Mother's Day with dusty rose, sage & gold accents, botanical blossom crest, Cormorant Garamond & Great Vibes type.",
+    tagId: 'Hari Ibu',
+    tagEn: "Mother's Day",
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'hari-ayah',
+    nameId: 'Hari Ayah (Kulit Kognak & Navy Klasik)',
+    nameEn: "Father's Day (Cognac Leather & Navy)",
+    summaryId:
+      'Gaya elegan Hari Ayah: biru navy klasik, aksen kulit kognak & kuningan, emblem kompas teladan, tipografi Vollkorn & Lora, serta Catatan Teladan.',
+    summaryEn:
+      "Classic Father's Day aesthetic in heritage navy, saddle cognac & brushed brass, compass crest, Vollkorn & Lora type, and Legacy Notes.",
+    tagId: 'Hari Ayah',
+    tagEn: "Father's Day",
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'tahun-baru',
+    nameId: 'Tahun Baru (Midnight Gala & Kembang Api)',
+    nameEn: 'New Year (Midnight Gala & Champagne)',
+    summaryId:
+      'Malam pergantian Tahun Baru elegan: hitam obsidian & emas sampanye berkilau, ilustrasi kembang api geometris, tipografi Abril Fatface & Outfit, serta Bab Baru.',
+    summaryEn:
+      'Midnight Gala New Year theme in obsidian & champagne gold, geometric starburst fireworks, Abril Fatface & Outfit type, and New Chapter notes.',
+    tagId: 'Tahun Baru',
+    tagEn: 'New Year',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'ulang-tahun',
+    nameId: 'Ulang Tahun (Pita Pesta & Lilin Ceria)',
+    nameEn: 'Birthday (Festive Bunting & Candle)',
+    summaryId:
+      'Perayaan Ulang Tahun penuh sukacita: pita umbul-umbul warna ceria, ikon lilin kue minimalis, tipografi Fredoka & Plus Jakarta Sans, serta panel Momen Spesial.',
+    summaryEn:
+      'Joyful Birthday hero with colorful geometric bunting flags, minimalist candle emblem, Fredoka & Plus Jakarta Sans type, and Celebration Notes.',
+    tagId: 'Ulang Tahun',
+    tagEn: 'Birthday',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'anniversary',
+    nameId: 'Anniversary (Cincin Kembar & Mutiara)',
+    nameEn: 'Anniversary (Twin Rings & Pearl Gold)',
+    summaryId:
+      'Peringatan hari jadi berkelas: putih mutiara, plum anggun & emas antik, emblem dua cincin bertautan, tipografi Cormorant Garamond & Great Vibes.',
+    summaryEn:
+      'Refined Anniversary milestone design with pearl ivory, deep plum & antique gold, interlocked rings crest, Cormorant Garamond & Great Vibes type.',
+    tagId: 'Anniversary',
+    tagEn: 'Anniversary',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'syukuran',
+    nameId: 'Syukuran (Pandan Hijau & Tumpeng Emas)',
+    nameEn: 'Syukuran (Pandan Emerald & Harvest Gold)',
+    summaryId:
+      'Ungkapan rasa syukur Nusantara: hijau daun pandan & kuning kunyit emas, ikon tumpeng geometris, tipografi Vollkorn & Lora, serta panel Catatan Berkah.',
+    summaryEn:
+      'Warm Nusantara thanksgiving aesthetic in pandan green & harvest saffron gold, geometric tumpeng crest, Vollkorn & Lora type.',
+    tagId: 'Syukuran',
+    tagEn: 'Gratitude',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'koran-klasik',
+    nameId: 'Koran Klasik (Broadsheet Cetak Harian)',
+    nameEn: 'Classic Newspaper (Vintage Broadsheet)',
+    summaryId:
+      'Surat kabar cetak klasik: kertas koran krem, masthead UnifrakturMaguntia, garis kolom tipis, headline DM Serif Display & Spectral, serta kolom Edisi Harian.',
+    summaryEn:
+      'Authentic vintage print newspaper front page with UnifrakturMaguntia masthead, newsprint columns, DM Serif Display & Spectral type.',
+    tagId: 'Koran Klasik',
+    tagEn: 'Broadsheet',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'terminal',
+    nameId: 'Terminal (POSIX Shell & Prompt Bersih)',
+    nameEn: 'Terminal (POSIX Shell & Monospace)',
+    summaryId:
+      'Antarmuka baris perintah POSIX: bilah jendela terminal, prompt $ cat README.md, tipografi IBM Plex Mono, serta direktori ls -la ./notes.',
+    summaryEn:
+      'Clean POSIX developer workstation hero featuring a terminal titlebar, shell prompt, IBM Plex Mono typography, and directory tree.',
+    tagId: 'Terminal',
+    tagEn: 'Terminal',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'hacker',
+    nameId: 'Hacker (Matrix Neon & Grid Enkripsi)',
+    nameEn: 'Hacker (Phosphor Matrix & Cyber Grid)',
+    summaryId:
+      'Gaya keamanan siber & vault terenkripsi: latar kisi heksagonal hijau fosfor, emblem perisai kripto, tipografi Share Tech Mono, serta panel Encrypted Vault.',
+    summaryEn:
+      'Cybersecurity & encrypted vault aesthetic with phosphor green circuit grid, hex shield crest, Share Tech Mono type, and Encrypted Vault index.',
+    tagId: 'Hacker',
+    tagEn: 'Hacker',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'jepang-minimalis',
+    nameId: 'Jepang Minimalis (Wabi-Sabi & Cap Hanko)',
+    nameEn: 'Japanese Minimalist (Wabi-Sabi & Hanko)',
+    summaryId:
+      'Filosofi desain Wabi-Sabi: kertas washi tenang, lingkaran kuas Enso, cap stempel merah Hanko, tipografi Shippori Mincho & Zen Kaku Gothic.',
+    summaryEn:
+      'Wabi-Sabi Japanese editorial minimalism with warm washi paper, Enso brush circle, vermilion Hanko seal, Shippori Mincho & Zen Kaku Gothic type.',
+    tagId: 'Jepang',
+    tagEn: 'Wabi-Sabi',
     supportsHighlight: true,
     supportsPhoto: false,
   },

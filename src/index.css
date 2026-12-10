@@ -22,6 +22,28 @@
   --font-apostolic: "EB Garamond", Georgia, Cambria, "Times New Roman", serif;
   --font-revolution: "Bodoni Moda", "Playfair Display", Georgia, serif;
   --font-gazette: "Spectral", Georgia, Cambria, "Times New Roman", serif;
+  --font-christmas: "Mountains of Christmas", "Playfair Display", Georgia, serif;
+  --font-yuletide: "Alice", Georgia, Cambria, "Times New Roman", serif;
+  --font-valentine: "Yeseva One", "Playfair Display", Georgia, serif;
+  --font-romance: "Dancing Script", Georgia, cursive;
+  --font-euro: "Montserrat", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-europa: "Source Serif 4", Georgia, Cambria, "Times New Roman", serif;
+  --font-memoriam: "Crimson Pro", Georgia, Cambria, "Times New Roman", serif;
+  --font-elegy: "Cardo", Georgia, Cambria, "Times New Roman", serif;
+  --font-messiri: "El Messiri", "Playfair Display", Georgia, serif;
+  --font-amiri: "Amiri", Georgia, Cambria, "Times New Roman", serif;
+  --font-philosopher: "Philosopher", Georgia, Cambria, serif;
+  --font-prata: "Prata", "Playfair Display", Georgia, serif;
+  --font-vollkorn: "Vollkorn", Georgia, Cambria, "Times New Roman", serif;
+  --font-broadsheet: "DM Serif Display", "Playfair Display", Georgia, serif;
+  --font-blackletter: "UnifrakturMaguntia", "Cinzel", Georgia, serif;
+  --font-fredoka: "Fredoka", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-anniversary: "Great Vibes", "Dancing Script", Georgia, cursive;
+  --font-abril: "Abril Fatface", "Playfair Display", Georgia, serif;
+  --font-mincho: "Shippori Mincho", "Playfair Display", Georgia, serif;
+  --font-zen: "Zen Kaku Gothic New", "DM Sans", system-ui, sans-serif;
+  --font-ibm-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-tech-mono: "Share Tech Mono", ui-monospace, SFMono-Regular, monospace;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
