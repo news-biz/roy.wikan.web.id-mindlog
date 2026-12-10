@@ -144,6 +144,99 @@ function HeroStyleMiniDiagram({
           <rect x="4" y="27" width="48" height="10" rx="2" fill={secondary} />
         </svg>
       );
+    case 'usa-university':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" stroke={primary} strokeOpacity="0.45" strokeWidth="1.2" />
+          <path d="M2 5C2 3.34 3.34 2 5 2H58V6H2V5Z" fill={primary} />
+          <path d="M58 2H83C84.66 2 86 3.34 86 5V6H58V2Z" fill={secondary} />
+          <path d="M9 11H15V15.5C15 17.7 13.5 19.2 12 19.9C10.5 19.2 9 17.7 9 15.5V11Z" fill={primary} stroke={secondary} strokeWidth="0.9" />
+          <rect x="18" y="12.5" width="20" height="3" rx="1" fill={primary} fillOpacity="0.5" />
+          <rect x="9" y="22.5" width="42" height="5.5" rx="1" fill="currentColor" fillOpacity="0.85" />
+          <rect x="9" y="30" width="28" height="4.5" rx="1" fill={primary} />
+          <rect x="57" y="11" width="23" height="25" rx="2.5" fill={primary} fillOpacity="0.1" stroke={primary} strokeOpacity="0.35" />
+          <rect x="57" y="11" width="23" height="5" rx="1.5" fill={primary} />
+        </svg>
+      );
+    case 'usa-church':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" stroke={primary} strokeOpacity="0.35" strokeWidth="1.1" />
+          <path d="M39 14V9.5C39 7 41.2 5.2 44 5.2C46.8 5.2 49 7 49 9.5V14" stroke={secondary} strokeWidth="1.1" />
+          <path d="M44 7.5V13M41.8 9.6H46.2" stroke={primary} strokeWidth="1.3" strokeLinecap="round" />
+          <line x1="18" y1="10" x2="35" y2="10" stroke={primary} strokeOpacity="0.3" />
+          <line x1="53" y1="10" x2="70" y2="10" stroke={primary} strokeOpacity="0.3" />
+          <rect x="18" y="17" width="52" height="5.5" rx="1.2" fill="currentColor" fillOpacity="0.85" />
+          <rect x="30" y="24.5" width="28" height="3" rx="1.5" fill={primary} fillOpacity="0.45" />
+          <rect x="10" y="31" width="38" height="7" rx="2" fill={primary} fillOpacity="0.12" stroke={primary} strokeOpacity="0.35" />
+          <rect x="51" y="31" width="27" height="7" rx="2" fill={secondary} fillOpacity="0.16" stroke={secondary} strokeOpacity="0.4" />
+        </svg>
+      );
+    case 'usa-patriot-flag':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" stroke="#0A3161" strokeOpacity="0.4" strokeWidth="1.2" />
+          <rect x="2" y="2" width="28" height="6" rx="1" fill="#0A3161" />
+          <rect x="30" y="2" width="56" height="2" fill="#B31942" />
+          <rect x="30" y="4" width="56" height="2" fill="#FFFFFF" />
+          <rect x="30" y="6" width="56" height="2" fill="#B31942" />
+          <circle cx="8" cy="5" r="0.9" fill="#FFFFFF" />
+          <circle cx="13" cy="5" r="0.9" fill="#FFFFFF" />
+          <circle cx="18" cy="5" r="0.9" fill="#FFFFFF" />
+          <circle cx="23" cy="5" r="0.9" fill="#FFFFFF" />
+          <rect x="8" y="14" width="42" height="6" rx="1" fill="currentColor" fillOpacity="0.88" />
+          <rect x="8" y="23" width="28" height="5" rx="1" fill="#B31942" />
+          <rect x="8" y="31" width="36" height="3" rx="1.5" fill="currentColor" fillOpacity="0.35" />
+          <rect x="57" y="13" width="23" height="24" rx="2" fill="#0A3161" fillOpacity="0.08" stroke="#0A3161" strokeOpacity="0.35" />
+          <rect x="57" y="13" width="23" height="5.5" rx="1" fill="#0A3161" />
+        </svg>
+      );
+    case 'kemerdekaan-indonesia':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" stroke="#CE1126" strokeOpacity="0.4" strokeWidth="1.2" />
+          <rect x="2" y="2" width="84" height="3.5" rx="1" fill="#CE1126" />
+          <rect x="2" y="5.5" width="84" height="2.5" fill="#FFFFFF" />
+          <rect x="8" y="11" width="18" height="4.5" rx="1" fill="#CE1126" />
+          <circle cx="11" cy="13.2" r="1.1" fill="#D4AF37" />
+          <rect x="8" y="18" width="42" height="6" rx="1" fill="currentColor" fillOpacity="0.88" />
+          <rect x="8" y="26" width="26" height="5" rx="1" fill="#CE1126" />
+          <rect x="8" y="33" width="36" height="2.8" rx="1.2" fill="currentColor" fillOpacity="0.35" />
+          <rect x="57" y="12" width="23" height="24" rx="2" fill="#CE1126" fillOpacity="0.07" stroke="#D4AF37" strokeOpacity="0.6" />
+          <rect x="57" y="12" width="23" height="5.5" rx="1" fill="#CE1126" />
+        </svg>
+      );
+    case 'vatican-city':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" stroke="#D4AF37" strokeOpacity="0.6" strokeWidth="1.2" />
+          <rect x="2" y="2" width="42" height="4" rx="1" fill="#F5C400" />
+          <rect x="44" y="2" width="42" height="4" rx="1" fill="#FFFFFF" />
+          <path d="M9 17L15 11M15 17L9 11" stroke="#D4AF37" strokeWidth="1.2" strokeLinecap="round" />
+          <rect x="19" y="12.5" width="22" height="3" rx="1" fill="#7A1B24" fillOpacity="0.55" />
+          <rect x="8" y="20" width="42" height="5.5" rx="1" fill="currentColor" fillOpacity="0.85" />
+          <rect x="8" y="28" width="27" height="4.5" rx="1" fill="#7A1B24" />
+          <rect x="57" y="11" width="23" height="25" rx="2" fill="#D4AF37" fillOpacity="0.1" stroke="#D4AF37" strokeOpacity="0.55" />
+          <rect x="57" y="11" width="23" height="5" rx="1" fill="#7A1B24" />
+        </svg>
+      );
+    case 'france-revolution':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" stroke="#002654" strokeOpacity="0.4" strokeWidth="1.2" />
+          <rect x="2" y="2" width="28" height="4" rx="1" fill="#002654" />
+          <rect x="30" y="2" width="28" height="4" fill="#FFFFFF" />
+          <rect x="58" y="2" width="28" height="4" rx="1" fill="#CE1126" />
+          <circle cx="12" cy="13.5" r="3" fill="#CE1126" />
+          <circle cx="12" cy="13.5" r="1.9" fill="#FFFFFF" />
+          <circle cx="12" cy="13.5" r="1" fill="#002654" />
+          <rect x="18" y="12" width="20" height="3" rx="1" fill="#002654" fillOpacity="0.55" />
+          <rect x="8" y="20" width="42" height="5.5" rx="1" fill="currentColor" fillOpacity="0.85" />
+          <rect x="8" y="28" width="27" height="4.5" rx="1" fill="#CE1126" />
+          <rect x="57" y="11" width="23" height="25" rx="2" fill="#002654" fillOpacity="0.08" stroke="#002654" strokeOpacity="0.35" />
+          <rect x="57" y="11" width="23" height="5" rx="1" fill="#002654" />
+        </svg>
+      );
     default:
       return (
         <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
@@ -470,7 +563,7 @@ export function HeroCustomizer({
         <span className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
           {en ? 'Choose Hero Sentence Style' : 'Pilih Variasi Gaya Kalimat Hero'}
         </span>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           {HERO_STYLE_OPTIONS.map((opt) => {
             const selected = activeStyle === opt.id;
             return (

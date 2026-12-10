@@ -65,6 +65,90 @@ export const HERO_FONT_OPTIONS: HeroFontDefinition[] = [
     previewSample: 'BOLD BLOCK',
   },
   {
+    id: 'collegiate',
+    nameId: 'Graduate (Varsity USA University)',
+    nameEn: 'Graduate (USA University Collegiate)',
+    cssFamily: 'var(--font-collegiate)',
+    previewSample: 'VARSITY 1886',
+  },
+  {
+    id: 'ivy',
+    nameId: 'Libre Baskerville (Akademik Ivy League)',
+    nameEn: 'Libre Baskerville (Ivy League Serif)',
+    cssFamily: 'var(--font-ivy)',
+    previewSample: 'Campus Chronicle',
+  },
+  {
+    id: 'chapel',
+    nameId: 'Cinzel (Sanctuary USA Church)',
+    nameEn: 'Cinzel (USA Church Sanctuary)',
+    cssFamily: 'var(--font-chapel)',
+    previewSample: 'GRACE CHAPEL',
+  },
+  {
+    id: 'sacred',
+    nameId: 'Cormorant Garamond (Liturgi & Himne)',
+    nameEn: 'Cormorant Garamond (Sacred Liturgy Serif)',
+    cssFamily: 'var(--font-sacred)',
+    previewSample: 'Sunday Reflections',
+  },
+  {
+    id: 'patriot',
+    nameId: 'Oswald (USA Patriot Flag Banner)',
+    nameEn: 'Oswald (USA Patriot Banner)',
+    cssFamily: 'var(--font-patriot)',
+    previewSample: 'LIBERTY ARCHIVE',
+  },
+  {
+    id: 'heritage',
+    nameId: 'Merriweather (American Heritage Serif)',
+    nameEn: 'Merriweather (American Heritage Serif)',
+    cssFamily: 'var(--font-heritage)',
+    previewSample: 'Founding Broadside',
+  },
+  {
+    id: 'merdeka',
+    nameId: 'Bebas Neue (Merdeka Kemerdekaan RI)',
+    nameEn: 'Bebas Neue (Indonesia Independence Poster)',
+    cssFamily: 'var(--font-merdeka)',
+    previewSample: 'DIRGAHAYU RI',
+  },
+  {
+    id: 'proklamasi',
+    nameId: 'Lora (Naskah Proklamasi Serif)',
+    nameEn: 'Lora (Nusantara Proclamation Serif)',
+    cssFamily: 'var(--font-proklamasi)',
+    previewSample: 'Suara Nusantara',
+  },
+  {
+    id: 'vatican',
+    nameId: 'Cinzel Decorative (Vatican Roman)',
+    nameEn: 'Cinzel Decorative (Vatican Papal)',
+    cssFamily: 'var(--font-vatican)',
+    previewSample: 'BIBLIOTECA VATICANA',
+  },
+  {
+    id: 'apostolic',
+    nameId: 'EB Garamond (Apostolic Library Serif)',
+    nameEn: 'EB Garamond (Apostolic Library Serif)',
+    cssFamily: 'var(--font-apostolic)',
+    previewSample: 'Codex & Archives',
+  },
+  {
+    id: 'revolution',
+    nameId: 'Bodoni Moda (France Revolution 1789)',
+    nameEn: 'Bodoni Moda (France Revolution Didone)',
+    cssFamily: 'var(--font-revolution)',
+    previewSample: 'LIBERTÉ 1789',
+  },
+  {
+    id: 'gazette',
+    nameId: 'Spectral (Gazette de Paris Serif)',
+    nameEn: 'Spectral (Parisian Gazette Serif)',
+    cssFamily: 'var(--font-gazette)',
+    previewSample: 'Cahiers de Paris',
+  },
+  {
     id: 'jakarta',
     nameId: 'Plus Jakarta Sans (Modern Bersih)',
     nameEn: 'Plus Jakarta Sans (Clean Modern)',
@@ -105,6 +189,18 @@ export function resolveHeroFontFamily(heroFont: HeroFontId | undefined, heroStyl
       return 'var(--font-bricolage)';
     case 'bold-display-block':
       return 'var(--font-condensed)';
+    case 'usa-university':
+      return 'var(--font-collegiate)';
+    case 'usa-church':
+      return 'var(--font-chapel)';
+    case 'usa-patriot-flag':
+      return 'var(--font-patriot)';
+    case 'kemerdekaan-indonesia':
+      return 'var(--font-merdeka)';
+    case 'vatican-city':
+      return 'var(--font-vatican)';
+    case 'france-revolution':
+      return 'var(--font-revolution)';
     default:
       return 'var(--font-display)';
   }
@@ -248,6 +344,84 @@ export const HERO_STYLE_OPTIONS: HeroStyleDefinition[] = [
       'Heavy uppercase display lines stacked into punchy visual blocks accented by the secondary palette.',
     tagId: 'Display Kapital',
     tagEn: 'Display',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'usa-university',
+    nameId: 'USA University (Collegiate & Ivy)',
+    nameEn: 'USA University (Collegiate & Ivy)',
+    summaryId:
+      'Nuansa kampus Amerika Serikat klasik: lencana perisai akademik, font Varsity Graduate, garis bingkai ganda, dan kartu Campus Dispatch.',
+    summaryEn:
+      'Classic American collegiate layout with academic shield crest, Varsity Graduate display type, double-rule frame, and Campus Dispatch index.',
+    tagId: 'Kampus USA',
+    tagEn: 'Collegiate',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'usa-church',
+    nameId: 'USA Church (Sanctuary & Heritage)',
+    nameEn: 'USA Church (Sanctuary & Heritage)',
+    summaryId:
+      'Nuansa gereja Amerika klasik: mahkota lengkung sanctuary, tipografi monumental Cinzel & Cormorant Garamond, serta panel Sunday Bulletin.',
+    summaryEn:
+      'Timeless American church sanctuary aesthetic featuring a Gothic arch crest, Cinzel & Cormorant Garamond typography, and Sunday Bulletin strip.',
+    tagId: 'Gereja USA',
+    tagEn: 'Sanctuary',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'usa-patriot-flag',
+    nameId: 'USA Patriot Flag (Stars & Stripes)',
+    nameEn: 'USA Patriot Flag (Stars & Stripes)',
+    summaryId:
+      'Tema bendera patriot Amerika: kanton bintang biru navy, garis merah-putih ikonik, tipografi tegas Oswald & Merriweather, serta kartu Union Dispatch.',
+    summaryEn:
+      'American Stars & Stripes design featuring a starred Union navy canton, crimson-and-white stripes, bold Oswald & Merriweather type, and Union Dispatch.',
+    tagId: 'Patriot USA',
+    tagEn: 'Stars & Stripes',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'kemerdekaan-indonesia',
+    nameId: 'Kemerdekaan Indonesia (Merah Putih)',
+    nameEn: 'Indonesia Independence (Merah Putih)',
+    summaryId:
+      'Semangat 17 Agustus Nusantara: pita Sang Saka Merah Putih, aksen bintang emas Garuda, tipografi Bebas Neue & Lora Proklamasi, dan panel Lembaran Nusantara.',
+    summaryEn:
+      'Indonesian Merah Putih heritage theme featuring the dual-band red-and-white flag ribbon, golden star accent, Bebas Neue & Lora type, and Lembaran Nusantara.',
+    tagId: 'Merah Putih',
+    tagEn: 'Merdeka',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'vatican-city',
+    nameId: 'Vatican City (Papal Gold & White)',
+    nameEn: 'Vatican City (Papal Gold & White)',
+    summaryId:
+      'Nuansa Vatikan & Perpustakaan Apostolik: pita kuning-putih kepausan, lambang kunci bersilang, tipografi Cinzel Decorative & EB Garamond, serta panel Codex.',
+    summaryEn:
+      'Vatican Apostolic Library aesthetic with Papal gold-and-white flag banner, crossed-keys crest, Cinzel Decorative & EB Garamond type, and Codex index.',
+    tagId: 'Vatikan',
+    tagEn: 'Vatican',
+    supportsHighlight: true,
+    supportsPhoto: false,
+  },
+  {
+    id: 'france-revolution',
+    nameId: 'France Revolution (Tricolore 1789)',
+    nameEn: 'France Revolution (Tricolore 1789)',
+    summaryId:
+      'Gaya pamflet & surat kabar Revolusi Prancis 1789: pita Tricolore Bleu-Blanc-Rouge, emblem Cocarde, tipografi Bodoni Moda & Spectral, serta Gazette de Paris.',
+    summaryEn:
+      '1789 French Revolution broadsheet design with Bleu-Blanc-Rouge Tricolore ribbon, cockade emblem, Bodoni Moda & Spectral type, and Gazette de Paris.',
+    tagId: 'Prancis 1789',
+    tagEn: 'Tricolore',
     supportsHighlight: true,
     supportsPhoto: false,
   },

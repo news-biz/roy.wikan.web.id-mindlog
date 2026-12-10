@@ -10,6 +10,18 @@
   --font-outfit: "Outfit", system-ui, sans-serif;
   --font-urbanist: "Urbanist", system-ui, sans-serif;
   --font-condensed: "Barlow Condensed", system-ui, sans-serif;
+  --font-collegiate: "Graduate", Georgia, serif;
+  --font-ivy: "Libre Baskerville", Georgia, Cambria, "Times New Roman", serif;
+  --font-chapel: "Cinzel", Georgia, Cambria, "Times New Roman", serif;
+  --font-sacred: "Cormorant Garamond", Georgia, Cambria, "Times New Roman", serif;
+  --font-patriot: "Oswald", system-ui, sans-serif;
+  --font-heritage: "Merriweather", Georgia, Cambria, "Times New Roman", serif;
+  --font-merdeka: "Bebas Neue", "Barlow Condensed", system-ui, sans-serif;
+  --font-proklamasi: "Lora", Georgia, Cambria, "Times New Roman", serif;
+  --font-vatican: "Cinzel Decorative", "Cinzel", Georgia, serif;
+  --font-apostolic: "EB Garamond", Georgia, Cambria, "Times New Roman", serif;
+  --font-revolution: "Bodoni Moda", "Playfair Display", Georgia, serif;
+  --font-gazette: "Spectral", Georgia, Cambria, "Times New Roman", serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
