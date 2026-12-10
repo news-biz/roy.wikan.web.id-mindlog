@@ -55,9 +55,11 @@ Karena `public/config.js` adalah file statis di dalam repositori GitHub, siapa p
 ### Cara Praktis Memperbarui `public/config.js` Setelah Fork
 
 1. **Sebelum deploy pertama (Wajib):** Edit file `public/config.js` di repositori hasil fork Anda (atau saat build lokal) untuk mengganti `storageMode` + mengisi `github.owner`/`github.repo` (Mode A) **atau** `d1.workerUrl` milik Worker Anda sendiri (Mode B), sekaligus mengganti nama situs, penulis, kontak email/WhatsApp, dan entitas legal.
-2. **Setelah website aktif & login ke Editor Room:** Buka **Editor Room → Tampilan & Config**, sesuaikan palet warna, tema gelap/terang, logo, hero, dan bahasa, lalu klik **Save Config**:
+2. **Saat menggunakan dev preview lokal (`npm run dev`):** Setiap perubahan dari GUI (termasuk data yang sudah tersimpan di `localStorage`) otomatis ditulis ke file `public/config.js` di disk server dev sesuai isi kotak **7. Salin ke `public/config.js` untuk deploy permanen**.
+   - *Catatan khusus IDE cloud (seperti Google AI Studio):* panel **`<> Code`** membaca *snapshot* workspace IDE dan **tidak otomatis ikut berubah** ketika aplikasi preview menulis file ke disk container di latar belakang (bahkan bisa menampilkan *Failed to download file* jika tab tersebut sedang terbuka saat file ditulis ulang). Gunakan tombol **Unduh `config.js`** / **Salin `config.js`** di kotak 7 sebelum melakukan *commit* atau *deploy* permanen.
+3. **Setelah website aktif & login ke Editor Room:** Buka **Editor Room → Tampilan & Config**, sesuaikan palet warna, tema gelap/terang, logo, hero, dan bahasa, lalu klik **Save Config**:
    - Di **Mode A (login GitHub PAT)**, perubahan otomatis di-*commit* ke `public/config.js` di repo hasil fork Anda.
-   - Di **Mode B (login `ADMIN_SECRET`)**, perubahan `site` dan `adsense` otomatis tersimpan ke tabel `site_config` di database **Cloudflare D1** milik Anda (sehingga langsung berlaku untuk semua pengunjung), dan Anda juga dapat menyalin ulang blok kode dari bagian **7. Salin ke `public/config.js`** agar setelan dasar langsung aktif sejak *initial load*.
+   - Di **Mode B (login `ADMIN_SECRET`)**, perubahan `site` dan `adsense` otomatis tersimpan ke tabel `site_config` di database **Cloudflare D1** milik Anda (sehingga langsung berlaku untuk semua pengunjung), dan Anda juga dapat mengunduh/menyalin blok kode dari kotak **7. Salin ke `public/config.js`** agar setelan dasar langsung aktif sejak *initial load*.
 
 ---
 

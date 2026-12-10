@@ -19,6 +19,7 @@ import {
   formatFooterCopyright,
   getRuntimeConfig,
   isDevPreviewEnvironment,
+  syncWorkspaceConfigJs,
 } from './lib/config';
 import { isEnglishLang } from './lib/i18n';
 import { applyPaletteToDocument, applyThemeBackgroundMode } from './lib/palettes';
@@ -265,6 +266,12 @@ export default function App() {
       cancelled = true;
     };
   }, [config.storageMode, config.d1.workerUrl, config.github.owner, config.github.repo]);
+
+  useEffect(() => {
+    if (!import.meta.env.DEV || typeof window === 'undefined') return;
+    if (!window.localStorage.getItem('devlog_runtime_config_override')) return;
+    void syncWorkspaceConfigJs(config);
+  }, [config]);
 
   // Sinkronisasi history browser (Tombol Back / Forward)
   useEffect(() => {

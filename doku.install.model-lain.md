@@ -95,7 +95,7 @@ Model ini cocok jika Anda tidak ingin menautkan akun GitHub ke Cloudflare Pages 
 
 ## Apa yang Terjadi & Terdampak pada Masing-Masing Model Alternatif?
 
-> **Catatan Umum Editor Room:** Pada ketiga model di bawah, mengubah pengaturan langsung di **Editor Room → Tampilan & Config / AdSense & Legal** hanya menyimpan override sementara di `localStorage` browser Anda. Untuk menerapkannya ke semua pengunjung, salin cuplikan `public/config.js` sesuai mekanisme model masing-masing.
+> **Catatan Umum Editor Room:** Pada ketiga model di bawah, perubahan di **Editor Room → Tampilan & Config / AdSense & Legal** langsung tersimpan di `localStorage` browser Anda (dan otomatis ditulis ke `public/config.js` di disk saat menjalankan `npm run dev` lokal, meski panel `<> Code` IDE cloud bisa tertinggal). Untuk menerapkan secara permanen ke semua pengunjung, gunakan **Save Config** saat login (`ADMIN_SECRET` untuk D1 / GitHub PAT untuk commit langsung) atau tombol **Unduh `config.js`** / **Salin `config.js`** di kotak 7.
 
 | Aktivitas | Model A (CF Pages + GitHub Storage) | Model B (GitHub Pages + D1 & Worker) | Model C (Direct Upload + D1 & Worker) |
 | :--- | :--- | :--- | :--- |

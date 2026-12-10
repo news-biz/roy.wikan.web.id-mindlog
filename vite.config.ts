@@ -34,10 +34,11 @@ export default defineConfig(() => {
         apply: 'serve',
         configureServer(server) {
           server.middlewares.use((req, res, next) => {
-            if (req.url === '/config.js' && req.method === 'GET') {
+            const reqPath = (req.url || '').split('?')[0];
+            if (reqPath.endsWith('/config.js') && req.method === 'GET') {
               res.setHeader('Cache-Control', 'no-store');
             }
-            if (req.url !== '/__dev/write-config-js') {
+            if (!reqPath.endsWith('/__dev/write-config-js')) {
               next();
               return;
             }
@@ -99,7 +100,15 @@ export default defineConfig(() => {
 
                 const safeOutput = `/**\n * Mind Log — File Konfigurasi Pusat (public/config.js)\n */\nwindow.DEVLOG_CONFIG = ${JSON.stringify(parsedConfig, null, 2)};\n`;
                 const targetFile = path.resolve(__dirname, 'public/config.js');
-                fs.writeFileSync(targetFile, safeOutput, 'utf-8');
+                if (fs.existsSync(targetFile) && fs.readFileSync(targetFile, 'utf-8') === safeOutput) {
+                  res.statusCode = 200;
+                  res.setHeader('Content-Type', 'application/json');
+                  res.end(JSON.stringify({ok: true, path: 'public/config.js', unchanged: true}));
+                  return;
+                }
+                const tempFile = path.resolve(__dirname, 'public/.config.js.tmp');
+                fs.writeFileSync(tempFile, safeOutput, 'utf-8');
+                fs.renameSync(tempFile, targetFile);
 
                 res.statusCode = 200;
                 res.setHeader('Content-Type', 'application/json');
