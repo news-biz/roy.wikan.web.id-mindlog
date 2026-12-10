@@ -20,7 +20,7 @@ export const THEME_PALETTES: PaletteDefinition[] = [
     description: 'Bersih, terstruktur, dan kontras tajam untuk dokumentasi engineering dan catatan kerja.',
     lightCanvas: '#FFFFFF',
     darkCanvas: '#090D16',
-    colors: ['#FFFFFF', '#090D16', '#2563EB', '#0F172A'],
+    colors: ['#090D16', '#2563EB', '#60A5FA', '#0F172A', '#38BDF8', '#64748B', '#E2E8F0'],
   },
   {
     id: 'geeky',
@@ -30,7 +30,7 @@ export const THEME_PALETTES: PaletteDefinition[] = [
     description: 'Nuansa terminal Unix & editor kode dengan aksen hijau fosfor yang tenang di mata.',
     lightCanvas: '#FFFFFF',
     darkCanvas: '#070D0A',
-    colors: ['#FFFFFF', '#070D0A', '#059669', '#10B981'],
+    colors: ['#070D0A', '#059669', '#34D399', '#064E3B', '#10B981', '#0891B2', '#D1FAE5'],
   },
   {
     id: 'macho',
@@ -40,7 +40,7 @@ export const THEME_PALETTES: PaletteDefinition[] = [
     description: 'Karakter industrial tegas memadukan arang karbon dengan aksen tembaga dan baja.',
     lightCanvas: '#FFFFFF',
     darkCanvas: '#0C0A09',
-    colors: ['#FFFFFF', '#0C0A09', '#C2410C', '#44403C'],
+    colors: ['#0C0A09', '#C2410C', '#F59E0B', '#292524', '#EA580C', '#78716C', '#D6D3D1'],
   },
   {
     id: 'feminist',
@@ -50,7 +50,7 @@ export const THEME_PALETTES: PaletteDefinition[] = [
     description: 'Anggun, berani, dan modern dengan perpaduan batu hangat dan aksen plum-rosewood.',
     lightCanvas: '#FFFFFF',
     darkCanvas: '#110910',
-    colors: ['#FFFFFF', '#110910', '#BE185D', '#831843'],
+    colors: ['#110910', '#BE185D', '#F472B6', '#500724', '#E11D48', '#831843', '#FBCFE8'],
   },
   {
     id: 'modern',
@@ -60,7 +60,7 @@ export const THEME_PALETTES: PaletteDefinition[] = [
     description: 'Estetika studio desain kontemporer dengan monokrom netral dan aksen indigo elektrik.',
     lightCanvas: '#FFFFFF',
     darkCanvas: '#080914',
-    colors: ['#FFFFFF', '#080914', '#4F46E5', '#1E1B4B'],
+    colors: ['#080914', '#4F46E5', '#818CF8', '#1E1B4B', '#8B5CF6', '#6366F1', '#E0E7FF'],
   },
   {
     id: 'youthful',
@@ -70,7 +70,7 @@ export const THEME_PALETTES: PaletteDefinition[] = [
     description: 'Segar, ramah, dan energik dengan aksen teal cerah yang cocok untuk kreator dan mahasiswa.',
     lightCanvas: '#FFFFFF',
     darkCanvas: '#061012',
-    colors: ['#FFFFFF', '#061012', '#0D9488', '#0F766E'],
+    colors: ['#061012', '#0D9488', '#2DD4BF', '#0F766E', '#38BDF8', '#14B8A6', '#CCFBF1'],
   },
   // Koleksi Sampul Album Iron Maiden
   {

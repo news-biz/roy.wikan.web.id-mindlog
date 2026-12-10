@@ -156,9 +156,9 @@ export function AdSenseComplianceTab({
 
   return (
     <div className="space-y-6">
-      {/* Live AdSense Readiness Audit */}
-      <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 mb-4 border-b border-slate-200 dark:border-slate-800">
+      {/* Live AdSense Readiness Audit — Emerald Surface */}
+      <section className="rounded-xl border border-emerald-200/90 dark:border-emerald-800/60 bg-emerald-50/80 dark:bg-emerald-950/25 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 mb-4 border-b border-emerald-200/70 dark:border-emerald-800/40">
           <div>
             <div className="flex items-center gap-2">
               <FileCheck2 className="w-5 h-5 ml-accent-text" />
@@ -264,10 +264,10 @@ export function AdSenseComplianceTab({
         </div>
       )}
 
-      {/* Manual + Auto-Populated AdSense & Legal Form */}
+      {/* Manual + Auto-Populated AdSense & Legal Form — Sky Blue Surface */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-6 space-y-5"
+        className="rounded-xl border border-sky-200/90 dark:border-sky-800/60 bg-sky-50/80 dark:bg-sky-950/25 p-6 space-y-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -481,9 +481,9 @@ export function AdSenseComplianceTab({
         </div>
       </form>
 
-      {/* ads.txt Generator */}
-      <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+      {/* ads.txt Generator — Slate Neutral Surface */}
+      <section className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-900/85 overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-300/80 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 className="text-sm font-display font-bold text-slate-900 dark:text-white">
               {en ? 'ads.txt File Generator' : 'Generator File'}{' '}

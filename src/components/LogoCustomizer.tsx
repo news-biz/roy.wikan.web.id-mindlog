@@ -24,6 +24,7 @@ interface LogoCustomizerProps {
   site: DevLogConfig['site'];
   isDark: boolean;
   compact?: boolean;
+  standalone?: boolean;
   onUpdateLogo: (
     patch: Partial<
       Pick<
@@ -252,6 +253,7 @@ export function LogoCustomizer({
   site,
   isDark,
   compact = false,
+  standalone = false,
   onUpdateLogo,
 }: LogoCustomizerProps) {
   const en = isEnglishLang(site.language);
@@ -303,8 +305,23 @@ export function LogoCustomizer({
     activeWordmarkMode !== 'solid';
 
   return (
-    <div className="pt-4 border-t border-violet-200/70 dark:border-violet-800/40 space-y-5">
-      {/* Studio Header & Quick Dropdowns */}
+    <div
+      className={
+        standalone
+          ? 'space-y-5'
+          : !compact
+          ? 'space-y-5'
+          : 'pt-4 border-t border-violet-200/70 dark:border-violet-800/40 space-y-5'
+      }
+    >
+      {/* Studio Header, Quick Dropdowns & Live Navbar Preview */}
+      <div
+        className={
+          !compact
+            ? 'rounded-xl border border-amber-200/90 dark:border-amber-800/60 bg-amber-50/80 dark:bg-amber-950/25 p-5 sm:p-6 space-y-4'
+            : 'space-y-5'
+        }
+      >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h4 className="text-sm font-display font-bold text-slate-900 dark:text-white">
@@ -523,9 +540,16 @@ export function LogoCustomizer({
           </p>
         )}
       </div>
+      </div>
 
       {/* GRID PILIHAN GAYA MARK & WORDMARK LOGO (9 KARTU) */}
-      <div className="space-y-2.5">
+      <div
+        className={
+          !compact
+            ? 'rounded-xl border border-violet-200/90 dark:border-violet-800/60 bg-violet-50/80 dark:bg-violet-950/25 p-5 sm:p-6 space-y-3'
+            : 'space-y-2.5'
+        }
+      >
         <span className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
           {en ? '1. Choose Logo Mark & Wordmark Style' : '1. Pilih Gaya Emblem & Wordmark Logo'}
         </span>
@@ -572,7 +596,13 @@ export function LogoCustomizer({
       </div>
 
       {/* GRID PILIHAN LAYOUT SLOGAN (6 KARTU) */}
-      <div className="space-y-2.5">
+      <div
+        className={
+          !compact
+            ? 'rounded-xl border border-teal-200/90 dark:border-teal-800/60 bg-teal-50/80 dark:bg-teal-950/25 p-5 sm:p-6 space-y-3'
+            : 'space-y-2.5'
+        }
+      >
         <span className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
           {en ? '2. Choose Slogan Layout & Position' : '2. Pilih Gaya Layout & Posisi Slogan'}
         </span>
@@ -613,7 +643,13 @@ export function LogoCustomizer({
       {/* SLOGAN INPUT + FONT PAIRING + WORDMARK TONE */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Slogan Input & Slogan Font */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/85 p-4 space-y-3">
+        <div
+          className={
+            !compact
+              ? 'rounded-xl border border-sky-200/90 dark:border-sky-800/60 bg-sky-50/80 dark:bg-sky-950/25 p-5 space-y-3'
+              : 'rounded-xl border border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/85 p-4 space-y-3'
+          }
+        >
           <div>
             <label
               htmlFor={compact ? 'newbie-slogan' : 'logo-slogan-input'}
@@ -660,7 +696,13 @@ export function LogoCustomizer({
         </div>
 
         {/* Wordmark Accent Mode & Font Family */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/85 p-4 space-y-3">
+        <div
+          className={
+            !compact
+              ? 'rounded-xl border border-indigo-200/90 dark:border-indigo-800/60 bg-indigo-50/80 dark:bg-indigo-950/25 p-5 space-y-3'
+              : 'rounded-xl border border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/85 p-4 space-y-3'
+          }
+        >
           <div className="flex items-center gap-1.5">
             <Type className="w-4 h-4 ml-accent-text shrink-0" />
             <span className="text-xs font-semibold text-slate-900 dark:text-white">
