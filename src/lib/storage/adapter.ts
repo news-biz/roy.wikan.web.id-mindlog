@@ -4,7 +4,11 @@ import type {
   Note,
   VaultStats,
 } from '../../types/note';
-import { isDevPreviewEnvironment } from '../config';
+import {
+  exportConfigJsContent,
+  isDevPreviewEnvironment,
+  markRemoteConfigSynced,
+} from '../config';
 import {
   countLockedBlocks,
   parseMarkdownWithFrontmatter,
@@ -310,6 +314,182 @@ export class StorageAdapter {
       throw new Error('Konfigurasi GitHub & Token diperlukan untuk commit public/ads.txt ke repo.');
     }
     await this.putGitHubFile('public/ads.txt', adsTxtContent, 'chore(adsense): perbarui public/ads.txt');
+  }
+
+  // ---------------------------------------------------------------------------
+  // REMOTE SITE CONFIG SYNC (D1 & GITHUB)
+  // ---------------------------------------------------------------------------
+  async loadRemoteConfig(): Promise<{
+    config: {
+      site?: Partial<DevLogConfig['site']>;
+      adsense?: Partial<DevLogConfig['adsense']>;
+    };
+    updatedAt: string | null;
+  } | null> {
+    if (this.isD1Configured) {
+      try {
+        const res = await fetch(`${this.config.d1.workerUrl}/api/config`, {
+          cache: 'no-store',
+        });
+        if (!res.ok) return null;
+        const data = (await res.json()) as {
+          config?: {
+            site?: Partial<DevLogConfig['site']>;
+            adsense?: Partial<DevLogConfig['adsense']>;
+          } | null;
+          updatedAt?: string | null;
+        };
+        if (data && data.config) {
+          return {
+            config: data.config,
+            updatedAt: data.updatedAt || null,
+          };
+        }
+      } catch {
+        // Abaikan kegagalan jaringan/CORS saat mengambil config D1
+      }
+      return null;
+    }
+
+    if (this.isGitHubConfigured) {
+      try {
+        const { owner, repo, branch } = this.config.github;
+        const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(
+          repo
+        )}/contents/public/config.js?ref=${encodeURIComponent(branch || 'main')}`;
+        const res = await fetch(apiUrl, { headers: this.getGitHubHeaders() });
+        if (!res.ok) return null;
+        const json = (await res.json()) as { content?: string };
+        if (!json.content) return null;
+        const rawText = base64ToUtf8(json.content);
+        const match = rawText.match(/window\.DEVLOG_CONFIG\s*=\s*(\{[\s\S]*\})\s*;?/);
+        if (!match?.[1]) return null;
+        const parsed = JSON.parse(match[1]) as Partial<DevLogConfig>;
+        return {
+          config: {
+            site: parsed.site,
+            adsense: parsed.adsense,
+          },
+          updatedAt: null,
+        };
+      } catch {
+        return null;
+      }
+    }
+
+    return null;
+  }
+
+  async saveRemoteConfig(cfg: DevLogConfig): Promise<{
+    synced: boolean;
+    target: 'd1' | 'github' | 'local-only';
+    updatedAt?: string | null;
+    reason?: 'no-d1-token' | 'no-github-token' | 'no-remote-backend';
+    error?: string;
+  }> {
+    const cleanTargetD1 =
+      cfg.storageMode === 'd1' && Boolean(cfg.d1.workerUrl.trim());
+    const cleanTargetGitHub =
+      cfg.storageMode === 'github' && Boolean(cfg.github.owner.trim() && cfg.github.repo.trim());
+
+    if (cleanTargetD1) {
+      if (!this.d1Token) {
+        return {
+          synced: false,
+          target: 'local-only',
+          reason: 'no-d1-token',
+        };
+      }
+      const workerBase = cfg.d1.workerUrl.trim().replace(/\/+$/, '');
+      try {
+        const res = await fetch(`${workerBase}/api/config`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${this.d1Token}`,
+          },
+          body: JSON.stringify({
+            site: cfg.site,
+            adsense: cfg.adsense,
+          }),
+        });
+        if (!res.ok) {
+          const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+          return {
+            synced: false,
+            target: 'd1',
+            error: errBody.error || `Worker menolak penyimpanan config (${res.status}).`,
+          };
+        }
+        const data = (await res.json()) as {
+          config?: {
+            site?: Partial<DevLogConfig['site']>;
+            adsense?: Partial<DevLogConfig['adsense']>;
+          };
+          updatedAt?: string | null;
+        };
+        const syncedPayload = {
+          site: data.config?.site || cfg.site,
+          adsense: data.config?.adsense || cfg.adsense,
+        };
+        markRemoteConfigSynced(syncedPayload, data.updatedAt);
+        return {
+          synced: true,
+          target: 'd1',
+          updatedAt: data.updatedAt || null,
+        };
+      } catch {
+        return {
+          synced: false,
+          target: 'd1',
+          error:
+            'Koneksi ke Cloudflare Worker gagal saat sinkronisasi config (periksa CORS ALLOWED_ORIGIN).',
+        };
+      }
+    }
+
+    if (cleanTargetGitHub) {
+      if (!this.githubToken) {
+        return {
+          synced: false,
+          target: 'local-only',
+          reason: 'no-github-token',
+        };
+      }
+      try {
+        const tempAdapter = new StorageAdapter(cfg, {
+          githubToken: this.githubToken,
+          d1Token: this.d1Token,
+        });
+        await tempAdapter.putGitHubFile(
+          'public/config.js',
+          exportConfigJsContent(cfg),
+          'chore(config): perbarui tampilan & identitas situs'
+        );
+        const nowIso = new Date().toISOString();
+        markRemoteConfigSynced({ site: cfg.site, adsense: cfg.adsense }, nowIso);
+        return {
+          synced: true,
+          target: 'github',
+          updatedAt: nowIso,
+        };
+      } catch (err) {
+        return {
+          synced: false,
+          target: 'github',
+          error:
+            err instanceof Error
+              ? err.message
+              : 'Gagal commit public/config.js ke repository GitHub.',
+        };
+      }
+    }
+
+    return {
+      synced: false,
+      target: 'local-only',
+      reason: 'no-remote-backend',
+    };
   }
 
   // ---------------------------------------------------------------------------

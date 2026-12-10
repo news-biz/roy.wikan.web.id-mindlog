@@ -24,7 +24,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   buildWaMeUrl,
   clearRuntimeConfigOverride,
@@ -111,6 +111,32 @@ export function AdminDashboard({
       return 'newbie';
     }
   });
+  const [configSyncState, setConfigSyncState] = useState<
+    'idle' | 'pending' | 'syncing' | 'synced' | 'local-only' | 'error'
+  >('idle');
+  const [configSyncDetail, setConfigSyncDetail] = useState<string>('');
+  const syncTimerRef = useRef<number | null>(null);
+  const syncInFlightRef = useRef(false);
+  const queuedConfigRef = useRef<DevLogConfig | null>(null);
+  const latestStorageRef = useRef(storage);
+
+  useEffect(() => {
+    latestStorageRef.current = storage;
+  }, [storage]);
+
+  useEffect(() => {
+    return () => {
+      if (syncTimerRef.current) {
+        window.clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+        if (queuedConfigRef.current) {
+          const pending = queuedConfigRef.current;
+          queuedConfigRef.current = null;
+          void latestStorageRef.current.saveRemoteConfig(pending);
+        }
+      }
+    };
+  }, []);
 
   const handleSetExperienceMode = (nextMode: 'newbie' | 'advanced') => {
     setSettingsExperienceMode(nextMode);
@@ -300,17 +326,152 @@ export function AdminDashboard({
     }
   }, [tab]);
 
-  const handleLiveSiteAppearance = (patch: Partial<DevLogConfig['site']>) => {
+  const flushRemoteConfigSync = useCallback(
+    async (
+      targetCfg: DevLogConfig
+    ): Promise<{
+      synced: boolean;
+      target: 'd1' | 'github' | 'local-only';
+      reason?: string;
+      error?: string;
+    }> => {
+      if (syncInFlightRef.current) {
+        queuedConfigRef.current = targetCfg;
+        return { synced: false, target: 'local-only', reason: 'queued' };
+      }
+
+      syncInFlightRef.current = true;
+      setConfigSyncState('syncing');
+      setConfigSyncDetail(
+        en
+          ? 'Saved to localStorage, syncing to backend...'
+          : 'Tersimpan di localStorage, menyinkronkan ke backend...'
+      );
+
+      let result: {
+        synced: boolean;
+        target: 'd1' | 'github' | 'local-only';
+        updatedAt?: string | null;
+        reason?: 'no-d1-token' | 'no-github-token' | 'no-remote-backend';
+        error?: string;
+      } = { synced: false, target: 'local-only' };
+
+      try {
+        result = await latestStorageRef.current.saveRemoteConfig(targetCfg);
+      } finally {
+        syncInFlightRef.current = false;
+      }
+
+      if (queuedConfigRef.current) {
+        const nextQueued = queuedConfigRef.current;
+        queuedConfigRef.current = null;
+        return flushRemoteConfigSync(nextQueued);
+      }
+
+      if (result.synced && result.target === 'd1') {
+        setConfigSyncState('synced');
+        setConfigSyncDetail(
+          en
+            ? 'Instantly saved to localStorage & Cloudflare D1.'
+            : 'Tersimpan instan di localStorage & Cloudflare D1.'
+        );
+      } else if (result.synced && result.target === 'github') {
+        setConfigSyncState('synced');
+        setConfigSyncDetail(
+          en
+            ? 'Instantly saved to localStorage & GitHub repo (public/config.js).'
+            : 'Tersimpan instan di localStorage & Repo GitHub (public/config.js).'
+        );
+      } else if (result.error) {
+        setConfigSyncState('error');
+        setConfigSyncDetail(result.error);
+      } else {
+        setConfigSyncState('local-only');
+        if (result.reason === 'no-d1-token') {
+          setConfigSyncDetail(
+            en
+              ? 'Saved in localStorage. Log in with your Worker ADMIN_SECRET to also sync directly to Cloudflare D1.'
+              : 'Tersimpan di localStorage. Login dengan Secret Worker agar otomatis ikut tersimpan ke Cloudflare D1.'
+          );
+        } else if (result.reason === 'no-github-token') {
+          setConfigSyncDetail(
+            en
+              ? 'Saved in localStorage. Log in with your GitHub PAT to also commit public/config.js automatically.'
+              : 'Tersimpan di localStorage. Login dengan GitHub PAT agar otomatis ikut ter-commit ke repo GitHub.'
+          );
+        } else {
+          setConfigSyncDetail(
+            en
+              ? 'Saved instantly in localStorage.'
+              : 'Tersimpan instan di localStorage browser.'
+          );
+        }
+      }
+
+      return result;
+    },
+    [en]
+  );
+
+  const scheduleRemoteConfigSync = useCallback(
+    (nextCfg: DevLogConfig, immediate = false) => {
+      if (syncTimerRef.current) {
+        window.clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+
+      if (immediate) {
+        queuedConfigRef.current = null;
+        void flushRemoteConfigSync(nextCfg);
+        return;
+      }
+
+      queuedConfigRef.current = nextCfg;
+      setConfigSyncState('pending');
+      setConfigSyncDetail(
+        en
+          ? 'Saved to localStorage · Preparing backend sync...'
+          : 'Tersimpan di localStorage · Menyiapkan sinkronisasi Cloudflare/GitHub...'
+      );
+      syncTimerRef.current = window.setTimeout(() => {
+        syncTimerRef.current = null;
+        const pending = queuedConfigRef.current || nextCfg;
+        queuedConfigRef.current = null;
+        void flushRemoteConfigSync(pending);
+      }, 700);
+    },
+    [en, flushRemoteConfigSync]
+  );
+
+  const handleLiveSiteAppearance = (
+    patch: Partial<DevLogConfig['site']>,
+    options?: { immediateRemote?: boolean }
+  ) => {
     const updatedSite = {
       ...cfgDraft.site,
       ...patch,
     };
+
+    let nextAdsense = cfgDraft.adsense;
+    if (patch.footerWhatsapp !== undefined) {
+      const prevWa = cfgDraft.site.footerWhatsapp.trim();
+      const nextWa = updatedSite.footerWhatsapp.trim();
+      if (!cfgDraft.adsense.contactPhone.trim() || cfgDraft.adsense.contactPhone.trim() === prevWa) {
+        nextAdsense = { ...cfgDraft.adsense, contactPhone: nextWa };
+      }
+    }
+
+    const saved = saveRuntimeConfigOverride({
+      site: updatedSite,
+      adsense: nextAdsense,
+    });
     setCfgDraft((prev) => ({
       ...prev,
-      site: updatedSite,
+      site: saved.site,
+      adsense: saved.adsense,
     }));
-    const saved = saveRuntimeConfigOverride({ site: updatedSite });
     onConfigChanged(saved);
+    scheduleRemoteConfigSync(saved, Boolean(options?.immediateRemote));
   };
 
   const handleChangeLanguage = (nextLang: SiteLanguage) => {
@@ -328,17 +489,17 @@ export function AdminDashboard({
       location: swapped.location,
     };
 
-    setCfgDraft((prev) => ({
-      ...prev,
-      site: updatedSite,
-      adsense: updatedAdsense,
-    }));
-
     const saved = saveRuntimeConfigOverride({
       site: updatedSite,
       adsense: updatedAdsense,
     });
+    setCfgDraft((prev) => ({
+      ...prev,
+      site: saved.site,
+      adsense: saved.adsense,
+    }));
     onConfigChanged(saved);
+    scheduleRemoteConfigSync(saved, true);
 
     setStatusMessage(
       settingsExperienceMode === 'newbie'
@@ -359,10 +520,13 @@ export function AdminDashboard({
     applyThemeBackgroundMode(resolvedBgMode, true);
     onThemeModeChanged(resolvedBgMode);
 
-    handleLiveSiteAppearance({
-      palette: paletteId,
-      paletteMode: resolvedBgMode,
-    });
+    handleLiveSiteAppearance(
+      {
+        palette: paletteId,
+        paletteMode: resolvedBgMode,
+      },
+      { immediateRemote: true }
+    );
 
     const paletteName = THEME_PALETTES.find((p) => p.id === paletteId)?.name ?? paletteId;
     const bgLabel = resolvedBgMode === 'light'
@@ -404,6 +568,12 @@ export function AdminDashboard({
     setErrorMessage(null);
     setStatusMessage(null);
 
+    if (syncTimerRef.current) {
+      window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+      queuedConfigRef.current = null;
+    }
+
     let nextAdminHash = cfgDraft.admin.passwordHash;
     if (newAdminPass.trim()) {
       if (newAdminPass.trim().length < 8) {
@@ -435,14 +605,43 @@ export function AdminDashboard({
     onThemeModeChanged(updated.site.paletteMode);
     onConfigChanged(updated);
     setNewAdminPass('');
+
+    const syncRes = await flushRemoteConfigSync(updated);
+    if (syncRes.error) {
+      setStatusMessage(
+        en
+          ? 'Settings saved in localStorage, but backend sync failed.'
+          : 'Pengaturan tersimpan di localStorage, namun sinkronisasi ke backend gagal.'
+      );
+      setErrorMessage(syncRes.error);
+      return;
+    }
+
+    if (syncRes.synced && syncRes.target === 'd1') {
+      setStatusMessage(
+        en
+          ? 'Settings saved in localStorage & synced to Cloudflare D1!'
+          : 'Pengaturan tersimpan di localStorage & Cloudflare D1!'
+      );
+      return;
+    }
+    if (syncRes.synced && syncRes.target === 'github') {
+      setStatusMessage(
+        en
+          ? 'Settings saved in localStorage & committed to GitHub (public/config.js)!'
+          : 'Pengaturan tersimpan di localStorage & di-commit ke GitHub (public/config.js)!'
+      );
+      return;
+    }
+
     setStatusMessage(
       settingsExperienceMode === 'newbie'
         ? en
           ? 'Your blog settings have been saved!'
-          : 'Pengaturan blog kamu berhasil disimpan!'
+          : 'Pengaturan blog kamu berhasil disimpan di browser ini!'
         : en
-        ? 'Settings saved in this browser. Copy the config.js snippet below to deploy permanently.'
-        : 'Pengaturan berhasil disimpan di browser ini. Untuk menyimpannya permanen ke repo, salin cuplikan config.js di bawah.'
+        ? 'Settings saved in localStorage. Log in with Worker Secret / GitHub PAT for automatic remote sync, or copy config.js below.'
+        : 'Pengaturan tersimpan di localStorage browser ini. Login dengan Secret Worker / GitHub PAT untuk sinkronisasi otomatis, atau salin config.js di bawah.'
     );
   };
 
@@ -874,6 +1073,40 @@ export function AdminDashboard({
             </div>
           </div>
 
+          {configSyncState !== 'idle' && (
+            <div
+              role="status"
+              aria-live="polite"
+              className={`rounded-xl border px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 ${
+                configSyncState === 'synced'
+                  ? 'border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/90 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200'
+                  : configSyncState === 'error'
+                  ? 'border-red-200 dark:border-red-800/60 bg-red-50/90 dark:bg-red-950/30 text-red-800 dark:text-red-200'
+                  : configSyncState === 'local-only'
+                  ? 'border-amber-200 dark:border-amber-800/60 bg-amber-50/90 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200'
+                  : 'border-sky-200 dark:border-sky-800/60 bg-sky-50/90 dark:bg-sky-950/30 text-sky-800 dark:text-sky-200'
+              }`}
+            >
+              <div className="flex items-center gap-2 font-medium">
+                {configSyncState === 'synced' ? (
+                  <Check className="w-3.5 h-3.5 shrink-0" />
+                ) : configSyncState === 'syncing' || configSyncState === 'pending' ? (
+                  <RefreshCw className="w-3.5 h-3.5 shrink-0 animate-spin" />
+                ) : (
+                  <Globe className="w-3.5 h-3.5 shrink-0" />
+                )}
+                <span>{configSyncDetail}</span>
+              </div>
+              <span className="text-[11px] opacity-80">
+                {config.storageMode === 'd1'
+                  ? 'Backend: Cloudflare D1'
+                  : config.storageMode === 'github'
+                  ? 'Backend: GitHub Repo'
+                  : 'Backend: Lokal'}
+              </span>
+            </div>
+          )}
+
           {settingsExperienceMode === 'newbie' ? (
             <form onSubmit={handleSaveSettings} className="space-y-6">
               {/* NEWBIE 1: WARNA & SUASANA BLOG — Rose Surface */}
@@ -1089,9 +1322,7 @@ export function AdminDashboard({
                       id="newbie-author"
                       type="text"
                       value={cfgDraft.site.author}
-                      onChange={(e) =>
-                        setCfgDraft((p) => ({ ...p, site: { ...p.site, author: e.target.value } }))
-                      }
+                      onChange={(e) => handleLiveSiteAppearance({ author: e.target.value })}
                       placeholder={en ? 'Your name' : 'Namamu'}
                       className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                     />
@@ -1120,10 +1351,7 @@ export function AdminDashboard({
                       type="text"
                       value={cfgDraft.site.footerCopyright}
                       onChange={(e) =>
-                        setCfgDraft((p) => ({
-                          ...p,
-                          site: { ...p.site, footerCopyright: e.target.value },
-                        }))
+                        handleLiveSiteAppearance({ footerCopyright: e.target.value })
                       }
                       placeholder={en ? 'My Personal Blog' : 'Misal: Blog Nadya'}
                       className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
@@ -1461,7 +1689,11 @@ export function AdminDashboard({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <button
                   type="button"
-                  onClick={() => setCfgDraft((p) => ({ ...p, storageMode: 'github' }))}
+                  onClick={() => {
+                    const saved = saveRuntimeConfigOverride({ storageMode: 'github' });
+                    setCfgDraft(saved);
+                    onConfigChanged(saved);
+                  }}
                   className={`p-4 rounded-xl border text-left transition-colors ${
                     cfgDraft.storageMode === 'github'
                       ? 'ml-accent-border bg-white dark:bg-slate-900 ring-2 ring-[var(--ml-accent)]'
@@ -1480,7 +1712,11 @@ export function AdminDashboard({
 
                 <button
                   type="button"
-                  onClick={() => setCfgDraft((p) => ({ ...p, storageMode: 'd1' }))}
+                  onClick={() => {
+                    const saved = saveRuntimeConfigOverride({ storageMode: 'd1' });
+                    setCfgDraft(saved);
+                    onConfigChanged(saved);
+                  }}
                   className={`p-4 rounded-xl border text-left transition-colors ${
                     cfgDraft.storageMode === 'd1'
                       ? 'ml-accent-border bg-white dark:bg-slate-900 ring-2 ring-[var(--ml-accent)]'
@@ -1555,9 +1791,7 @@ export function AdminDashboard({
                 <input
                   type="text"
                   value={cfgDraft.site.author}
-                  onChange={(e) =>
-                    setCfgDraft((p) => ({ ...p, site: { ...p.site, author: e.target.value } }))
-                  }
+                  onChange={(e) => handleLiveSiteAppearance({ author: e.target.value })}
                   className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                 />
               </div>
@@ -1568,10 +1802,10 @@ export function AdminDashboard({
                 <select
                   value={cfgDraft.site.notesPerPage}
                   onChange={(e) =>
-                    setCfgDraft((p) => ({
-                      ...p,
-                      site: { ...p.site, notesPerPage: Number(e.target.value) },
-                    }))
+                    handleLiveSiteAppearance(
+                      { notesPerPage: Number(e.target.value) },
+                      { immediateRemote: true }
+                    )
                   }
                   className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                 >
@@ -1595,7 +1829,10 @@ export function AdminDashboard({
                         id="logo-style-select"
                         value={cfgDraft.site.logoStyle}
                         onChange={(e) =>
-                          handleLiveSiteAppearance({ logoStyle: e.target.value as LogoStyleMode })
+                          handleLiveSiteAppearance(
+                            { logoStyle: e.target.value as LogoStyleMode },
+                            { immediateRemote: true }
+                          )
                         }
                         className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                       >
@@ -1724,7 +1961,10 @@ export function AdminDashboard({
                       type="checkbox"
                       checked={cfgDraft.site.showHeroKicker !== false}
                       onChange={(e) =>
-                        handleLiveSiteAppearance({ showHeroKicker: e.target.checked })
+                        handleLiveSiteAppearance(
+                          { showHeroKicker: e.target.checked },
+                          { immediateRemote: true }
+                        )
                       }
                       className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-[var(--ml-accent)]"
                     />
@@ -1752,7 +1992,9 @@ export function AdminDashboard({
                     {cfgDraft.site.heroKicker.trim() && (
                       <button
                         type="button"
-                        onClick={() => handleLiveSiteAppearance({ heroKicker: '' })}
+                        onClick={() =>
+                          handleLiveSiteAppearance({ heroKicker: '' }, { immediateRemote: true })
+                        }
                         className="text-[11px] font-medium ml-accent-text hover:underline"
                       >
                         {en ? 'Reset to auto text' : 'Kembalikan ke teks otomatis'}
@@ -1789,10 +2031,7 @@ export function AdminDashboard({
                     type="text"
                     value={cfgDraft.site.footerCopyright}
                     onChange={(e) =>
-                      setCfgDraft((p) => ({
-                        ...p,
-                        site: { ...p.site, footerCopyright: e.target.value },
-                      }))
+                      handleLiveSiteAppearance({ footerCopyright: e.target.value })
                     }
                     placeholder="Pak Proyek"
                     className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
@@ -1810,10 +2049,7 @@ export function AdminDashboard({
                     type="text"
                     value={cfgDraft.site.footerWhatsapp}
                     onChange={(e) =>
-                      setCfgDraft((p) => ({
-                        ...p,
-                        site: { ...p.site, footerWhatsapp: e.target.value },
-                      }))
+                      handleLiveSiteAppearance({ footerWhatsapp: e.target.value })
                     }
                     placeholder="+628986886061"
                     className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
@@ -2019,6 +2255,7 @@ export function AdminDashboard({
                 const updated = saveRuntimeConfigOverride({ adsense: nextAdsense });
                 setCfgDraft(updated);
                 onConfigChanged(updated);
+                scheduleRemoteConfigSync(updated, true);
               }}
               onOpenLegalPage={onOpenLegalPage}
             />

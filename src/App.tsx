@@ -13,6 +13,7 @@ import { ShareBar } from './components/ShareBar';
 import { TagArchiveView } from './components/TagArchiveView';
 import { syncAdSenseHeadTags } from './lib/adsense';
 import {
+  applyRemoteConfigCache,
   buildWaMeUrl,
   formatFooterCopyright,
   getRuntimeConfig,
@@ -215,6 +216,27 @@ export default function App() {
   useEffect(() => {
     loadNotes();
   }, [loadNotes]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const remote = await storage.loadRemoteConfig();
+      if (cancelled || !remote) return;
+      const { config: nextConfig, applied } = applyRemoteConfigCache(
+        remote.config,
+        remote.updatedAt
+      );
+      if (applied) {
+        setConfig(nextConfig);
+        applyPaletteToDocument(nextConfig.site.palette);
+        applyThemeBackgroundMode(nextConfig.site.paletteMode, true);
+        setIsDark(nextConfig.site.paletteMode === 'dark');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [config.storageMode, config.d1.workerUrl, config.github.owner, config.github.repo]);
 
   // Sinkronisasi history browser (Tombol Back / Forward)
   useEffect(() => {

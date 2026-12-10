@@ -56,3 +56,11 @@ CREATE TABLE IF NOT EXISTS auth_rate_limits (
   window_start TEXT NOT NULL,
   locked_until TEXT
 );
+
+-- Tabel konfigurasi tampilan & identitas situs (disinkronkan otomatis dari Editor Room)
+CREATE TABLE IF NOT EXISTS site_config (
+  id TEXT PRIMARY KEY,
+  config_json TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
