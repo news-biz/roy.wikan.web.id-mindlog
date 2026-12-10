@@ -14,6 +14,7 @@
 
 const MAX_IMAGE_BYTES = 550 * 1024; // Batas aman ukuran WebP Base64 di row D1 (~550 KB)
 const MAX_NOTE_PAYLOAD_BYTES = 1024 * 1024; // 1 MB max body JSON
+const MAX_CONFIG_PAYLOAD_BYTES = 64 * 1024; // 64 KB max body untuk config tampilan & situs
 const MAX_SMALL_PAYLOAD_BYTES = 4096; // 4 KB max body untuk auth/track
 
 // Pengaturan Anti-Brute-Force & Anti-Flood L7
@@ -284,6 +285,69 @@ async function logPageView(request, env, slug, refererOverride = '') {
   } catch {
     // Jangan gagalkan respons utama jika pencatatan analitik gagal
   }
+}
+
+async function ensureSiteConfigTable(env) {
+  await env.DB.prepare(
+    `CREATE TABLE IF NOT EXISTS site_config (
+       id TEXT PRIMARY KEY,
+       config_json TEXT NOT NULL,
+       updated_at TEXT NOT NULL
+     )`
+  ).run();
+}
+
+function sanitizeSiteConfigPayload(raw, existing = {}) {
+  const prevSite = existing && typeof existing.site === 'object' && existing.site ? existing.site : {};
+  const prevAdsense =
+    existing && typeof existing.adsense === 'object' && existing.adsense ? existing.adsense : {};
+
+  const srcSite = raw && typeof raw.site === 'object' && raw.site ? raw.site : {};
+  const srcAdsense = raw && typeof raw.adsense === 'object' && raw.adsense ? raw.adsense : {};
+
+  const str = (val, maxLen) => String(val ?? '').slice(0, maxLen);
+
+  const site = { ...prevSite };
+  if ('title' in srcSite) site.title = str(srcSite.title, 160);
+  if ('logoText' in srcSite) site.logoText = str(srcSite.logoText, 120);
+  if ('heroTitle' in srcSite) site.heroTitle = str(srcSite.heroTitle, 220);
+  if ('description' in srcSite) site.description = str(srcSite.description, 500);
+  if ('author' in srcSite) site.author = str(srcSite.author, 120);
+  if ('baseUrl' in srcSite) site.baseUrl = str(srcSite.baseUrl, 300).trim().replace(/\/+$/, '');
+  if ('language' in srcSite) site.language = srcSite.language === 'en-US' ? 'en-US' : 'id-ID';
+  if ('palette' in srcSite) site.palette = str(srcSite.palette, 64);
+  if ('paletteMode' in srcSite) site.paletteMode = srcSite.paletteMode === 'dark' ? 'dark' : 'light';
+  if ('logoStyle' in srcSite) site.logoStyle = str(srcSite.logoStyle, 64);
+  if ('logoSlogan' in srcSite) site.logoSlogan = str(srcSite.logoSlogan, 160);
+  if ('showHeroKicker' in srcSite) site.showHeroKicker = Boolean(srcSite.showHeroKicker);
+  if ('heroKicker' in srcSite) site.heroKicker = str(srcSite.heroKicker, 240);
+  if ('notesPerPage' in srcSite) {
+    const n = Number(srcSite.notesPerPage);
+    site.notesPerPage = Number.isFinite(n) && n >= 2 && n <= 50 ? Math.round(n) : 5;
+  }
+  if ('footerCopyright' in srcSite) site.footerCopyright = str(srcSite.footerCopyright, 160);
+  if ('footerWhatsapp' in srcSite) site.footerWhatsapp = str(srcSite.footerWhatsapp, 40);
+
+  const adsense = { ...prevAdsense };
+  if ('publisherId' in srcAdsense) adsense.publisherId = str(srcAdsense.publisherId, 64).trim();
+  if ('enableVerificationScript' in srcAdsense) {
+    adsense.enableVerificationScript = Boolean(srcAdsense.enableVerificationScript);
+  }
+  if ('enableCookieNotice' in srcAdsense) {
+    adsense.enableCookieNotice = Boolean(srcAdsense.enableCookieNotice);
+  }
+  if ('contactEmail' in srcAdsense) adsense.contactEmail = str(srcAdsense.contactEmail, 160);
+  if ('contactPhone' in srcAdsense) adsense.contactPhone = str(srcAdsense.contactPhone, 40);
+  if ('location' in srcAdsense) adsense.location = str(srcAdsense.location, 160);
+  if ('legalEntityName' in srcAdsense) adsense.legalEntityName = str(srcAdsense.legalEntityName, 160);
+  if ('aboutBio' in srcAdsense) adsense.aboutBio = str(srcAdsense.aboutBio, 4000);
+  if ('contactNote' in srcAdsense) adsense.contactNote = str(srcAdsense.contactNote, 2000);
+  if ('customPrivacyExtra' in srcAdsense) {
+    adsense.customPrivacyExtra = str(srcAdsense.customPrivacyExtra, 4000);
+  }
+  if ('lastUpdated' in srcAdsense) adsense.lastUpdated = str(srcAdsense.lastUpdated, 32);
+
+  return { site, adsense };
 }
 
 export default {
@@ -724,9 +788,122 @@ export default {
       });
     }
 
-    // 12. Dinamis ads.txt untuk verifikasi Google AdSense
+    // 12. Konfigurasi Situs Publik (GET publik, POST Editor Room Only)
+    if (path === '/api/config' && request.method === 'GET') {
+      try {
+        await ensureSiteConfigTable(env);
+        const row = await env.DB.prepare(
+          'SELECT config_json, updated_at FROM site_config WHERE id = ?1 LIMIT 1'
+        )
+          .bind('default')
+          .first();
+
+        if (!row) {
+          return jsonResponse({ config: null, updatedAt: null }, 200, request, env, {
+            'Cache-Control': 'no-store',
+          });
+        }
+
+        let parsed = null;
+        try {
+          parsed = JSON.parse(row.config_json);
+        } catch {
+          parsed = null;
+        }
+        return jsonResponse(
+          { config: parsed, updatedAt: row.updated_at || null },
+          200,
+          request,
+          env,
+          { 'Cache-Control': 'no-store' }
+        );
+      } catch {
+        return jsonResponse({ config: null, updatedAt: null }, 200, request, env, {
+          'Cache-Control': 'no-store',
+        });
+      }
+    }
+
+    if (path === '/api/config' && request.method === 'POST') {
+      const ipHash = await getHashedClientIp(request, env);
+      const lockedSeconds = await checkAuthLockout(ipHash, env);
+      if (lockedSeconds > 0) {
+        return jsonResponse(
+          { error: `Akses dibatasi sementara (${lockedSeconds} detik).` },
+          429,
+          request,
+          env,
+          { 'Retry-After': String(lockedSeconds), 'Cache-Control': 'no-store' }
+        );
+      }
+      if (!(await isAuthorized(request, env))) {
+        await recordAuthFailure(ipHash, env);
+        return jsonResponse({ error: 'Unauthorized' }, 401, request, env, {
+          'Cache-Control': 'no-store',
+        });
+      }
+
+      let body;
+      try {
+        body = await readJsonWithLimit(request, MAX_CONFIG_PAYLOAD_BYTES);
+      } catch (err) {
+        if (err && err.message === 'PAYLOAD_TOO_LARGE') {
+          return jsonResponse({ error: 'Payload konfigurasi terlalu besar.' }, 413, request, env);
+        }
+        return jsonResponse({ error: 'Format JSON tidak valid.' }, 400, request, env);
+      }
+
+      await ensureSiteConfigTable(env);
+      const existingRow = await env.DB.prepare(
+        'SELECT config_json FROM site_config WHERE id = ?1 LIMIT 1'
+      )
+        .bind('default')
+        .first();
+      let existingObj = {};
+      if (existingRow && existingRow.config_json) {
+        try {
+          existingObj = JSON.parse(existingRow.config_json) || {};
+        } catch {
+          existingObj = {};
+        }
+      }
+
+      const cleanConfig = sanitizeSiteConfigPayload(body, existingObj);
+      const now = new Date().toISOString();
+
+      await env.DB.prepare(
+        `INSERT INTO site_config (id, config_json, updated_at)
+         VALUES (?1, ?2, ?3)
+         ON CONFLICT(id) DO UPDATE SET
+           config_json = excluded.config_json,
+           updated_at = excluded.updated_at`
+      )
+        .bind('default', JSON.stringify(cleanConfig), now)
+        .run();
+
+      return jsonResponse({ ok: true, config: cleanConfig, updatedAt: now }, 200, request, env, {
+        'Cache-Control': 'no-store',
+      });
+    }
+
+    // 13. Dinamis ads.txt untuk verifikasi Google AdSense
     if (path === '/ads.txt' && request.method === 'GET') {
-      const rawPub = String(env.ADSENSE_PUBLISHER_ID || '').trim().toLowerCase();
+      let rawPub = String(env.ADSENSE_PUBLISHER_ID || '').trim().toLowerCase();
+      if (!rawPub) {
+        try {
+          const row = await env.DB.prepare(
+            'SELECT config_json FROM site_config WHERE id = ?1 LIMIT 1'
+          )
+            .bind('default')
+            .first();
+          if (row && row.config_json) {
+            const parsed = JSON.parse(row.config_json);
+            rawPub = String(parsed?.adsense?.publisherId || '').trim().toLowerCase();
+          }
+        } catch {
+          // Abaikan jika tabel belum ada
+        }
+      }
       const m = rawPub.match(/^(?:ca-)?pub-(\d{10,20})$/);
       const body = m
         ? `google.com, pub-${m[1]}, DIRECT, f08c47fec0942fa0\n`

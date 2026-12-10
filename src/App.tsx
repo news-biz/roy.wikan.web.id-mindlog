@@ -12,7 +12,13 @@ import { SeoInspectorView } from './components/SeoInspectorView';
 import { ShareBar } from './components/ShareBar';
 import { TagArchiveView } from './components/TagArchiveView';
 import { syncAdSenseHeadTags } from './lib/adsense';
-import { buildWaMeUrl, formatFooterCopyright, getRuntimeConfig } from './lib/config';
+import {
+  applyRemoteConfigCache,
+  buildWaMeUrl,
+  formatFooterCopyright,
+  getRuntimeConfig,
+  isDevPreviewEnvironment,
+} from './lib/config';
 import { isEnglishLang } from './lib/i18n';
 import { applyPaletteToDocument, applyThemeBackgroundMode } from './lib/palettes';
 import {
@@ -27,6 +33,7 @@ import { StorageAdapter } from './lib/storage/adapter';
 import type { AdminSession, DevLogConfig, Note } from './types/note';
 
 const SESSION_KEY = 'devlog_admin_session_v1';
+const DEV_LOGGED_OUT_KEY = 'devlog_dev_logged_out_v1';
 const FONT_SCALE_KEY = 'devlog_font_scale';
 const FONT_SCALE_STEPS = [100, 115, 130, 145] as const;
 const PATH_VIEW_ROUTES = new Set<ActiveRoute>([
@@ -121,6 +128,12 @@ function restoreStoredSession(): AdminSession {
       const parsed = JSON.parse(raw) as AdminSession;
       if (parsed && parsed.authenticated) return parsed;
     }
+    if (
+      isDevPreviewEnvironment() &&
+      window.sessionStorage.getItem(DEV_LOGGED_OUT_KEY) !== '1'
+    ) {
+      return { authenticated: true, method: 'local-setup' };
+    }
   } catch {
     // ignore
   }
@@ -203,6 +216,27 @@ export default function App() {
   useEffect(() => {
     loadNotes();
   }, [loadNotes]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const remote = await storage.loadRemoteConfig();
+      if (cancelled || !remote) return;
+      const { config: nextConfig, applied } = applyRemoteConfigCache(
+        remote.config,
+        remote.updatedAt
+      );
+      if (applied) {
+        setConfig(nextConfig);
+        applyPaletteToDocument(nextConfig.site.palette);
+        applyThemeBackgroundMode(nextConfig.site.paletteMode, true);
+        setIsDark(nextConfig.site.paletteMode === 'dark');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [config.storageMode, config.d1.workerUrl, config.github.owner, config.github.repo]);
 
   // Sinkronisasi history browser (Tombol Back / Forward)
   useEffect(() => {
@@ -351,12 +385,21 @@ export default function App() {
   const handleOpenAdmin = () => {
     if (session.authenticated) {
       navigateUrl('admin');
-    } else {
-      setLoginModalOpen(true);
+      return;
     }
+    if (isDevPreviewEnvironment()) {
+      window.sessionStorage.removeItem(DEV_LOGGED_OUT_KEY);
+      const devSession: AdminSession = { authenticated: true, method: 'local-setup' };
+      setSession(devSession);
+      window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(devSession));
+      navigateUrl('admin');
+      return;
+    }
+    setLoginModalOpen(true);
   };
 
   const handleAuthenticated = (nextSession: AdminSession, rememberInLocalStorage: boolean) => {
+    window.sessionStorage.removeItem(DEV_LOGGED_OUT_KEY);
     setSession(nextSession);
     const serialized = JSON.stringify(nextSession);
     window.sessionStorage.setItem(SESSION_KEY, serialized);
@@ -372,6 +415,7 @@ export default function App() {
   const handleLogout = () => {
     setSession({ authenticated: false, method: 'passphrase' });
     setPendingEditNote(null);
+    window.sessionStorage.setItem(DEV_LOGGED_OUT_KEY, '1');
     window.sessionStorage.removeItem(SESSION_KEY);
     window.localStorage.removeItem(SESSION_KEY);
     navigateUrl('home');

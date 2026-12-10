@@ -19,6 +19,8 @@ declare global {
 }
 
 const OVERRIDE_STORAGE_KEY = 'devlog_runtime_config_override';
+const REMOTE_CONFIG_CACHE_KEY = 'devlog_remote_config_cache';
+const LOCAL_CONFIG_UPDATED_AT_KEY = 'devlog_config_local_updated_at';
 
 const DEFAULT_ADSENSE: AdSenseConfig = {
   publisherId: '',
@@ -84,11 +86,34 @@ function inferDefaultEmail(hostname: string): string {
   return `halo@${hostname.replace(/^www\./, '')}`;
 }
 
+export function isDevPreviewEnvironment(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    /^ais-(?:dev|pre)-[^.]+\.[^.]+\.run\.app$/i.test(host)
+  );
+}
+
 export function getRuntimeConfig(): DevLogConfig {
   const globalCfg = (typeof window !== 'undefined' && window.DEVLOG_CONFIG) || {};
+  let remoteCacheCfg: Partial<DevLogConfig> = {};
   let overrideCfg: Partial<DevLogConfig> = {};
 
   if (typeof window !== 'undefined') {
+    try {
+      const rawRemote = window.localStorage.getItem(REMOTE_CONFIG_CACHE_KEY);
+      if (rawRemote) {
+        const parsedRemote = JSON.parse(rawRemote) as { config?: Partial<DevLogConfig> };
+        if (parsedRemote && parsedRemote.config) {
+          remoteCacheCfg = parsedRemote.config;
+        }
+      }
+    } catch {
+      remoteCacheCfg = {};
+    }
+
     try {
       const raw = window.localStorage.getItem(OVERRIDE_STORAGE_KEY);
       if (raw) {
@@ -100,37 +125,61 @@ export function getRuntimeConfig(): DevLogConfig {
   }
 
   const rawPalette =
-    overrideCfg.site?.palette ?? globalCfg.site?.palette ?? DEFAULT_CONFIG.site.palette;
+    overrideCfg.site?.palette ??
+    remoteCacheCfg.site?.palette ??
+    globalCfg.site?.palette ??
+    DEFAULT_CONFIG.site.palette;
   const rawPaletteMode =
-    overrideCfg.site?.paletteMode ?? globalCfg.site?.paletteMode ?? DEFAULT_CONFIG.site.paletteMode;
+    overrideCfg.site?.paletteMode ??
+    remoteCacheCfg.site?.paletteMode ??
+    globalCfg.site?.paletteMode ??
+    DEFAULT_CONFIG.site.paletteMode;
   const rawLogoStyle =
-    overrideCfg.site?.logoStyle ?? globalCfg.site?.logoStyle ?? DEFAULT_CONFIG.site.logoStyle;
+    overrideCfg.site?.logoStyle ??
+    remoteCacheCfg.site?.logoStyle ??
+    globalCfg.site?.logoStyle ??
+    DEFAULT_CONFIG.site.logoStyle;
   const rawShowHeroKicker =
     overrideCfg.site?.showHeroKicker ??
+    remoteCacheCfg.site?.showHeroKicker ??
     globalCfg.site?.showHeroKicker ??
     DEFAULT_CONFIG.site.showHeroKicker;
   const rawPerPage = Number(
-    overrideCfg.site?.notesPerPage ?? globalCfg.site?.notesPerPage ?? DEFAULT_CONFIG.site.notesPerPage
+    overrideCfg.site?.notesPerPage ??
+      remoteCacheCfg.site?.notesPerPage ??
+      globalCfg.site?.notesPerPage ??
+      DEFAULT_CONFIG.site.notesPerPage
   );
 
   const siteTitle =
-    overrideCfg.site?.title ?? globalCfg.site?.title ?? DEFAULT_CONFIG.site.title;
+    overrideCfg.site?.title ??
+    remoteCacheCfg.site?.title ??
+    globalCfg.site?.title ??
+    DEFAULT_CONFIG.site.title;
   const siteAuthor =
-    overrideCfg.site?.author ?? globalCfg.site?.author ?? DEFAULT_CONFIG.site.author;
+    overrideCfg.site?.author ??
+    remoteCacheCfg.site?.author ??
+    globalCfg.site?.author ??
+    DEFAULT_CONFIG.site.author;
   const footerWhatsapp =
     overrideCfg.site?.footerWhatsapp ??
+    remoteCacheCfg.site?.footerWhatsapp ??
     globalCfg.site?.footerWhatsapp ??
     DEFAULT_CONFIG.site.footerWhatsapp;
 
   const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
   const resolvedLanguage = normalizeSiteLanguage(
-    overrideCfg.site?.language ?? globalCfg.site?.language ?? DEFAULT_CONFIG.site.language
+    overrideCfg.site?.language ??
+      remoteCacheCfg.site?.language ??
+      globalCfg.site?.language ??
+      DEFAULT_CONFIG.site.language
   );
   const isEn = resolvedLanguage === 'en-US';
 
   const mergedAdsense: AdSenseConfig = {
     ...DEFAULT_ADSENSE,
     ...(globalCfg.adsense || {}),
+    ...(remoteCacheCfg.adsense || {}),
     ...(overrideCfg.adsense || {}),
   };
 
@@ -152,6 +201,7 @@ export function getRuntimeConfig(): DevLogConfig {
 
   const rawHeroTitle =
     overrideCfg.site?.heroTitle ??
+    remoteCacheCfg.site?.heroTitle ??
     globalCfg.site?.heroTitle ??
     DEFAULT_CONFIG.site.heroTitle;
   const resolvedHeroTitle =
@@ -161,12 +211,14 @@ export function getRuntimeConfig(): DevLogConfig {
 
   const resolvedLogoText =
     overrideCfg.site?.logoText ??
+    remoteCacheCfg.site?.logoText ??
     globalCfg.site?.logoText ??
     globalCfg.site?.title ??
     DEFAULT_CONFIG.site.logoText;
 
   const rawDescription =
     overrideCfg.site?.description ??
+    remoteCacheCfg.site?.description ??
     globalCfg.site?.description ??
     DEFAULT_CONFIG.site.description;
   const resolvedDescription =
@@ -179,6 +231,7 @@ export function getRuntimeConfig(): DevLogConfig {
     site: {
       ...DEFAULT_CONFIG.site,
       ...(globalCfg.site || {}),
+      ...(remoteCacheCfg.site || {}),
       ...(overrideCfg.site || {}),
       logoText: resolvedLogoText,
       heroTitle: resolvedHeroTitle,
@@ -190,11 +243,17 @@ export function getRuntimeConfig(): DevLogConfig {
         : DEFAULT_CONFIG.site.paletteMode,
       logoStyle: isValidLogoStyle(rawLogoStyle) ? rawLogoStyle : DEFAULT_CONFIG.site.logoStyle,
       logoSlogan: String(
-        overrideCfg.site?.logoSlogan ?? globalCfg.site?.logoSlogan ?? DEFAULT_CONFIG.site.logoSlogan
+        overrideCfg.site?.logoSlogan ??
+          remoteCacheCfg.site?.logoSlogan ??
+          globalCfg.site?.logoSlogan ??
+          DEFAULT_CONFIG.site.logoSlogan
       ),
       showHeroKicker: rawShowHeroKicker !== false,
       heroKicker: String(
-        overrideCfg.site?.heroKicker ?? globalCfg.site?.heroKicker ?? DEFAULT_CONFIG.site.heroKicker
+        overrideCfg.site?.heroKicker ??
+          remoteCacheCfg.site?.heroKicker ??
+          globalCfg.site?.heroKicker ??
+          DEFAULT_CONFIG.site.heroKicker
       ),
       notesPerPage:
         Number.isFinite(rawPerPage) && rawPerPage >= 2 && rawPerPage <= 50 ? rawPerPage : 5,
@@ -252,18 +311,100 @@ export function saveRuntimeConfigOverride(partial: Partial<DevLogConfig>): DevLo
       adsense: { ...current.adsense, ...(partial.adsense || {}) },
     };
     window.localStorage.setItem(OVERRIDE_STORAGE_KEY, JSON.stringify(next));
+    window.localStorage.setItem(LOCAL_CONFIG_UPDATED_AT_KEY, String(Date.now()));
     return getRuntimeConfig();
   }
   return getRuntimeConfig();
 }
 
+export function applyRemoteConfigCache(
+  remote: {
+    site?: Partial<DevLogConfig['site']>;
+    adsense?: Partial<DevLogConfig['adsense']>;
+  },
+  remoteUpdatedAt?: string | null
+): { config: DevLogConfig; applied: boolean } {
+  if (typeof window === 'undefined') {
+    return { config: getRuntimeConfig(), applied: false };
+  }
+
+  const remoteTs = remoteUpdatedAt ? Date.parse(remoteUpdatedAt) : 0;
+  try {
+    window.localStorage.setItem(
+      REMOTE_CONFIG_CACHE_KEY,
+      JSON.stringify({
+        config: remote,
+        updatedAt: remoteUpdatedAt || new Date().toISOString(),
+      })
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+
+  const localTs = Number(window.localStorage.getItem(LOCAL_CONFIG_UPDATED_AT_KEY) || '0');
+  const shouldApplyOnOverride = !localTs || (Number.isFinite(remoteTs) && remoteTs > 0 && remoteTs >= localTs);
+
+  if (shouldApplyOnOverride) {
+    const rawOverride = window.localStorage.getItem(OVERRIDE_STORAGE_KEY);
+    if (rawOverride) {
+      try {
+        const parsed = JSON.parse(rawOverride) as Partial<DevLogConfig>;
+        const nextOverride: Partial<DevLogConfig> = {
+          ...parsed,
+          site: { ...(parsed.site || {}), ...(remote.site || {}) } as DevLogConfig['site'],
+          adsense: {
+            ...(parsed.adsense || {}),
+            ...(remote.adsense || {}),
+          } as DevLogConfig['adsense'],
+        };
+        window.localStorage.setItem(OVERRIDE_STORAGE_KEY, JSON.stringify(nextOverride));
+      } catch {
+        // ignore parse errors
+      }
+    }
+    if (Number.isFinite(remoteTs) && remoteTs > 0) {
+      window.localStorage.setItem(LOCAL_CONFIG_UPDATED_AT_KEY, String(remoteTs));
+    }
+  }
+
+  return { config: getRuntimeConfig(), applied: shouldApplyOnOverride };
+}
+
+export function markRemoteConfigSynced(
+  remote: {
+    site?: Partial<DevLogConfig['site']>;
+    adsense?: Partial<DevLogConfig['adsense']>;
+  },
+  remoteUpdatedAt?: string | null
+): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      REMOTE_CONFIG_CACHE_KEY,
+      JSON.stringify({
+        config: remote,
+        updatedAt: remoteUpdatedAt || new Date().toISOString(),
+      })
+    );
+    const remoteTs = remoteUpdatedAt ? Date.parse(remoteUpdatedAt) : Date.now();
+    if (Number.isFinite(remoteTs) && remoteTs > 0) {
+      window.localStorage.setItem(LOCAL_CONFIG_UPDATED_AT_KEY, String(remoteTs));
+    }
+  } catch {
+    // ignore
+  }
+}
+
 export function clearRuntimeConfigOverride(): void {
   if (typeof window !== 'undefined') {
     window.localStorage.removeItem(OVERRIDE_STORAGE_KEY);
+    window.localStorage.removeItem(REMOTE_CONFIG_CACHE_KEY);
+    window.localStorage.removeItem(LOCAL_CONFIG_UPDATED_AT_KEY);
   }
 }
 
 export function exportConfigJsContent(cfg: DevLogConfig): string {
+  const currentOrigin = typeof window !== 'undefined' ? window.location.origin : '';
   const clean = {
     storageMode: cfg.storageMode,
     site: {
@@ -272,7 +413,7 @@ export function exportConfigJsContent(cfg: DevLogConfig): string {
       heroTitle: cfg.site.heroTitle,
       description: cfg.site.description,
       author: cfg.site.author,
-      baseUrl: cfg.site.baseUrl === window.location.origin ? '' : cfg.site.baseUrl,
+      baseUrl: currentOrigin && cfg.site.baseUrl === currentOrigin ? '' : cfg.site.baseUrl,
       language: cfg.site.language,
       palette: cfg.site.palette,
       paletteMode: cfg.site.paletteMode,

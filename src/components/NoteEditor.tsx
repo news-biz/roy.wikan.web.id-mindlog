@@ -21,7 +21,9 @@ import {
   calculateReadingTime,
   countLockedBlocks,
   extractPublicExcerpt,
+  extractPublicImages,
   isValidSeoSlug,
+  isWorthyFeaturedDimension,
   renderSafeMarkdownHtml,
   sanitizeSlug,
   slugifyTitle,
@@ -306,6 +308,10 @@ export function NoteEditor({
     const fileArr = Array.from(files).filter((f) => f.type.startsWith('image/'));
     if (fileArr.length === 0) return;
 
+    const existingImageCount = extractPublicImages(contentMd).length;
+    let addedCount = 0;
+    let assignedCover = Boolean(coverImage.trim());
+
     setUploadingImage(true);
     setFeedback(null);
     try {
@@ -314,8 +320,15 @@ export function NoteEditor({
         const uploadedUrl = await storage.uploadImage(compressed);
         const altText = file.name.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' ');
         insertAtCursor(`\n![${altText}](${uploadedUrl})\n`);
-        if (!coverImage) {
+        addedCount += 1;
+
+        if (
+          !assignedCover &&
+          existingImageCount + addedCount > 1 &&
+          isWorthyFeaturedDimension(compressed.width, compressed.height)
+        ) {
           setCoverImage(uploadedUrl);
+          assignedCover = true;
         }
         const origKb = Math.round(compressed.originalSizeBytes / 1024);
         const nextKb = Math.round(compressed.sizeBytes / 1024);
@@ -633,13 +646,13 @@ export function NoteEditor({
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-              URL Gambar Sampul (Opsional)
+              URL Featured Image (Opsional — tampil jika &gt; 1 gambar layak)
             </label>
             <input
               type="text"
               value={coverImage}
               onChange={(e) => setCoverImage(e.target.value)}
-              placeholder="Otomatis dari upload..."
+              placeholder="Otomatis jika > 1 gambar..."
               className="w-full px-3 py-2.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600 min-h-[42px]"
             />
           </div>

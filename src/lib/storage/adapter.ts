@@ -5,6 +5,11 @@ import type {
   VaultStats,
 } from '../../types/note';
 import {
+  exportConfigJsContent,
+  isDevPreviewEnvironment,
+  markRemoteConfigSynced,
+} from '../config';
+import {
   countLockedBlocks,
   parseMarkdownWithFrontmatter,
   serializeNoteToMarkdown,
@@ -91,7 +96,12 @@ export class StorageAdapter {
     return this.config.storageMode === 'd1' && Boolean(this.config.d1.workerUrl.trim());
   }
 
+  private get isDevLocalD1Fallback(): boolean {
+    return this.isD1Configured && !this.d1Token && isDevPreviewEnvironment();
+  }
+
   public getActiveBackendLabel(): string {
+    if (this.isDevLocalD1Fallback) return 'Cloudflare D1 + Dev Preview Lokal';
     if (this.isD1Configured) return 'Cloudflare D1 + Worker (Mode B)';
     if (this.isGitHubConfigured) return 'GitHub Repository (Mode A)';
     return 'Penyimpanan Browser Lokal (Pratinjau)';
@@ -101,6 +111,22 @@ export class StorageAdapter {
   // LIST NOTES
   // ---------------------------------------------------------------------------
   async listNotes(includeDrafts = false): Promise<Note[]> {
+    if (this.isDevLocalD1Fallback) {
+      const local = await this.listLocalNotes();
+      let remote: Note[] = [];
+      try {
+        remote = await this.listNotesFromD1(false);
+      } catch {
+        // Worker tidak dapat diakses (misal CORS di preview); pakai data lokal saja
+      }
+      const mergedMap = new Map<string, Note>();
+      for (const n of remote) mergedMap.set(n.slug, n);
+      for (const n of local) mergedMap.set(n.slug, n);
+      const combined = Array.from(mergedMap.values()).sort((a, b) =>
+        b.updatedAt.localeCompare(a.updatedAt)
+      );
+      return includeDrafts ? combined : combined.filter((n) => n.status === 'published');
+    }
     if (this.isD1Configured) {
       try {
         return await this.listNotesFromD1(includeDrafts);
@@ -126,6 +152,14 @@ export class StorageAdapter {
   // GET SINGLE NOTE
   // ---------------------------------------------------------------------------
   async getNoteBySlug(slug: string, includeDrafts = false): Promise<Note | null> {
+    if (this.isDevLocalD1Fallback) {
+      const allLocal = await this.listLocalNotes();
+      const foundLocal = allLocal.find(
+        (n) => n.slug === slug && (includeDrafts || n.status === 'published')
+      );
+      if (foundLocal) return foundLocal;
+    }
+
     if (this.isD1Configured) {
       try {
         const headers: Record<string, string> = {};
@@ -158,7 +192,7 @@ export class StorageAdapter {
       updatedAt: new Date().toISOString(),
     });
 
-    if (this.isD1Configured) {
+    if (this.isD1Configured && !this.isDevLocalD1Fallback) {
       if (!this.d1Token) {
         throw new Error('Token Admin Worker diperlukan untuk menyimpan ke Cloudflare D1.');
       }
@@ -192,7 +226,7 @@ export class StorageAdapter {
   // DELETE NOTE
   // ---------------------------------------------------------------------------
   async deleteNote(slug: string): Promise<void> {
-    if (this.isD1Configured) {
+    if (this.isD1Configured && !this.isDevLocalD1Fallback) {
       if (!this.d1Token) {
         throw new Error('Token Admin Worker diperlukan untuk menghapus catatan di D1.');
       }
@@ -219,7 +253,7 @@ export class StorageAdapter {
   // UPLOAD IMAGE (WebP Compressed)
   // ---------------------------------------------------------------------------
   async uploadImage(img: CompressedImageResult): Promise<string> {
-    if (this.isD1Configured) {
+    if (this.isD1Configured && !this.isDevLocalD1Fallback) {
       if (!this.d1Token) {
         throw new Error('Login Admin Worker diperlukan untuk mengunggah gambar ke D1.');
       }
@@ -280,6 +314,182 @@ export class StorageAdapter {
       throw new Error('Konfigurasi GitHub & Token diperlukan untuk commit public/ads.txt ke repo.');
     }
     await this.putGitHubFile('public/ads.txt', adsTxtContent, 'chore(adsense): perbarui public/ads.txt');
+  }
+
+  // ---------------------------------------------------------------------------
+  // REMOTE SITE CONFIG SYNC (D1 & GITHUB)
+  // ---------------------------------------------------------------------------
+  async loadRemoteConfig(): Promise<{
+    config: {
+      site?: Partial<DevLogConfig['site']>;
+      adsense?: Partial<DevLogConfig['adsense']>;
+    };
+    updatedAt: string | null;
+  } | null> {
+    if (this.isD1Configured) {
+      try {
+        const res = await fetch(`${this.config.d1.workerUrl}/api/config`, {
+          cache: 'no-store',
+        });
+        if (!res.ok) return null;
+        const data = (await res.json()) as {
+          config?: {
+            site?: Partial<DevLogConfig['site']>;
+            adsense?: Partial<DevLogConfig['adsense']>;
+          } | null;
+          updatedAt?: string | null;
+        };
+        if (data && data.config) {
+          return {
+            config: data.config,
+            updatedAt: data.updatedAt || null,
+          };
+        }
+      } catch {
+        // Abaikan kegagalan jaringan/CORS saat mengambil config D1
+      }
+      return null;
+    }
+
+    if (this.isGitHubConfigured) {
+      try {
+        const { owner, repo, branch } = this.config.github;
+        const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(
+          repo
+        )}/contents/public/config.js?ref=${encodeURIComponent(branch || 'main')}`;
+        const res = await fetch(apiUrl, { headers: this.getGitHubHeaders() });
+        if (!res.ok) return null;
+        const json = (await res.json()) as { content?: string };
+        if (!json.content) return null;
+        const rawText = base64ToUtf8(json.content);
+        const match = rawText.match(/window\.DEVLOG_CONFIG\s*=\s*(\{[\s\S]*\})\s*;?/);
+        if (!match?.[1]) return null;
+        const parsed = JSON.parse(match[1]) as Partial<DevLogConfig>;
+        return {
+          config: {
+            site: parsed.site,
+            adsense: parsed.adsense,
+          },
+          updatedAt: null,
+        };
+      } catch {
+        return null;
+      }
+    }
+
+    return null;
+  }
+
+  async saveRemoteConfig(cfg: DevLogConfig): Promise<{
+    synced: boolean;
+    target: 'd1' | 'github' | 'local-only';
+    updatedAt?: string | null;
+    reason?: 'no-d1-token' | 'no-github-token' | 'no-remote-backend';
+    error?: string;
+  }> {
+    const cleanTargetD1 =
+      cfg.storageMode === 'd1' && Boolean(cfg.d1.workerUrl.trim());
+    const cleanTargetGitHub =
+      cfg.storageMode === 'github' && Boolean(cfg.github.owner.trim() && cfg.github.repo.trim());
+
+    if (cleanTargetD1) {
+      if (!this.d1Token) {
+        return {
+          synced: false,
+          target: 'local-only',
+          reason: 'no-d1-token',
+        };
+      }
+      const workerBase = cfg.d1.workerUrl.trim().replace(/\/+$/, '');
+      try {
+        const res = await fetch(`${workerBase}/api/config`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${this.d1Token}`,
+          },
+          body: JSON.stringify({
+            site: cfg.site,
+            adsense: cfg.adsense,
+          }),
+        });
+        if (!res.ok) {
+          const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+          return {
+            synced: false,
+            target: 'd1',
+            error: errBody.error || `Worker menolak penyimpanan config (${res.status}).`,
+          };
+        }
+        const data = (await res.json()) as {
+          config?: {
+            site?: Partial<DevLogConfig['site']>;
+            adsense?: Partial<DevLogConfig['adsense']>;
+          };
+          updatedAt?: string | null;
+        };
+        const syncedPayload = {
+          site: data.config?.site || cfg.site,
+          adsense: data.config?.adsense || cfg.adsense,
+        };
+        markRemoteConfigSynced(syncedPayload, data.updatedAt);
+        return {
+          synced: true,
+          target: 'd1',
+          updatedAt: data.updatedAt || null,
+        };
+      } catch {
+        return {
+          synced: false,
+          target: 'd1',
+          error:
+            'Koneksi ke Cloudflare Worker gagal saat sinkronisasi config (periksa CORS ALLOWED_ORIGIN).',
+        };
+      }
+    }
+
+    if (cleanTargetGitHub) {
+      if (!this.githubToken) {
+        return {
+          synced: false,
+          target: 'local-only',
+          reason: 'no-github-token',
+        };
+      }
+      try {
+        const tempAdapter = new StorageAdapter(cfg, {
+          githubToken: this.githubToken,
+          d1Token: this.d1Token,
+        });
+        await tempAdapter.putGitHubFile(
+          'public/config.js',
+          exportConfigJsContent(cfg),
+          'chore(config): perbarui tampilan & identitas situs'
+        );
+        const nowIso = new Date().toISOString();
+        markRemoteConfigSynced({ site: cfg.site, adsense: cfg.adsense }, nowIso);
+        return {
+          synced: true,
+          target: 'github',
+          updatedAt: nowIso,
+        };
+      } catch (err) {
+        return {
+          synced: false,
+          target: 'github',
+          error:
+            err instanceof Error
+              ? err.message
+              : 'Gagal commit public/config.js ke repository GitHub.',
+        };
+      }
+    }
+
+    return {
+      synced: false,
+      target: 'local-only',
+      reason: 'no-remote-backend',
+    };
   }
 
   // ---------------------------------------------------------------------------
@@ -624,13 +834,21 @@ export async function verifyGitHubToken(token: string): Promise<{ login: string;
 
 export async function verifyD1Secret(workerUrl: string, token: string): Promise<boolean> {
   const cleanUrl = workerUrl.replace(/\/+$/, '');
-  const res = await fetch(`${cleanUrl}/api/auth/verify`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token.trim()}`,
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${cleanUrl}/api/auth/verify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token.trim()}`,
+      },
+    });
+  } catch {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    throw new Error(
+      `Koneksi ke Worker (${cleanUrl}) diblokir oleh CORS atau jaringan. Pastikan variabel ALLOWED_ORIGIN di Cloudflare Worker sudah menyertakan "${origin}" (atau "*" sementara untuk uji coba).`
+    );
+  }
   if (!res.ok) {
     const errBody = (await res.json().catch(() => ({}))) as { error?: string };
     if (res.status === 429) {

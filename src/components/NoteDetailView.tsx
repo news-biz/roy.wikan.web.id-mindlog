@@ -1,7 +1,13 @@
 import { ArrowLeft, ArrowRight, Check, Copy, Edit3, Lock, Share2, ZoomIn } from 'lucide-react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isEnglishLang, normalizeSiteLanguage } from '../lib/i18n';
-import { renderSafeMarkdownHtml, splitContentSegments } from '../lib/markdown';
+import {
+  extractPublicImages,
+  pickBestFeaturedImage,
+  renderSafeMarkdownHtml,
+  splitContentSegments,
+  type MeasuredImageCandidate,
+} from '../lib/markdown';
 import {
   buildNoteHref,
   buildNotePublicUrl,
@@ -48,12 +54,62 @@ export function NoteDetailView({
   onEditNote,
 }: NoteDetailViewProps) {
   const [linkCopied, setLinkCopied] = useState(false);
+  const [featuredImageSrc, setFeaturedImageSrc] = useState<string | null>(null);
   const [lightboxState, setLightboxState] = useState<{
     images: LightboxImageItem[];
     index: number;
   } | null>(null);
   const articleRef = useRef<HTMLElement | null>(null);
   const en = isEnglishLang(config.site.language);
+
+  const candidateImageUrls = useMemo(() => {
+    const inlineUrls = extractPublicImages(note.contentMd);
+    const merged: string[] = [...inlineUrls];
+    const cover = note.coverImage?.trim();
+    if (cover && !merged.includes(cover)) {
+      merged.push(cover);
+    }
+    return merged;
+  }, [note.contentMd, note.coverImage]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setFeaturedImageSrc(null);
+
+    if (candidateImageUrls.length < 2) {
+      return;
+    }
+
+    const probeImage = (url: string): Promise<MeasuredImageCandidate | null> =>
+      new Promise((resolve) => {
+        const img = new Image();
+        img.referrerPolicy = 'no-referrer';
+        const timer = window.setTimeout(() => resolve(null), 8000);
+        img.onload = () => {
+          window.clearTimeout(timer);
+          resolve({
+            url,
+            width: img.naturalWidth || 0,
+            height: img.naturalHeight || 0,
+          });
+        };
+        img.onerror = () => {
+          window.clearTimeout(timer);
+          resolve(null);
+        };
+        img.src = url;
+      });
+
+    Promise.all(candidateImageUrls.map(probeImage)).then((results) => {
+      if (cancelled) return;
+      const valid = results.filter((r): r is MeasuredImageCandidate => r !== null);
+      setFeaturedImageSrc(pickBestFeaturedImage(valid, note.coverImage));
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [candidateImageUrls, note.coverImage]);
 
   const openLightboxForImg = useCallback((targetImg: HTMLImageElement) => {
     const targetSrc = targetImg.currentSrc || targetImg.getAttribute('src') || '';
@@ -190,7 +246,7 @@ export function NoteDetailView({
       {/* Article Header */}
       <article ref={articleRef} onClick={handleArticleClick}>
         <header className="mb-8">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400 mb-3 tabular-nums">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.825rem] text-slate-500 dark:text-slate-400 mb-3 tabular-nums">
             <span>{note.author}</span>
             <span aria-hidden="true">·</span>
             <time dateTime={note.updatedAt}>
@@ -210,7 +266,7 @@ export function NoteDetailView({
               <>
                 <span aria-hidden="true">·</span>
                 <span className="inline-flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
-                  <Lock className="w-3 h-3" />
+                  <Lock className="w-3.5 h-3.5" />
                   <span>
                     {note.lockedCount}{' '}
                     {en
@@ -224,12 +280,12 @@ export function NoteDetailView({
             )}
           </div>
 
-          <h1 className="text-2xl sm:text-4xl font-display font-bold tracking-tight text-slate-900 dark:text-white leading-[1.2] text-balance">
+          <h1 className="text-[1.65rem] sm:text-[2.475rem] font-display font-bold tracking-tight text-slate-900 dark:text-white leading-[1.2] text-balance">
             {note.title}
           </h1>
 
           {note.tags.length > 0 && (
-            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+            <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.825rem] text-slate-500 dark:text-slate-400">
               <span>{en ? 'Topics:' : 'Topik:'}</span>
               {note.tags.map((tag, idx) => {
                 const tagHref = `${resolveSitePathPrefix(config.site.baseUrl)}/?tag=${encodeURIComponent(tag)}`;
@@ -254,11 +310,11 @@ export function NoteDetailView({
             </div>
           )}
 
-          {note.coverImage && (
+          {featuredImageSrc && (
             <figure className="mt-6">
               <div className="relative group inline-block w-full">
                 <img
-                  src={note.coverImage}
+                  src={featuredImageSrc}
                   alt={note.title}
                   referrerPolicy="no-referrer"
                   className="w-full max-h-[420px] object-cover rounded-xl border border-slate-200 dark:border-slate-800 cursor-zoom-in"
@@ -291,7 +347,7 @@ export function NoteDetailView({
             return (
               <div
                 key={`md-${idx}`}
-                className="devlog-prose"
+                className="devlog-prose devlog-article-prose"
                 dangerouslySetInnerHTML={{ __html: html }}
               />
             );
