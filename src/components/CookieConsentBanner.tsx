@@ -48,6 +48,7 @@ export function CookieConsentBanner({
       // ignore
     }
     setVisible(false);
+    window.dispatchEvent(new Event('mindlog:cookie-resolved'));
   };
 
   return (

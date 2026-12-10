@@ -4,6 +4,8 @@ import {
   BarChart3,
   Bot,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Edit3,
   FileCheck2,
@@ -13,10 +15,12 @@ import {
   LayoutTemplate,
   Lock,
   LogOut,
+  Megaphone,
   Moon,
   Palette,
   Plus,
   RefreshCw,
+  Search,
   Settings,
   SlidersHorizontal,
   Sparkles,
@@ -24,7 +28,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   buildWaMeUrl,
   clearRuntimeConfigOverride,
@@ -34,18 +38,16 @@ import {
 } from '../lib/config';
 import { hashAdminPassphrase } from '../lib/crypto';
 import { isEnglishLang, resolveLocalizedBoilerplate } from '../lib/i18n';
+import { buildParentMenuPaletteColors } from '../lib/heroThemes';
 import {
-  LOGO_STYLE_OPTIONS,
   THEME_PALETTES,
   applyPaletteToDocument,
   applyThemeBackgroundMode,
-  resolveLogoVariant,
 } from '../lib/palettes';
 import type { StorageAdapter } from '../lib/storage/adapter';
 import type {
   AdminSession,
   DevLogConfig,
-  LogoStyleMode,
   Note,
   SiteLanguage,
   ThemeBackgroundMode,
@@ -53,7 +55,10 @@ import type {
   VaultStats,
 } from '../types/note';
 import { AdSenseComplianceTab } from './AdSenseComplianceTab';
+import { BannerRotatorCustomizer } from './BannerRotatorCustomizer';
+import { HeroCustomizer } from './HeroCustomizer';
 import type { LegalPageId } from './LegalPagesView';
+import { LogoCustomizer } from './LogoCustomizer';
 import { NoteEditor } from './NoteEditor';
 
 interface AdminDashboardProps {
@@ -72,6 +77,32 @@ interface AdminDashboardProps {
 }
 
 type AdminTab = 'notes' | 'editor' | 'stats' | 'settings';
+type AdminNotesPerPageOption = 5 | 10 | 20 | 50 | 'all';
+
+const ADMIN_NOTES_PER_PAGE_KEY = 'devlog_admin_notes_per_page';
+
+function parseAdminNotesPerPage(raw: string | null): AdminNotesPerPageOption {
+  if (raw === 'all') return 'all';
+  const num = Number(raw);
+  if (num === 5 || num === 10 || num === 20 || num === 50) return num;
+  return 10;
+}
+
+function getAdminPageNumbers(current: number, total: number): Array<number | 'ellipsis'> {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const pages: Array<number | 'ellipsis'> = [1];
+  const left = Math.max(2, current - 1);
+  const right = Math.min(total - 1, current + 1);
+  if (left > 2) pages.push('ellipsis');
+  for (let p = left; p <= right; p++) {
+    pages.push(p);
+  }
+  if (right < total - 1) pages.push('ellipsis');
+  pages.push(total);
+  return pages;
+}
 
 export function AdminDashboard({
   config,
@@ -89,6 +120,18 @@ export function AdminDashboard({
 }: AdminDashboardProps) {
   const [tab, setTab] = useState<AdminTab>(initialEditNote ? 'editor' : 'notes');
   const [editingNote, setEditingNote] = useState<Note | null>(initialEditNote || null);
+  const [adminNotesQuery, setAdminNotesQuery] = useState<string>('');
+  const [adminNotesSort, setAdminNotesSort] = useState<'newest' | 'oldest'>('newest');
+  const [adminNotesStatusFilter, setAdminNotesStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
+  const [adminNotesPage, setAdminNotesPage] = useState<number>(1);
+  const [adminNotesPerPage, setAdminNotesPerPage] = useState<AdminNotesPerPageOption>(() => {
+    if (typeof window === 'undefined') return 10;
+    try {
+      return parseAdminNotesPerPage(window.localStorage.getItem(ADMIN_NOTES_PER_PAGE_KEY));
+    } catch {
+      return 10;
+    }
+  });
   const [stats, setStats] = useState<VaultStats | null>(null);
   const [loadingStats, setLoadingStats] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -147,7 +190,71 @@ export function AdminDashboard({
     }
   };
 
+  const handleChangeAdminNotesPerPage = (nextValue: string) => {
+    const parsed = parseAdminNotesPerPage(nextValue);
+    setAdminNotesPerPage(parsed);
+    setAdminNotesPage(1);
+    try {
+      window.localStorage.setItem(ADMIN_NOTES_PER_PAGE_KEY, String(parsed));
+    } catch {
+      // ignore
+    }
+  };
+
   const en = isEnglishLang(config.site.language);
+
+  const parentMenuPalette = useMemo(
+    () =>
+      buildParentMenuPaletteColors(
+        cfgDraft.site.palette || config.site.palette,
+        isDark ? 'dark' : 'light',
+        cfgDraft.site.heroAccentOverride ?? config.site.heroAccentOverride
+      ),
+    [
+      cfgDraft.site.palette,
+      config.site.palette,
+      isDark,
+      cfgDraft.site.heroAccentOverride,
+      config.site.heroAccentOverride,
+    ]
+  );
+
+  const filteredAdminNotes = useMemo(() => {
+    const q = adminNotesQuery.trim().toLowerCase();
+    const tagQ = q.replace(/^#+/, '');
+    const list = notes.filter((n) => {
+      if (adminNotesStatusFilter !== 'all' && n.status !== adminNotesStatusFilter) return false;
+      if (!q) return true;
+      if (q.startsWith('#')) {
+        return tagQ ? n.tags.some((t) => t.toLowerCase().includes(tagQ)) : true;
+      }
+      return (
+        n.title.toLowerCase().includes(q) ||
+        n.slug.toLowerCase().includes(q) ||
+        n.summary.toLowerCase().includes(q) ||
+        n.tags.some((t) => t.toLowerCase().includes(q))
+      );
+    });
+
+    return [...list].sort((a, b) =>
+      adminNotesSort === 'newest'
+        ? b.updatedAt.localeCompare(a.updatedAt)
+        : a.updatedAt.localeCompare(b.updatedAt)
+    );
+  }, [notes, adminNotesQuery, adminNotesStatusFilter, adminNotesSort]);
+
+  const isFilteringAdminNotes =
+    adminNotesQuery.trim().length > 0 || adminNotesStatusFilter !== 'all';
+
+  const effectiveAdminPageSize =
+    adminNotesPerPage === 'all' ? Math.max(1, filteredAdminNotes.length) : adminNotesPerPage;
+  const adminTotalPages = Math.max(1, Math.ceil(filteredAdminNotes.length / effectiveAdminPageSize));
+  const safeAdminNotesPage = Math.min(Math.max(1, adminNotesPage), adminTotalPages);
+  const adminStartIdx = (safeAdminNotesPage - 1) * effectiveAdminPageSize;
+  const paginatedAdminNotes = filteredAdminNotes.slice(
+    adminStartIdx,
+    adminStartIdx + effectiveAdminPageSize
+  );
 
   const settingsShortcuts = [
     {
@@ -183,8 +290,16 @@ export function AdminDashboard({
       iconClass: 'text-emerald-600 dark:text-emerald-400',
     },
     {
+      id: 'cfg-banner-rotator',
+      label: '5. Banner Rotator',
+      icon: Megaphone,
+      btnClass:
+        'border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/90 dark:bg-indigo-950/40 text-indigo-950 dark:text-indigo-100 hover:bg-indigo-100/80 dark:hover:bg-indigo-900/50',
+      iconClass: 'text-indigo-600 dark:text-indigo-400',
+    },
+    {
       id: 'cfg-backend-security',
-      label: en ? '5. Repo & Security' : '5. Repo & Password',
+      label: en ? '6. Repo & Security' : '6. Repo & Password',
       icon: Lock,
       btnClass:
         'border-amber-200 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/40 text-amber-950 dark:text-amber-100 hover:bg-amber-100/80 dark:hover:bg-amber-900/50',
@@ -192,7 +307,7 @@ export function AdminDashboard({
     },
     {
       id: 'cfg-export',
-      label: en ? '6. Export config.js' : '6. Salin config.js',
+      label: en ? '7. Export config.js' : '7. Salin config.js',
       icon: Copy,
       btnClass:
         'border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 hover:bg-slate-200/80 dark:hover:bg-slate-800',
@@ -200,7 +315,7 @@ export function AdminDashboard({
     },
     {
       id: 'cfg-adsense-legal',
-      label: '7. AdSense & Legal',
+      label: '8. AdSense & Legal',
       icon: FileCheck2,
       btnClass:
         'border-cyan-200 dark:border-cyan-800/70 bg-cyan-50/90 dark:bg-cyan-950/40 text-cyan-950 dark:text-cyan-100 hover:bg-cyan-100/80 dark:hover:bg-cyan-900/50',
@@ -677,7 +792,7 @@ export function AdminDashboard({
   };
 
   return (
-    <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+    <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
       {/* Workspace Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-6 mb-6 border-b border-slate-200 dark:border-slate-800">
         <div>
@@ -716,28 +831,45 @@ export function AdminDashboard({
         </div>
       </div>
 
-      {/* Workspace Segmented Tabs */}
-      <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 mb-6 w-fit">
+      {/* Parent Navigation Menus — Full-Width Responsive & Palette-Synced */}
+      <nav
+        aria-label={en ? 'Workspace Main Menu' : 'Menu Induk Ruang Editorial'}
+        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5 lg:gap-4 w-full mb-7"
+      >
         {[
           {
             id: 'notes' as const,
             label: en ? `Notes (${notes.length})` : `Daftar Catatan (${notes.length})`,
+            subtitle: en ? 'Browse, search & manage posts' : 'Cari, filter & kelola artikel',
             icon: FileText,
+            colors: parentMenuPalette.notes,
           },
           {
             id: 'editor' as const,
             label: editingNote ? (en ? 'Edit Note' : 'Edit Catatan') : en ? 'Compose' : 'Editor Tulis',
+            subtitle: editingNote
+              ? en
+                ? 'Editing selected article'
+                : 'Sedang menyunting artikel'
+              : en
+              ? 'Write & format new article'
+              : 'Tulis & terbitkan artikel baru',
             icon: Edit3,
+            colors: parentMenuPalette.editor,
           },
           {
             id: 'stats' as const,
-            label: en ? 'Stats & Crawlers' : 'Statistik & Crawler',
+            label: en ? 'Statistics' : 'Statistik',
+            subtitle: en ? 'Human readers & bot crawlers' : 'Pembaca & log crawler bot',
             icon: BarChart3,
+            colors: parentMenuPalette.stats,
           },
           {
             id: 'settings' as const,
             label: en ? 'Appearance & Config' : 'Tampilan & Config',
+            subtitle: en ? 'Palette, hero, brand & SEO' : 'Palet warna, hero & pengaturan',
             icon: Settings,
+            colors: parentMenuPalette.settings,
           },
         ].map((item) => {
           const Icon = item.icon;
@@ -747,18 +879,47 @@ export function AdminDashboard({
               key={item.id}
               type="button"
               onClick={() => setTab(item.id)}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+              aria-current={active ? 'page' : undefined}
+              style={{
+                ['--menu-bg' as string]: item.colors.bg,
+                ['--menu-hover' as string]: item.colors.hoverBg,
+                color: item.colors.text,
+                borderColor: item.colors.border,
+              }}
+              className={`group relative w-full text-left flex items-center gap-3.5 px-4 sm:px-5 py-4 min-h-[76px] sm:min-h-[86px] rounded-2xl border transition-all duration-150 bg-[var(--menu-bg)] hover:bg-[var(--menu-hover)] ${
                 active
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  ? 'ring-2 ring-offset-2 ring-offset-white dark:ring-offset-slate-950 ring-slate-900 dark:ring-white shadow-lg -translate-y-0.5 opacity-100'
+                  : 'opacity-[0.88] hover:opacity-100 hover:-translate-y-0.5 hover:shadow-md'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{item.label}</span>
+              <span
+                className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                style={{ backgroundColor: item.colors.iconBg }}
+              >
+                <Icon className="w-5 h-5 sm:w-5.5 sm:h-5.5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-base sm:text-[17px] font-display font-bold leading-snug tracking-tight truncate">
+                  {item.label}
+                </span>
+                <span
+                  className="block text-xs leading-snug mt-0.5 truncate"
+                  style={{ color: item.colors.mutedText }}
+                >
+                  {item.subtitle}
+                </span>
+              </span>
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute bottom-1.5 left-1/2 -translate-x-1/2 h-1 w-12 rounded-full"
+                  style={{ backgroundColor: item.colors.activeIndicator }}
+                />
+              )}
             </button>
           );
         })}
-      </div>
+      </nav>
 
       {statusMessage && (
         <div className="mb-6 px-4 py-3 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-xs font-medium text-emerald-800 dark:text-emerald-300">
@@ -795,86 +956,292 @@ export function AdminDashboard({
               </button>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900">
-                    <th className="py-3 px-4">{en ? 'Title & Slug' : 'Judul & Slug'}</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4">{en ? 'Encryption' : 'Enkripsi'}</th>
-                    <th className="py-3 px-4">{en ? 'Updated' : 'Diperbarui'}</th>
-                    <th className="py-3 px-4 text-right">{en ? 'Actions' : 'Aksi'}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
-                  {notes.map((n) => (
-                    <tr key={n.slug} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-                      <td className="py-3.5 px-4">
+              <>
+                {/* Search, Filter & Sort Toolbar (adapted from Frontpage search bar) */}
+                <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 space-y-2.5">
+                  <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
+                    <div className="relative flex-1">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="search"
+                        value={adminNotesQuery}
+                        onChange={(e) => {
+                          setAdminNotesQuery(e.target.value);
+                          setAdminNotesPage(1);
+                        }}
+                        placeholder={
+                          en
+                            ? 'Search note titles, slugs, summaries, or #tag...'
+                            : 'Cari judul catatan, slug, ringkasan, atau #tag...'
+                        }
+                        aria-label={
+                          en
+                            ? 'Search notes in table'
+                            : 'Cari artikel di tabel daftar catatan'
+                        }
+                        className="w-full pl-10 pr-4 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--ml-accent)] min-h-[40px]"
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <select
+                        value={adminNotesStatusFilter}
+                        onChange={(e) => {
+                          setAdminNotesStatusFilter(
+                            e.target.value as 'all' | 'published' | 'draft'
+                          );
+                          setAdminNotesPage(1);
+                        }}
+                        aria-label={en ? 'Filter note status' : 'Filter status catatan'}
+                        className="px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[var(--ml-accent)] min-h-[40px]"
+                      >
+                        <option value="all">{en ? 'All Statuses' : 'Semua Status'}</option>
+                        <option value="published">Published</option>
+                        <option value="draft">Draft</option>
+                      </select>
+
+                      <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-1 min-h-[40px]">
+                        <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400 mx-1.5 hidden sm:block" />
                         <button
                           type="button"
-                          onClick={() => onOpenNotePublic(n.slug)}
-                          className="font-display font-semibold text-slate-900 dark:text-slate-100 hover:text-[var(--ml-accent-text)] text-left block"
-                        >
-                          {n.title}
-                        </button>
-                        <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                          /{n.slug}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap text-xs">
-                        <span
-                          className={`font-semibold ${
-                            n.status === 'published'
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : 'text-amber-700 dark:text-amber-400'
+                          onClick={() => {
+                            setAdminNotesSort('newest');
+                            setAdminNotesPage(1);
+                          }}
+                          className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                            adminNotesSort === 'newest'
+                              ? 'ml-accent-bg'
+                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                           }`}
                         >
-                          {n.status === 'published' ? 'Published' : 'Draft'}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap text-xs tabular-nums">
-                        {n.hasLockedBlocks ? (
-                          <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400 font-medium">
-                            <Lock className="w-3.5 h-3.5" />
-                            <span>
-                              {n.lockedCount} {en ? 'blocks' : 'blok'}
+                          {en ? 'Newest' : 'Terbaru'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAdminNotesSort('oldest');
+                            setAdminNotesPage(1);
+                          }}
+                          className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                            adminNotesSort === 'oldest'
+                              ? 'ml-accent-bg'
+                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                          }`}
+                        >
+                          {en ? 'Oldest' : 'Terlama'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {isFilteringAdminNotes && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
+                      <span>
+                        {en
+                          ? `Showing ${filteredAdminNotes.length} matching notes out of ${notes.length} total.`
+                          : `Menampilkan ${filteredAdminNotes.length} catatan cocok dari ${notes.length} total catatan.`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminNotesQuery('');
+                          setAdminNotesStatusFilter('all');
+                          setAdminNotesPage(1);
+                        }}
+                        className="font-medium underline underline-offset-4 hover:text-slate-900 dark:hover:text-white"
+                      >
+                        {en ? 'Reset search' : 'Reset pencarian'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {filteredAdminNotes.length === 0 ? (
+                  <div className="p-10 text-center">
+                    <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                      {en
+                        ? 'No notes match your search or status filter.'
+                        : 'Tidak ada artikel yang cocok dengan pencarian atau filter Anda.'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdminNotesQuery('');
+                        setAdminNotesStatusFilter('all');
+                        setAdminNotesPage(1);
+                      }}
+                      className="mt-3 px-4 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      {en ? 'Show All Notes' : 'Tampilkan Semua Catatan'}
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900">
+                        <th className="py-3 px-4">{en ? 'Title & Slug' : 'Judul & Slug'}</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4">{en ? 'Updated' : 'Diperbarui'}</th>
+                        <th className="py-3 px-4 text-right">{en ? 'Actions' : 'Aksi'}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+                      {paginatedAdminNotes.map((n) => (
+                        <tr key={n.slug} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                          <td className="py-3.5 px-4">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <button
+                                type="button"
+                                onClick={() => onOpenNotePublic(n.slug)}
+                                className="font-display font-semibold text-slate-900 dark:text-slate-100 hover:text-[var(--ml-accent-text)] text-left"
+                              >
+                                {n.title}
+                              </button>
+                              {n.hasLockedBlocks && (
+                                <span
+                                  title={
+                                    en
+                                      ? `${n.lockedCount} encrypted lock block(s)`
+                                      : `${n.lockedCount} gembok terenkripsi`
+                                  }
+                                  className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 dark:text-amber-400 tabular-nums shrink-0"
+                                >
+                                  <Lock className="w-3.5 h-3.5" />
+                                  <span>{n.lockedCount}</span>
+                                </span>
+                              )}
+                            </div>
+                            <span className="block text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
+                              /{n.slug}
                             </span>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap text-xs">
+                            <span
+                              className={`font-semibold ${
+                                n.status === 'published'
+                                  ? 'text-emerald-700 dark:text-emerald-400'
+                                  : 'text-amber-700 dark:text-amber-400'
+                              }`}
+                            >
+                              {n.status === 'published' ? 'Published' : 'Draft'}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                            {new Date(n.updatedAt).toLocaleDateString(en ? 'en-US' : 'id-ID')}
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingNote(n);
+                                  setTab('editor');
+                                }}
+                                className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                title={en ? 'Edit note' : 'Edit catatan'}
+                              >
+                                <Edit3 className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteNote(n)}
+                                className="p-2 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
+                                title={en ? 'Delete note' : 'Hapus catatan'}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Pagination & Items-per-page Bar */}
+                <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <p className="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
+                    {en
+                      ? `Showing ${adminStartIdx + 1}–${Math.min(adminStartIdx + effectiveAdminPageSize, filteredAdminNotes.length)} of ${filteredAdminNotes.length} notes (Page ${safeAdminNotesPage} of ${adminTotalPages})`
+                      : `Menampilkan ${adminStartIdx + 1}–${Math.min(adminStartIdx + effectiveAdminPageSize, filteredAdminNotes.length)} dari ${filteredAdminNotes.length} catatan (Halaman ${safeAdminNotesPage} dari ${adminTotalPages})`}
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                      <span className="whitespace-nowrap">{en ? 'Per page:' : 'Tampilkan:'}</span>
+                      <select
+                        value={String(adminNotesPerPage)}
+                        onChange={(e) => handleChangeAdminNotesPerPage(e.target.value)}
+                        aria-label={en ? 'Notes per page' : 'Jumlah catatan per halaman'}
+                        className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                      >
+                        <option value="5">{en ? '5 / page' : '5 / hal'}</option>
+                        <option value="10">{en ? '10 / page' : '10 / hal'}</option>
+                        <option value="20">{en ? '20 / page' : '20 / hal'}</option>
+                        <option value="50">{en ? '50 / page' : '50 / hal'}</option>
+                        <option value="all">{en ? 'All' : 'Semua'}</option>
+                      </select>
+                    </label>
+
+                    <nav
+                      aria-label={en ? 'Notes table pagination' : 'Paginasi daftar catatan'}
+                      className="flex items-center gap-1"
+                    >
+                      <button
+                        type="button"
+                        disabled={safeAdminNotesPage <= 1}
+                        onClick={() => setAdminNotesPage(Math.max(1, safeAdminNotesPage - 1))}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">{en ? 'Previous' : 'Sebelumnya'}</span>
+                      </button>
+
+                      {getAdminPageNumbers(safeAdminNotesPage, adminTotalPages).map((item, idx) =>
+                        item === 'ellipsis' ? (
+                          <span
+                            key={`admin-el-${idx}`}
+                            className="px-1.5 text-xs text-slate-400 select-none"
+                            aria-hidden="true"
+                          >
+                            …
                           </span>
                         ) : (
-                          <span className="text-slate-400">{en ? 'Fully public' : 'Publik penuh'}</span>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                        {new Date(n.updatedAt).toLocaleDateString(en ? 'en-US' : 'id-ID')}
-                      </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap text-right">
-                        <div className="inline-flex items-center gap-1.5">
                           <button
+                            key={item}
                             type="button"
-                            onClick={() => {
-                              setEditingNote(n);
-                              setTab('editor');
-                            }}
-                            className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                            title={en ? 'Edit note' : 'Edit catatan'}
+                            onClick={() => setAdminNotesPage(item)}
+                            aria-current={item === safeAdminNotesPage ? 'page' : undefined}
+                            className={`inline-flex items-center justify-center min-w-[32px] h-8 px-2.5 text-xs font-semibold rounded-lg transition-colors tabular-nums ${
+                              item === safeAdminNotesPage
+                                ? 'ml-accent-bg'
+                                : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                            }`}
                           >
-                            <Edit3 className="w-4 h-4" />
+                            {item}
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteNote(n)}
-                            className="p-2 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
-                            title={en ? 'Delete note' : 'Hapus catatan'}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                        )
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={safeAdminNotesPage >= adminTotalPages}
+                        onClick={() =>
+                          setAdminNotesPage(Math.min(adminTotalPages, safeAdminNotesPage + 1))
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none transition-colors"
+                      >
+                        <span className="hidden sm:inline">{en ? 'Next' : 'Berikutnya'}</span>
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </nav>
+                  </div>
+                </div>
+                  </>
+                )}
+              </>
           )}
         </div>
       )}
@@ -884,11 +1251,15 @@ export function AdminDashboard({
         <NoteEditor
           initialNote={editingNote}
           defaultAuthor={config.site.author}
+          language={config.site.language}
           storage={storage}
+          existingTags={Array.from(new Set(notes.flatMap((n) => n.tags || [])))}
           onSaveSuccess={async (saved) => {
             await onNotesChanged();
             setEditingNote(saved);
-            setStatusMessage(`Catatan "${saved.title}" berhasil disimpan.`);
+            setStatusMessage(
+              en ? `Note "${saved.title}" saved.` : `Catatan "${saved.title}" berhasil disimpan.`
+            );
             setTab('notes');
           }}
           onCancel={() => {
@@ -904,7 +1275,11 @@ export function AdminDashboard({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {config.storageMode === 'd1' && config.d1.workerUrl
-                ? 'Menampilkan data kunjungan langsung dari database Cloudflare D1.'
+                ? en
+                  ? 'Showing live visitor and crawler analytics from Cloudflare D1.'
+                  : 'Menampilkan data kunjungan langsung dari database Cloudflare D1.'
+                : en
+                ? 'Mode A (GitHub Repo Only) records local session preview views. Enable Mode B (Cloudflare D1) for centralized Googlebot/Bingbot logs.'
                 : 'Mode A (GitHub Repo Only) mencatat pratinjau kunjungan sesi lokal. Aktifkan Mode B (Cloudflare D1) untuk log Googlebot/Bingbot terpusat.'}
             </p>
             <button
@@ -914,14 +1289,14 @@ export function AdminDashboard({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loadingStats ? 'animate-spin' : ''}`} />
-              <span>Segarkan</span>
+              <span>{en ? 'Refresh' : 'Segarkan'}</span>
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60">
               <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                <span>Total Tampilan</span>
+                <span>{en ? 'Total Views' : 'Total Tampilan'}</span>
                 <BarChart3 className="w-4 h-4" />
               </div>
               <p className="mt-2 text-2xl font-display font-bold text-slate-900 dark:text-white tabular-nums">
@@ -930,7 +1305,7 @@ export function AdminDashboard({
             </div>
             <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60">
               <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                <span>Pengunjung Manusia</span>
+                <span>{en ? 'Human Visitors' : 'Pengunjung Manusia'}</span>
                 <Users className="w-4 h-4 ml-accent-text" />
               </div>
               <p className="mt-2 text-2xl font-display font-bold text-slate-900 dark:text-white tabular-nums">
@@ -939,7 +1314,7 @@ export function AdminDashboard({
             </div>
             <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60">
               <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                <span>Kunjungan Crawler / Bot</span>
+                <span>{en ? 'Crawler / Bot Visits' : 'Kunjungan Crawler / Bot'}</span>
                 <Bot className="w-4 h-4 text-amber-600" />
               </div>
               <p className="mt-2 text-2xl font-display font-bold text-slate-900 dark:text-white tabular-nums">
@@ -951,19 +1326,21 @@ export function AdminDashboard({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-5">
               <h3 className="text-sm font-display font-bold text-slate-900 dark:text-white mb-4">
-                Deteksi Bot &amp; Search Engine Crawler
+                {en ? 'Bot & Search Engine Crawler Detection' : 'Deteksi Bot & Search Engine Crawler'}
               </h3>
               {!stats || stats.crawlers.length === 0 ? (
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Belum ada kunjungan crawler yang tercatat. Saat Googlebot/Bingbot mengakses Worker D1 Anda, daftar akan muncul di sini.
+                  {en
+                    ? 'No crawler visits recorded yet. Once Googlebot/Bingbot accesses your D1 Worker, entries will appear here.'
+                    : 'Belum ada kunjungan crawler yang tercatat. Saat Googlebot/Bingbot mengakses Worker D1 Anda, daftar akan muncul di sini.'}
                 </p>
               ) : (
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
                       <th className="py-2 text-left">Crawler</th>
-                      <th className="py-2 text-right">Hit</th>
-                      <th className="py-2 text-right">Terakhir</th>
+                      <th className="py-2 text-right">{en ? 'Hits' : 'Hit'}</th>
+                      <th className="py-2 text-right">{en ? 'Last Seen' : 'Terakhir'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800 tabular-nums">
@@ -974,7 +1351,7 @@ export function AdminDashboard({
                         </td>
                         <td className="py-2.5 text-right">{c.count}</td>
                         <td className="py-2.5 text-right text-slate-500">
-                          {new Date(c.lastSeen).toLocaleDateString('id-ID')}
+                          {new Date(c.lastSeen).toLocaleDateString(en ? 'en-US' : 'id-ID')}
                         </td>
                       </tr>
                     ))}
@@ -985,18 +1362,20 @@ export function AdminDashboard({
 
             <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-5">
               <h3 className="text-sm font-display font-bold text-slate-900 dark:text-white mb-4">
-                Catatan Paling Banyak Dibaca
+                {en ? 'Most Read Notes' : 'Catatan Paling Banyak Dibaca'}
               </h3>
               {!stats || stats.topNotes.length === 0 ? (
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Belum ada log pembacaan catatan. Buka salah satu catatan untuk mulai merekam statistik.
+                  {en
+                    ? 'No reading logs yet. Open any note to start recording view statistics.'
+                    : 'Belum ada log pembacaan catatan. Buka salah satu catatan untuk mulai merekam statistik.'}
                 </p>
               ) : (
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
-                      <th className="py-2 text-left">Catatan</th>
-                      <th className="py-2 text-right">Manusia</th>
+                      <th className="py-2 text-left">{en ? 'Note' : 'Catatan'}</th>
+                      <th className="py-2 text-right">{en ? 'Human' : 'Manusia'}</th>
                       <th className="py-2 text-right">Bot</th>
                     </tr>
                   </thead>
@@ -1047,14 +1426,15 @@ export function AdminDashboard({
               </p>
             </div>
 
-            <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shrink-0 self-start sm:self-center">
+            <div className="inline-flex items-center gap-1.5 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shrink-0 self-start sm:self-center">
               <button
                 type="button"
                 onClick={() => handleSetExperienceMode('newbie')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                aria-pressed={settingsExperienceMode === 'newbie'}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
                   settingsExperienceMode === 'newbie'
-                    ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm ring-2 ring-emerald-300 dark:ring-emerald-400/80'
+                    : 'bg-emerald-700/80 hover:bg-emerald-600 text-white/90 opacity-75 hover:opacity-100'
                 }`}
               >
                 {en ? 'Beginner Mode' : 'Mode Pemula'}
@@ -1062,10 +1442,11 @@ export function AdminDashboard({
               <button
                 type="button"
                 onClick={() => handleSetExperienceMode('advanced')}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                aria-pressed={settingsExperienceMode === 'advanced'}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap border ${
                   settingsExperienceMode === 'advanced'
-                    ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-[#102a4c] hover:bg-[#153663] text-white shadow-sm ring-2 ring-blue-400/80 border-blue-400/40'
+                    : 'bg-[#102a4c]/80 hover:bg-[#102a4c] text-white/90 opacity-75 hover:opacity-100 border-[#1d4273]/60'
                 }`}
               >
                 Advanced Mode
@@ -1102,6 +1483,8 @@ export function AdminDashboard({
                   ? 'Backend: Cloudflare D1'
                   : config.storageMode === 'github'
                   ? 'Backend: GitHub Repo'
+                  : en
+                  ? 'Backend: Local'
                   : 'Backend: Lokal'}
               </span>
             </div>
@@ -1329,20 +1712,6 @@ export function AdminDashboard({
                   </div>
 
                   <div>
-                    <label htmlFor="newbie-slogan" className="block text-xs font-semibold mb-1">
-                      {en ? 'Small Tagline Under Logo (Optional)' : 'Tagline Kecil di Logo (Opsional)'}
-                    </label>
-                    <input
-                      id="newbie-slogan"
-                      type="text"
-                      value={cfgDraft.site.logoSlogan}
-                      onChange={(e) => handleLiveSiteAppearance({ logoSlogan: e.target.value })}
-                      placeholder={en ? 'Daily journal & notes' : 'Misal: Jurnal harian & ide'}
-                      className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                    />
-                  </div>
-
-                  <div>
                     <label htmlFor="newbie-footer" className="block text-xs font-semibold mb-1">
                       {en ? 'Footer Name (Bottom of Page)' : 'Nama di Bagian Bawah Halaman (Footer)'}
                     </label>
@@ -1357,32 +1726,29 @@ export function AdminDashboard({
                       className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                     />
                   </div>
-
-                  {/* Mini Pratinjau Logo Header */}
-                  <div className="p-3.5 rounded-xl border border-violet-200/80 dark:border-slate-800 ml-canvas flex flex-col justify-center">
-                    <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5">
-                      {en ? 'Top Logo Preview' : 'Pratinjau Logo Atas'}
-                    </span>
-                    <div
-                      data-logo-variant={resolveLogoVariant(
-                        cfgDraft.site.palette,
-                        cfgDraft.site.logoStyle
-                      )}
-                      className="ml-logo"
-                    >
-                      <span className="ml-logo-wordmark">
-                        <span className="ml-logo-text">
-                          {(cfgDraft.site.logoText || '').trim() || 'Mind Log'}
-                        </span>
-                      </span>
-                      {cfgDraft.site.logoSlogan.trim() && (
-                        <span className="ml-logo-slogan">
-                          {cfgDraft.site.logoSlogan.trim()}
-                        </span>
-                      )}
-                    </div>
-                  </div>
                 </div>
+
+                {/* Pemilih Gaya Logo, Font & Layout Slogan untuk Pemula */}
+                <LogoCustomizer
+                  site={cfgDraft.site}
+                  isDark={isDark}
+                  compact
+                  onUpdateLogo={(patch, immediateRemote) =>
+                    handleLiveSiteAppearance(patch, { immediateRemote })
+                  }
+                />
+
+                {/* Pemilih Gaya Kalimat Hero & Pratinjau Simpel untuk Pemula */}
+                <HeroCustomizer
+                  site={cfgDraft.site}
+                  backendLabel={storage.getActiveBackendLabel()}
+                  isDark={isDark}
+                  storage={storage}
+                  compact
+                  onUpdateHero={(patch, immediateRemote) =>
+                    handleLiveSiteAppearance(patch, { immediateRemote })
+                  }
+                />
               </section>
 
               {/* NEWBIE 3: KATA SANDI & SIMPAN — Amber Surface */}
@@ -1463,7 +1829,17 @@ export function AdminDashboard({
                   </h3>
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-400">
-                  Pilih tema warna dan tentukan langsung di tiap palet apakah menggunakan <strong>BG Putih (Terang)</strong> atau <strong>BG Gelap (Dark)</strong>.
+                  {en ? (
+                    <>
+                      Choose a color theme and set each palette directly to <strong>Light BG</strong> or{' '}
+                      <strong>Dark BG</strong>.
+                    </>
+                  ) : (
+                    <>
+                      Pilih tema warna dan tentukan langsung di tiap palet apakah menggunakan{' '}
+                      <strong>BG Putih (Terang)</strong> atau <strong>BG Gelap (Dark)</strong>.
+                    </>
+                  )}
                 </p>
               </div>
 
@@ -1478,7 +1854,7 @@ export function AdminDashboard({
                   }`}
                 >
                   <Sun className="w-3.5 h-3.5" />
-                  <span>Dasar Putih</span>
+                  <span>{en ? 'Light Base' : 'Dasar Putih'}</span>
                 </button>
                 <button
                   type="button"
@@ -1490,7 +1866,7 @@ export function AdminDashboard({
                   }`}
                 >
                   <Moon className="w-3.5 h-3.5" />
-                  <span>Dasar Gelap</span>
+                  <span>{en ? 'Dark Base' : 'Dasar Gelap'}</span>
                 </button>
               </div>
             </div>
@@ -1499,11 +1875,11 @@ export function AdminDashboard({
               [
                 {
                   category: 'standard' as const,
-                  heading: 'Palet Karakter Umum',
+                  heading: en ? 'Standard Character Palettes' : 'Palet Karakter Umum',
                 },
                 {
                   category: 'iron-maiden' as const,
-                  heading: 'Edisi Sampul Album Iron Maiden',
+                  heading: en ? 'Iron Maiden Album Editions' : 'Edisi Sampul Album Iron Maiden',
                 },
               ]
             ).map((group) => (
@@ -1537,7 +1913,9 @@ export function AdminDashboard({
                             </span>
                             {isSelected && (
                               <span className="text-[11px] font-semibold ml-accent-text">
-                                Aktif ({isDark ? 'Gelap' : 'Putih'})
+                                {en
+                                  ? `Active (${isDark ? 'Dark' : 'Light'})`
+                                  : `Aktif (${isDark ? 'Gelap' : 'Putih'})`}
                               </span>
                             )}
                           </div>
@@ -1582,7 +1960,7 @@ export function AdminDashboard({
                                 style={{ backgroundColor: palette.lightCanvas }}
                               />
                               <Sun className="w-3 h-3 shrink-0" />
-                              <span>BG Putih</span>
+                              <span>{en ? 'Light BG' : 'BG Putih'}</span>
                             </button>
 
                             <button
@@ -1599,7 +1977,7 @@ export function AdminDashboard({
                                 style={{ backgroundColor: palette.darkCanvas }}
                               />
                               <Moon className="w-3 h-3 shrink-0" />
-                              <span>BG Gelap</span>
+                              <span>{en ? 'Dark BG' : 'BG Gelap'}</span>
                             </button>
                           </div>
                         </div>
@@ -1817,80 +2195,15 @@ export function AdminDashboard({
                 </select>
               </div>
 
-              {/* Pengaturan Gaya Logo CSS + Slogan Logo + Pratinjau Live */}
-              <div className="sm:col-span-2 lg:col-span-4 pt-4 border-t border-violet-200/70 dark:border-violet-800/40 space-y-4">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-                  <div className="space-y-3">
-                    <div>
-                      <label htmlFor="logo-style-select" className="block text-xs font-semibold mb-1">
-                        Mode Gaya Logo Header (CSS Murni)
-                      </label>
-                      <select
-                        id="logo-style-select"
-                        value={cfgDraft.site.logoStyle}
-                        onChange={(e) =>
-                          handleLiveSiteAppearance(
-                            { logoStyle: e.target.value as LogoStyleMode },
-                            { immediateRemote: true }
-                          )
-                        }
-                        className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                      >
-                        {LOGO_STYLE_OPTIONS.map((opt) => (
-                          <option key={opt.id} value={opt.id}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                      <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                        {
-                          LOGO_STYLE_OPTIONS.find((opt) => opt.id === cfgDraft.site.logoStyle)
-                            ?.description
-                        }
-                      </p>
-                    </div>
-
-                    <div>
-                      <label htmlFor="logo-slogan-input" className="block text-xs font-semibold mb-1">
-                        Slogan Logo (Opsional)
-                      </label>
-                      <input
-                        id="logo-slogan-input"
-                        type="text"
-                        value={cfgDraft.site.logoSlogan}
-                        onChange={(e) => handleLiveSiteAppearance({ logoSlogan: e.target.value })}
-                        placeholder="Kosongkan untuk header ringkas, atau isi tagline singkat..."
-                        className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="p-4 rounded-xl border border-violet-200/80 dark:border-slate-800 ml-canvas space-y-2">
-                    <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                      Pratinjau Live Logo Header ({isDark ? 'BG Gelap' : 'BG Putih'})
-                    </span>
-                    <div className="py-2">
-                      <div
-                        data-logo-variant={resolveLogoVariant(
-                          cfgDraft.site.palette,
-                          cfgDraft.site.logoStyle
-                        )}
-                        className="ml-logo"
-                      >
-                        <span className="ml-logo-wordmark">
-                          <span className="ml-logo-text">
-                            {(cfgDraft.site.logoText || '').trim() || 'Mind Log'}
-                          </span>
-                        </span>
-                        {cfgDraft.site.logoSlogan.trim() && (
-                          <span className="ml-logo-slogan">
-                            {cfgDraft.site.logoSlogan.trim()}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
+              {/* Studio Gaya Logo CSS, Tipografi Font & Layout Slogan */}
+              <div className="sm:col-span-2 lg:col-span-4">
+                <LogoCustomizer
+                  site={cfgDraft.site}
+                  isDark={isDark}
+                  onUpdateLogo={(patch, immediateRemote) =>
+                    handleLiveSiteAppearance(patch, { immediateRemote })
+                  }
+                />
               </div>
               </div>
             </section>
@@ -2022,10 +2335,21 @@ export function AdminDashboard({
                 </div>
               </div>
 
+              {/* Studio Gaya Kalimat Hero, Harmonisasi Warna & Pratinjau Langsung */}
+              <HeroCustomizer
+                site={cfgDraft.site}
+                backendLabel={storage.getActiveBackendLabel()}
+                isDark={isDark}
+                storage={storage}
+                onUpdateHero={(patch, immediateRemote) =>
+                  handleLiveSiteAppearance(patch, { immediateRemote })
+                }
+              />
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-semibold mb-1">
-                    Footer Copyright (Tahun Otomatis)
+                    {en ? 'Footer Copyright (Auto Year)' : 'Footer Copyright (Tahun Otomatis)'}
                   </label>
                   <input
                     type="text"
@@ -2037,13 +2361,25 @@ export function AdminDashboard({
                     className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                   />
                   <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                    Pratinjau: <span className="font-medium">{formatFooterCopyright(cfgDraft.site.footerCopyright)}</span> (gunakan <code className="font-mono">{'{year}'}</code> bila ingin mengatur posisi tahun secara khusus).
+                    {en ? 'Preview:' : 'Pratinjau:'}{' '}
+                    <span className="font-medium">
+                      {formatFooterCopyright(cfgDraft.site.footerCopyright)}
+                    </span>{' '}
+                    {en ? (
+                      <>
+                        (use <code className="font-mono">{'{year}'}</code> to place the year explicitly).
+                      </>
+                    ) : (
+                      <>
+                        (gunakan <code className="font-mono">{'{year}'}</code> bila ingin mengatur posisi tahun secara khusus).
+                      </>
+                    )}
                   </p>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold mb-1">
-                    Nomor WhatsApp / Link wa.me (Opsional)
+                    {en ? 'WhatsApp Number / wa.me Link (Optional)' : 'Nomor WhatsApp / Link wa.me (Opsional)'}
                   </label>
                   <input
                     type="text"
@@ -2057,13 +2393,43 @@ export function AdminDashboard({
                   <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 truncate">
                     {buildWaMeUrl(cfgDraft.site.footerWhatsapp)
                       ? `Link: ${buildWaMeUrl(cfgDraft.site.footerWhatsapp)}`
+                      : en
+                      ? 'Leave blank to hide the WhatsApp link.'
                       : 'Kosongkan jika tidak ingin menampilkan tautan WhatsApp.'}
                   </p>
                 </div>
               </div>
             </section>
 
-            {/* 5. REPO & PASSWORD — Amber Surface */}
+            {/* 5. BANNER ROTATOR (10 SLOT) — Indigo Surface */}
+            <section
+              id="cfg-banner-rotator"
+              className="scroll-mt-24 rounded-xl border border-indigo-200/90 dark:border-indigo-800/60 bg-indigo-50/80 dark:bg-indigo-950/25 p-6 space-y-5"
+            >
+              <div className="pb-4 border-b border-indigo-200/70 dark:border-indigo-800/40">
+                <div className="flex items-center gap-2.5 mb-1">
+                  <Megaphone className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                  <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
+                    {en ? '5. Banner Rotator (10 Configurable Slots)' : '5. Banner Rotator (10 Slot Rotasi)'}
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  {en
+                    ? 'Configure up to 10 rotating bottom banners matching the privacy notice layout — each with its own base color, copy, links, buttons, and auto-hide or click-to-dismiss rules.'
+                    : 'Atur hingga 10 slot banner mengambang berdesain identik dengan banner privasi — masing-masing memiliki warna dasar, kalimat, link, tombol, opsi, serta durasi hilang otomatis atau klik tombol yang berbeda.'}
+                </p>
+              </div>
+
+              <BannerRotatorCustomizer
+                site={cfgDraft.site}
+                isDark={isDark}
+                onUpdateBannerRotator={(nextRotator, immediateRemote) =>
+                  handleLiveSiteAppearance({ bannerRotator: nextRotator }, { immediateRemote })
+                }
+              />
+            </section>
+
+            {/* 6. REPO & PASSWORD — Amber Surface */}
             <section
               id="cfg-backend-security"
               className="scroll-mt-24 rounded-xl border border-amber-200/90 dark:border-amber-800/60 bg-amber-50/85 dark:bg-amber-950/25 p-6 space-y-5"
@@ -2072,7 +2438,7 @@ export function AdminDashboard({
                 <div className="flex items-center gap-2.5 mb-1">
                   <Lock className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
                   <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
-                    {en ? '5. Repository / Worker & Editor Room Security' : '5. Repository / Worker & Password Editor Room'}
+                    {en ? '6. Repository / Worker & Editor Room Security' : '6. Repository / Worker & Password Editor Room'}
                   </h3>
                 </div>
                 <p className="text-xs text-slate-600 dark:text-slate-400">
@@ -2095,12 +2461,14 @@ export function AdminDashboard({
                         github: { ...p.github, owner: e.target.value },
                       }))
                     }
-                    placeholder="misal: budi-dev"
+                    placeholder={en ? 'e.g. alex-dev' : 'misal: budi-dev'}
                     className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Nama Repository</label>
+                  <label className="block text-xs font-semibold mb-1">
+                    {en ? 'Repository Name' : 'Nama Repository'}
+                  </label>
                   <input
                     type="text"
                     value={cfgDraft.github.repo}
@@ -2110,7 +2478,7 @@ export function AdminDashboard({
                         github: { ...p.github, repo: e.target.value },
                       }))
                     }
-                    placeholder="misal: mind-log"
+                    placeholder={en ? 'e.g. mind-log' : 'misal: mind-log'}
                     className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                   />
                 </div>
@@ -2131,7 +2499,9 @@ export function AdminDashboard({
               </div>
             ) : (
               <div>
-                <label className="block text-xs font-semibold mb-1">URL Cloudflare Worker (Mode B)</label>
+                <label className="block text-xs font-semibold mb-1">
+                  {en ? 'Cloudflare Worker URL (Mode B)' : 'URL Cloudflare Worker (Mode B)'}
+                </label>
                 <input
                   type="url"
                   value={cfgDraft.d1.workerUrl}
@@ -2149,17 +2519,25 @@ export function AdminDashboard({
 
             <div className="pt-4 border-t border-amber-200/70 dark:border-amber-800/40 space-y-2">
               <label className="block text-xs font-semibold">
-                Ubah Password Editor Room Lokal (Opsional, PBKDF2 210k iterasi, min. 8 karakter)
+                {en
+                  ? 'Change Local Editor Room Password (Optional, PBKDF2 210k iterations, min. 8 chars)'
+                  : 'Ubah Password Editor Room Lokal (Opsional, PBKDF2 210k iterasi, min. 8 karakter)'}
               </label>
               <input
                 type="password"
                 value={newAdminPass}
                 onChange={(e) => setNewAdminPass(e.target.value)}
-                placeholder="Kosongkan jika tidak ingin mengganti password..."
+                placeholder={
+                  en
+                    ? 'Leave blank to keep current password...'
+                    : 'Kosongkan jika tidak ingin mengganti password...'
+                }
                 className="w-full max-w-md px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
               />
               <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                Untuk produksi publik, utamakan login dengan GitHub Fine-Grained PAT (Mode A) atau ADMIN_SECRET acak &gt;= 32 karakter + ALLOWED_ORIGIN spesifik (Mode B).
+                {en
+                  ? 'For public production, prefer signing in with a GitHub Fine-Grained PAT (Mode A) or a random ADMIN_SECRET >= 32 chars + specific ALLOWED_ORIGIN (Mode B).'
+                  : 'Untuk produksi publik, utamakan login dengan GitHub Fine-Grained PAT (Mode A) atau ADMIN_SECRET acak >= 32 karakter + ALLOWED_ORIGIN spesifik (Mode B).'}
               </p>
             </div>
 
@@ -2173,7 +2551,15 @@ export function AdminDashboard({
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg border border-amber-300 dark:border-slate-700 bg-white/90 dark:bg-slate-900 hover:bg-white dark:hover:bg-slate-800"
                   >
                     <Globe className="w-3.5 h-3.5 ml-accent-text" />
-                    <span>{syncingSeo ? 'Mengunggah...' : 'Commit sitemap.xml ke GitHub'}</span>
+                    <span>
+                      {syncingSeo
+                        ? en
+                          ? 'Uploading...'
+                          : 'Mengunggah...'
+                        : en
+                        ? 'Commit sitemap.xml to GitHub'
+                        : 'Commit sitemap.xml ke GitHub'}
+                    </span>
                   </button>
                 )}
 
@@ -2208,7 +2594,7 @@ export function AdminDashboard({
               <div className="flex items-center gap-2.5">
                 <Copy className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" />
                 <span className="text-sm font-display font-bold text-slate-900 dark:text-white">
-                  {en ? '6. Copy to ' : '6. Salin ke '}
+                  {en ? '7. Copy to ' : '7. Salin ke '}
                   <code className="font-mono text-xs">public/config.js</code>
                   {en ? ' for permanent deployment' : ' untuk deploy permanen'}
                 </span>
@@ -2227,7 +2613,7 @@ export function AdminDashboard({
             </pre>
           </section>
 
-          {/* 7. ADSENSE & LEGAL — Cyan Surface */}
+          {/* 8. ADSENSE & LEGAL — Cyan Surface */}
           <section
             id="cfg-adsense-legal"
             className="scroll-mt-24 rounded-xl border border-cyan-200/90 dark:border-cyan-800/60 bg-cyan-50/80 dark:bg-cyan-950/25 p-6 space-y-5"
@@ -2236,7 +2622,7 @@ export function AdminDashboard({
               <div className="flex items-center gap-2.5 mb-1">
                 <FileCheck2 className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0" />
                 <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
-                  7. AdSense &amp; Legal Compliance
+                  8. AdSense &amp; Legal Compliance
                 </h3>
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-400">

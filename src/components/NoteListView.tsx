@@ -4,6 +4,7 @@ import { isEnglishLang } from '../lib/i18n';
 import { extractNoteThumbnail } from '../lib/markdown';
 import { buildNoteHref, buildPageHref, isPlainSpaClick, resolveSitePathPrefix } from '../lib/seo';
 import type { DevLogConfig, Note } from '../types/note';
+import { HeroSection } from './HeroSection';
 
 function NoteCardThumbnail({ src, alt }: { src: string; alt: string }) {
   const [failed, setFailed] = useState(false);
@@ -27,6 +28,7 @@ interface NoteListViewProps {
   config: DevLogConfig;
   notes: Note[];
   loading: boolean;
+  isDark: boolean;
   selectedTag: string;
   onSelectTag: (tag: string) => void;
   onOpenNote: (slug: string) => void;
@@ -53,6 +55,7 @@ export function NoteListView({
   config,
   notes,
   loading,
+  isDark,
   selectedTag,
   onSelectTag,
   onOpenNote,
@@ -95,6 +98,38 @@ export function NoteListView({
     );
   }, [notes, selectedTag, query, sortOrder]);
 
+  const popularTags = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const note of notes) {
+      for (const tag of note.tags || []) {
+        const clean = tag.trim();
+        if (clean) counts.set(clean, (counts.get(clean) || 0) + 1);
+      }
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 6)
+      .map(([tag]) => tag);
+  }, [notes]);
+
+  const recentNoteSnippets = useMemo(
+    () =>
+      [...notes]
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .slice(0, 2)
+        .map((n) => ({
+          title: n.title,
+          slug: n.slug,
+          tag: n.tags?.[0],
+        })),
+    [notes]
+  );
+
+  const feedSectionRef = useRef<HTMLDivElement | null>(null);
+  const handleScrollToFeed = () => {
+    feedSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   // Reset ke halaman 1 hanya saat filter/pencarian/urutan berubah setelah mount
   const hasMountedRef = useRef(false);
   useEffect(() => {
@@ -129,104 +164,129 @@ export function NoteListView({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  return (
-    <main className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
-      {/* Editorial Hero Introduction */}
-      <section className="max-w-3xl mb-10">
-        {config.site.showHeroKicker !== false && (
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-3">
-            {config.site.heroKicker.trim() ||
-              `${backendLabel} · ${
-                en
-                  ? 'Partial AES-GCM Encryption · Auto-SEO JSON-LD'
-                  : 'Enkripsi Parsial AES-GCM · Auto-SEO JSON-LD'
-              }`}
-          </p>
-        )}
-        <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-display font-bold tracking-tight text-slate-900 dark:text-white leading-[1.15] text-balance">
-          {(config.site.heroTitle || '').trim() ||
-            (en ? 'Developer Notes & Thinking Space' : 'Catatan Developer & Ruang Pikir')}
-        </h1>
-        {config.site.description.trim() && (
-          <p className="mt-4 text-base sm:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-2xl">
-            {config.site.description}
-          </p>
-        )}
-      </section>
+  const resolvedKickerText =
+    config.site.heroKicker.trim() ||
+    `${backendLabel} · ${
+      en
+        ? 'Partial AES-GCM Encryption · Auto-SEO JSON-LD'
+        : 'Enkripsi Parsial AES-GCM · Auto-SEO JSON-LD'
+    }`;
 
-      {/* Search & Interactive Tag Filter Toolbar */}
-      <section
-        aria-label={en ? 'Search and filter notes' : 'Pencarian dan filter catatan'}
-        className="pb-6 mb-8 border-b border-slate-200 dark:border-slate-800 space-y-4"
-      >
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={
-                en
-                  ? 'Search note titles, summaries, or #tag...'
-                  : 'Cari judul catatan, ringkasan, atau #tag...'
-              }
-              className="w-full pl-10 pr-4 py-2.5 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--ml-accent)] min-h-[42px]"
-            />
-          </div>
+  const isIntegratedSearchHero = config.site.heroStyle === 'gradient-backdrop-search';
 
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1 min-h-[42px]">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400 mx-2 hidden sm:block" />
-              <button
-                type="button"
-                onClick={() => setSortOrder('newest')}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                  sortOrder === 'newest'
-                    ? 'ml-accent-bg'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {en ? 'Newest' : 'Terbaru'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setSortOrder('oldest')}
-                className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                  sortOrder === 'oldest'
-                    ? 'ml-accent-bg'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {en ? 'Oldest' : 'Terlama'}
-              </button>
-            </div>
-          </div>
+  const searchToolbarContent = (
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={
+              en
+                ? 'Search note titles, summaries, or #tag...'
+                : 'Cari judul catatan, ringkasan, atau #tag...'
+            }
+            className="w-full pl-10 pr-4 py-2.5 text-sm rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--ml-accent)] min-h-[42px]"
+          />
         </div>
 
-        {selectedTag && (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
-            <span>
-              {en ? 'Active topic filter:' : 'Filter topik aktif:'}{' '}
-              <strong className="ml-accent-text">#{selectedTag}</strong>
-            </span>
-            <a
-              href={buildPageHref('home', config.site.baseUrl)}
-              onClick={(e) => {
-                if (isPlainSpaClick(e)) {
-                  e.preventDefault();
-                  onSelectTag('');
-                }
-              }}
-              className="font-medium underline underline-offset-4 hover:text-slate-900 dark:hover:text-white"
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1 min-h-[42px]">
+            <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400 mx-2 hidden sm:block" />
+            <button
+              type="button"
+              onClick={() => setSortOrder('newest')}
+              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                sortOrder === 'newest'
+                  ? 'ml-accent-bg'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
             >
-              {en ? 'Show all notes' : 'Tampilkan semua catatan'}
-            </a>
+              {en ? 'Newest' : 'Terbaru'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSortOrder('oldest')}
+              className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                sortOrder === 'oldest'
+                  ? 'ml-accent-bg'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              {en ? 'Oldest' : 'Terlama'}
+            </button>
           </div>
-        )}
-      </section>
+        </div>
+      </div>
+
+      {selectedTag && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
+          <span>
+            {en ? 'Active topic filter:' : 'Filter topik aktif:'}{' '}
+            <strong className="ml-accent-text">#{selectedTag}</strong>
+          </span>
+          <a
+            href={buildPageHref('home', config.site.baseUrl)}
+            onClick={(e) => {
+              if (isPlainSpaClick(e)) {
+                e.preventDefault();
+                onSelectTag('');
+              }
+            }}
+            className="font-medium underline underline-offset-4 hover:text-slate-900 dark:hover:text-white"
+          >
+            {en ? 'Show all notes' : 'Tampilkan semua catatan'}
+          </a>
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <main className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
+      <HeroSection
+        heroTitle={config.site.heroTitle}
+        description={config.site.description}
+        kickerText={resolvedKickerText}
+        showKicker={config.site.showHeroKicker !== false}
+        heroStyle={config.site.heroStyle || 'default'}
+        heroFont={config.site.heroFont || 'auto'}
+        heroHighlight={config.site.heroHighlight}
+        heroAccentOverride={config.site.heroAccentOverride}
+        heroBgImageUrl={config.site.heroBgImageUrl}
+        paletteId={config.site.palette}
+        isDark={isDark}
+        language={config.site.language}
+        authorName={config.site.author}
+        popularTags={popularTags}
+        selectedTag={selectedTag}
+        onSelectTag={onSelectTag}
+        totalNotesCount={notes.length}
+        recentNoteTitles={recentNoteSnippets}
+        onOpenNote={onOpenNote}
+        onScrollToFeed={handleScrollToFeed}
+        searchSlot={
+          isIntegratedSearchHero ? (
+            <div className="rounded-xl bg-white/95 dark:bg-slate-950/90 p-2.5 sm:p-3 shadow-sm border border-white/25 text-slate-900 dark:text-slate-100">
+              {searchToolbarContent}
+            </div>
+          ) : undefined
+        }
+      />
+
+      {!isIntegratedSearchHero && (
+        <section
+          aria-label={en ? 'Search and filter notes' : 'Pencarian dan filter catatan'}
+          className="pb-6 mb-8 border-b border-slate-200 dark:border-slate-800"
+        >
+          {searchToolbarContent}
+        </section>
+      )}
 
       {/* Notes Feed */}
+      <div ref={feedSectionRef} className="scroll-mt-20" />
       {loading ? (
         <div className="space-y-4">
           {[1, 2, 3].map((i) => (

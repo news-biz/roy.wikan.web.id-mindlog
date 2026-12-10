@@ -11,7 +11,99 @@ export type LogoStyleMode =
   | 'modern-tech'
   | 'terminal-badge'
   | 'saas-gradient'
-  | 'editorial-minimalist';
+  | 'editorial-minimalist'
+  | 'monogram-emblem'
+  | 'editorial-split-rule'
+  | 'boxed-stamp'
+  | 'pill-soft-emblem';
+
+export type LogoFontId =
+  | 'auto'
+  | 'bricolage'
+  | 'outfit'
+  | 'fraunces'
+  | 'playfair'
+  | 'urbanist'
+  | 'condensed'
+  | 'jakarta'
+  | 'mono';
+
+export type LogoSloganLayoutId =
+  | 'stacked-below'
+  | 'inline-divider'
+  | 'inline-slash'
+  | 'kicker-above'
+  | 'accent-tag-inline'
+  | 'hidden';
+
+export type LogoSloganFontId =
+  | 'auto'
+  | 'sans'
+  | 'jakarta'
+  | 'fraunces-italic'
+  | 'playfair-italic'
+  | 'urbanist'
+  | 'condensed'
+  | 'mono';
+
+export type LogoWordmarkMode = 'solid' | 'dual-tone' | 'editorial-mix';
+
+export type BannerRotatorOrder = 'sequential' | 'random';
+export type BannerRotatorDismissMode = 'auto-disappear' | 'click-only';
+export type BannerRotatorButtonAction = 'dismiss' | 'next-slot' | 'open-url';
+export type BannerRotatorReappearRule = 'every-visit' | 'once-per-session' | 'once-per-day';
+export type BannerRotatorAfterDisappear = 'stay-hidden' | 'rotate-next';
+
+export interface BannerRotatorSlot {
+  id: number;
+  enabled: boolean;
+  label: string;
+  bgColor: string;
+  accentColor: string;
+  message: string;
+  linkLabel: string;
+  linkUrl: string;
+  linkNewTab: boolean;
+  secondaryBtnLabel: string;
+  secondaryBtnAction: BannerRotatorButtonAction;
+  secondaryBtnUrl: string;
+  primaryBtnLabel: string;
+  primaryBtnAction: BannerRotatorButtonAction;
+  primaryBtnUrl: string;
+  dismissMode: BannerRotatorDismissMode;
+  autoHideSeconds: number;
+  reappearRule: BannerRotatorReappearRule;
+}
+
+export interface BannerRotatorConfig {
+  enabled: boolean;
+  rotationOrder: BannerRotatorOrder;
+  afterDisappear: BannerRotatorAfterDisappear;
+  slots: BannerRotatorSlot[];
+}
+
+export type HeroStyleId =
+  | 'default'
+  | 'editorial-serif-boxed'
+  | 'photo-overlay-editorial'
+  | 'split-typography-art'
+  | 'minimalist-dark-statement'
+  | 'typographic-poster-frame'
+  | 'inline-media-doodle'
+  | 'centered-stack'
+  | 'gradient-backdrop-search'
+  | 'bold-display-block';
+
+export type HeroFontId =
+  | 'auto'
+  | 'fraunces'
+  | 'playfair'
+  | 'bricolage'
+  | 'outfit'
+  | 'urbanist'
+  | 'condensed'
+  | 'jakarta'
+  | 'mono';
 
 export type ThemePaletteId =
   | 'professional'
@@ -55,12 +147,22 @@ export interface DevLogConfig {
     palette: ThemePaletteId;
     paletteMode: ThemeBackgroundMode;
     logoStyle: LogoStyleMode;
+    logoFont: LogoFontId;
     logoSlogan: string;
+    logoSloganLayout: LogoSloganLayoutId;
+    logoSloganFont: LogoSloganFontId;
+    logoWordmarkMode: LogoWordmarkMode;
     showHeroKicker: boolean;
     heroKicker: string;
+    heroStyle: HeroStyleId;
+    heroFont: HeroFontId;
+    heroHighlight: string;
+    heroAccentOverride: string;
+    heroBgImageUrl: string;
     notesPerPage: number;
     footerCopyright: string;
     footerWhatsapp: string;
+    bannerRotator: BannerRotatorConfig;
   };
   github: {
     owner: string;

@@ -125,6 +125,177 @@ export function calculateReadingTime(contentMd: string): number {
   return Math.max(1, Math.ceil(words / 200));
 }
 
+const TAG_STOPWORDS = new Set([
+  // Indonesian stopwords
+  'yang', 'dan', 'di', 'ke', 'dari', 'untuk', 'dengan', 'ini', 'itu', 'pada', 'adalah', 'ialah',
+  'juga', 'atau', 'sebagai', 'karena', 'sebab', 'tidak', 'bukan', 'tak', 'bisa', 'dapat', 'akan',
+  'sudah', 'telah', 'belum', 'sedang', 'masih', 'sangat', 'lebih', 'paling', 'hanya', 'saja', 'cuma',
+  'seperti', 'ketika', 'saat', 'waktu', 'tentang', 'mengenai', 'dalam', 'oleh', 'agar', 'supaya',
+  'jika', 'kalau', 'bila', 'namun', 'tetapi', 'tapi', 'melainkan', 'sedangkan', 'bahwa', 'hingga',
+  'sampai', 'antara', 'serta', 'maupun', 'para', 'semua', 'setiap', 'beberapa', 'banyak', 'sedikit',
+  'saya', 'aku', 'kamu', 'anda', 'kita', 'kami', 'dia', 'mereka', 'nya', 'ku', 'mu', 'pun', 'lah',
+  'kah', 'ada', 'jadi', 'menjadi', 'membuat', 'buat', 'pakai', 'menggunakan', 'gunakan', 'cara',
+  'bagaimana', 'kenapa', 'mengapa', 'apa', 'siapa', 'mana', 'dimana', 'kapan', 'hari', 'kali',
+  'satu', 'dua', 'tiga', 'empat', 'lima', 'pertama', 'kedua', 'baru', 'lama', 'baik', 'bagus',
+  'hal', 'bagian', 'contoh', 'misal', 'misalnya', 'yakni', 'yaitu', 'lain', 'lainnya', 'tersebut',
+  'sendiri', 'sama', 'terus', 'lalu', 'kemudian', 'setelah', 'sebelum', 'tanpa', 'atas', 'bawah',
+  'depan', 'belakang', 'luar', 'sini', 'situ', 'sana', 'begitu', 'begini', 'memang', 'mungkin',
+  'harus', 'perlu', 'ingin', 'mau', 'suka', 'rasa', 'merasa', 'lihat', 'melihat', 'tahu', 'punya',
+  // English stopwords
+  'the', 'and', 'for', 'with', 'this', 'that', 'from', 'are', 'was', 'were', 'have', 'has', 'had',
+  'into', 'about', 'your', 'you', 'our', 'their', 'they', 'them', 'she', 'her', 'his', 'him', 'its',
+  'can', 'could', 'would', 'should', 'will', 'just', 'not', 'but', 'all', 'any', 'some', 'more',
+  'most', 'other', 'than', 'then', 'when', 'where', 'what', 'which', 'who', 'why', 'how', 'been',
+  'being', 'make', 'made', 'using', 'used', 'use', 'very', 'really', 'only', 'also', 'well', 'much',
+  'many', 'one', 'two', 'three', 'first', 'second', 'new', 'good', 'great', 'best', 'thing', 'things',
+  'ways', 'way', 'day', 'days', 'time', 'note', 'notes', 'post', 'blog', 'article',
+]);
+
+const TOPIC_LEXICON: Array<{ tag: string; keywords: string[] }> = [
+  { tag: 'teknologi', keywords: ['teknologi', 'technology', 'software', 'aplikasi', 'sistem', 'digital', 'internet', 'komputer'] },
+  { tag: 'coding', keywords: ['coding', 'pemrograman', 'programming', 'kode', 'code', 'developer', 'script', 'debugging', 'bug', 'function', 'api'] },
+  { tag: 'web', keywords: ['html', 'css', 'javascript', 'typescript', 'react', 'nextjs', 'vite', 'tailwind', 'frontend', 'backend', 'website', 'web'] },
+  { tag: 'server', keywords: ['nginx', 'docker', 'linux', 'ubuntu', 'server', 'cloudflare', 'worker', 'deploy', 'ssl', 'domain', 'vps', 'ssh'] },
+  { tag: 'ai', keywords: ['ai', 'chatgpt', 'gemini', 'claude', 'llm', 'prompt', 'kecerdasan buatan', 'machine learning'] },
+  { tag: 'desain', keywords: ['desain', 'design', 'ui', 'ux', 'figma', 'warna', 'palet', 'tipografi', 'font', 'ilustrasi', 'estetik'] },
+  { tag: 'fotografi', keywords: ['foto', 'fotografi', 'kamera', 'lensa', 'potret', 'photography', 'camera', 'portrait', 'editing foto'] },
+  { tag: 'musik', keywords: ['musik', 'music', 'lagu', 'album', 'band', 'konser', 'gitar', 'piano', 'playlist', 'spotify', 'melodi'] },
+  { tag: 'buku', keywords: ['buku', 'book', 'novel', 'komik', 'bacaan', 'membaca', 'resensi', 'review buku', 'cerita', 'puisi'] },
+  { tag: 'film', keywords: ['film', 'movie', 'drama', 'anime', 'series', 'bioskop', 'nonton', 'sinema', 'sutradara'] },
+  { tag: 'belajar', keywords: ['belajar', 'study', 'sekolah', 'kampus', 'kuliah', 'ujian', 'tugas', 'matematika', 'bahasa', 'pelajaran', 'catatan kelas'] },
+  { tag: 'jurnal', keywords: ['jurnal', 'diary', 'curhat', 'harian', 'refleksi', 'perasaan', 'pengalaman', 'keseharian', 'journal', 'daily'] },
+  { tag: 'travel', keywords: ['travel', 'liburan', 'perjalanan', 'wisata', 'pantai', 'gunung', 'kota', 'trip', 'jalan-jalan'] },
+  { tag: 'kuliner', keywords: ['masak', 'resep', 'makanan', 'minuman', 'kopi', 'kafe', 'kue', 'kuliner', 'recipe', 'coffee', 'cooking'] },
+  { tag: 'hobi', keywords: ['hobi', 'hobby', 'kerajinan', 'melukis', 'menggambar', 'sketsa', 'tanaman', 'game', 'gaming'] },
+  { tag: 'produktivitas', keywords: ['produktivitas', 'kebiasaan', 'habit', 'jadwal', 'fokus', 'rutinitas', 'tips', 'produktif'] },
+  { tag: 'keuangan', keywords: ['tabungan', 'uang', 'keuangan', 'belanja', 'hemat', 'investasi', 'budget'] },
+  { tag: 'keamanan', keywords: ['enkripsi', 'aes', 'password', 'privasi', 'keamanan', 'security', 'token', 'secret'] },
+];
+
+/**
+ * Menghasilkan maksimal `maxTags` tag yang paling relevan berdasarkan analisis
+ * judul dan konten publik (blok terenkripsi :::locked::: diabaikan sepenuhnya).
+ */
+export function suggestSmartTagsFromContent(
+  title: string,
+  contentMd: string,
+  maxTags = 3,
+  preferredSiteTags: string[] = []
+): string[] {
+  const publicMd = splitContentSegments(contentMd || '')
+    .filter((seg) => seg.type === 'markdown')
+    .map((seg) => seg.content)
+    .join('\n');
+
+  const headings: string[] = [];
+  const headingMatches = publicMd.match(/^#{1,4}\s+(.+)$/gm);
+  if (headingMatches) {
+    for (const h of headingMatches) {
+      headings.push(h.replace(/^#{1,4}\s+/, ''));
+    }
+  }
+
+  const cleanText = (raw: string) =>
+    raw
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/!\[[^\]]*\]\([^)]+\)/g, ' ')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/https?:\/\/\S+/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '');
+
+  const normTitle = cleanText(title || '');
+  const normHeadings = cleanText(headings.join(' '));
+  const normBody = cleanText(publicMd);
+
+  const scores = new Map<string, number>();
+  const addScore = (rawTag: string, delta: number) => {
+    const clean = rawTag
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    if (!clean || clean.length < 2 || clean.length > 26 || /^\d+$/.test(clean) || TAG_STOPWORDS.has(clean)) {
+      return;
+    }
+    scores.set(clean, (scores.get(clean) || 0) + delta);
+  };
+
+  // 1. Cek kecocokan topik semantik dari judul, subjudul, dan isi
+  const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  for (const entry of TOPIC_LEXICON) {
+    let topicScore = 0;
+    for (const kw of entry.keywords) {
+      const re = new RegExp(`\\b${escapeRegex(kw)}\\b`, 'g');
+      const titleHits = (normTitle.match(re) || []).length;
+      const headingHits = (normHeadings.match(re) || []).length;
+      const bodyHits = (normBody.match(re) || []).length;
+      topicScore += titleHits * 7 + headingHits * 4 + Math.min(bodyHits, 6) * 2.2;
+    }
+    if (topicScore >= 4.4) {
+      addScore(entry.tag, topicScore);
+    }
+  }
+
+  // 2. Beri bobot tambahan jika tag yang sudah ada di blog cocok dengan teks tulisan
+  for (const existingTag of preferredSiteTags) {
+    const clean = existingTag.trim().toLowerCase();
+    if (!clean || clean.length < 2) continue;
+    const phrase = clean.replace(/[-_]+/g, ' ');
+    const re = new RegExp(`\\b${escapeRegex(phrase)}\\b`, 'g');
+    const titleHits = (normTitle.match(re) || []).length;
+    const bodyHits = (normBody.match(re) || []).length;
+    if (titleHits > 0 || bodyHits >= 2) {
+      addScore(clean, titleHits * 8 + Math.min(bodyHits, 5) * 2.5);
+    }
+  }
+
+  // 3. Ekstraksi kata kunci dominan (TF berbobot) sebagai pelengkap/fallback topik spesifik
+  const countTokens = (txt: string, weight: number, capPerWord: number) => {
+    const tokens = txt.match(/[a-z][a-z0-9-]{2,22}/g) || [];
+    const seenCounts = new Map<string, number>();
+    for (const tok of tokens) {
+      if (TAG_STOPWORDS.has(tok) || tok.length < 3) continue;
+      const c = (seenCounts.get(tok) || 0) + 1;
+      if (c <= capPerWord) {
+        seenCounts.set(tok, c);
+        addScore(tok, weight);
+      }
+    }
+  };
+
+  countTokens(normTitle, 5.5, 2);
+  countTokens(normHeadings, 3, 2);
+  countTokens(normBody, 1.2, 6);
+
+  const ranked = Array.from(scores.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([tag]) => tag);
+
+  const picked: string[] = [];
+  for (const candidate of ranked) {
+    if (picked.length >= maxTags) break;
+    // Hindari tag yang hampir kembar (mis. "foto" & "fotografi", atau prefix sangat mirip)
+    const isNearDuplicate = picked.some(
+      (existing) =>
+        existing === candidate ||
+        (existing.length >= 4 && candidate.startsWith(existing)) ||
+        (candidate.length >= 4 && existing.startsWith(candidate))
+    );
+    if (!isNearDuplicate) {
+      picked.push(candidate);
+    }
+  }
+
+  if (picked.length === 0) {
+    return ['catatan'];
+  }
+  return picked.slice(0, maxTags);
+}
+
 export const RESERVED_SEO_SLUGS = new Set([
   'admin',
   'api',

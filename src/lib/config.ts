@@ -10,6 +10,17 @@ import {
   DEFAULT_SITE_DESC_ID,
   normalizeSiteLanguage,
 } from './i18n';
+import {
+  createDefaultBannerRotatorConfig,
+  normalizeBannerRotatorConfig,
+} from './bannerRotator';
+import { isValidHeroFont, isValidHeroStyle, normalizeHexColor } from './heroThemes';
+import {
+  isValidLogoFont,
+  isValidLogoSloganFont,
+  isValidLogoSloganLayout,
+  isValidLogoWordmarkMode,
+} from './logoThemes';
 import { isValidBackgroundMode, isValidLogoStyle, isValidPaletteId } from './palettes';
 
 declare global {
@@ -49,12 +60,22 @@ const DEFAULT_CONFIG: DevLogConfig = {
     palette: 'professional',
     paletteMode: 'light',
     logoStyle: 'auto',
+    logoFont: 'auto',
     logoSlogan: '',
+    logoSloganLayout: 'stacked-below',
+    logoSloganFont: 'auto',
+    logoWordmarkMode: 'solid',
     showHeroKicker: true,
     heroKicker: '',
+    heroStyle: 'default',
+    heroFont: 'auto',
+    heroHighlight: '',
+    heroAccentOverride: '',
+    heroBgImageUrl: '',
     notesPerPage: 5,
     footerCopyright: 'Pak Proyek',
     footerWhatsapp: '+628986886061',
+    bannerRotator: createDefaultBannerRotatorConfig(false),
   },
   github: {
     owner: '',
@@ -139,6 +160,36 @@ export function getRuntimeConfig(): DevLogConfig {
     remoteCacheCfg.site?.logoStyle ??
     globalCfg.site?.logoStyle ??
     DEFAULT_CONFIG.site.logoStyle;
+  const rawLogoFont =
+    overrideCfg.site?.logoFont ??
+    remoteCacheCfg.site?.logoFont ??
+    globalCfg.site?.logoFont ??
+    DEFAULT_CONFIG.site.logoFont;
+  const rawLogoSloganLayout =
+    overrideCfg.site?.logoSloganLayout ??
+    remoteCacheCfg.site?.logoSloganLayout ??
+    globalCfg.site?.logoSloganLayout ??
+    DEFAULT_CONFIG.site.logoSloganLayout;
+  const rawLogoSloganFont =
+    overrideCfg.site?.logoSloganFont ??
+    remoteCacheCfg.site?.logoSloganFont ??
+    globalCfg.site?.logoSloganFont ??
+    DEFAULT_CONFIG.site.logoSloganFont;
+  const rawLogoWordmarkMode =
+    overrideCfg.site?.logoWordmarkMode ??
+    remoteCacheCfg.site?.logoWordmarkMode ??
+    globalCfg.site?.logoWordmarkMode ??
+    DEFAULT_CONFIG.site.logoWordmarkMode;
+  const rawHeroStyle =
+    overrideCfg.site?.heroStyle ??
+    remoteCacheCfg.site?.heroStyle ??
+    globalCfg.site?.heroStyle ??
+    DEFAULT_CONFIG.site.heroStyle;
+  const rawHeroFont =
+    overrideCfg.site?.heroFont ??
+    remoteCacheCfg.site?.heroFont ??
+    globalCfg.site?.heroFont ??
+    DEFAULT_CONFIG.site.heroFont;
   const rawShowHeroKicker =
     overrideCfg.site?.showHeroKicker ??
     remoteCacheCfg.site?.showHeroKicker ??
@@ -242,12 +293,22 @@ export function getRuntimeConfig(): DevLogConfig {
         ? rawPaletteMode
         : DEFAULT_CONFIG.site.paletteMode,
       logoStyle: isValidLogoStyle(rawLogoStyle) ? rawLogoStyle : DEFAULT_CONFIG.site.logoStyle,
+      logoFont: isValidLogoFont(rawLogoFont) ? rawLogoFont : DEFAULT_CONFIG.site.logoFont,
       logoSlogan: String(
         overrideCfg.site?.logoSlogan ??
           remoteCacheCfg.site?.logoSlogan ??
           globalCfg.site?.logoSlogan ??
           DEFAULT_CONFIG.site.logoSlogan
       ),
+      logoSloganLayout: isValidLogoSloganLayout(rawLogoSloganLayout)
+        ? rawLogoSloganLayout
+        : DEFAULT_CONFIG.site.logoSloganLayout,
+      logoSloganFont: isValidLogoSloganFont(rawLogoSloganFont)
+        ? rawLogoSloganFont
+        : DEFAULT_CONFIG.site.logoSloganFont,
+      logoWordmarkMode: isValidLogoWordmarkMode(rawLogoWordmarkMode)
+        ? rawLogoWordmarkMode
+        : DEFAULT_CONFIG.site.logoWordmarkMode,
       showHeroKicker: rawShowHeroKicker !== false,
       heroKicker: String(
         overrideCfg.site?.heroKicker ??
@@ -255,8 +316,34 @@ export function getRuntimeConfig(): DevLogConfig {
           globalCfg.site?.heroKicker ??
           DEFAULT_CONFIG.site.heroKicker
       ),
+      heroStyle: isValidHeroStyle(rawHeroStyle) ? rawHeroStyle : DEFAULT_CONFIG.site.heroStyle,
+      heroFont: isValidHeroFont(rawHeroFont) ? rawHeroFont : DEFAULT_CONFIG.site.heroFont,
+      heroHighlight: String(
+        overrideCfg.site?.heroHighlight ??
+          remoteCacheCfg.site?.heroHighlight ??
+          globalCfg.site?.heroHighlight ??
+          DEFAULT_CONFIG.site.heroHighlight
+      ),
+      heroAccentOverride:
+        normalizeHexColor(
+          overrideCfg.site?.heroAccentOverride ??
+            remoteCacheCfg.site?.heroAccentOverride ??
+            globalCfg.site?.heroAccentOverride
+        ) || '',
+      heroBgImageUrl: String(
+        overrideCfg.site?.heroBgImageUrl ??
+          remoteCacheCfg.site?.heroBgImageUrl ??
+          globalCfg.site?.heroBgImageUrl ??
+          DEFAULT_CONFIG.site.heroBgImageUrl
+      ),
       notesPerPage:
         Number.isFinite(rawPerPage) && rawPerPage >= 2 && rawPerPage <= 50 ? rawPerPage : 5,
+      bannerRotator: normalizeBannerRotatorConfig(
+        overrideCfg.site?.bannerRotator ??
+          remoteCacheCfg.site?.bannerRotator ??
+          globalCfg.site?.bannerRotator,
+        isEn
+      ),
     },
     github: {
       ...DEFAULT_CONFIG.github,
@@ -418,12 +505,22 @@ export function exportConfigJsContent(cfg: DevLogConfig): string {
       palette: cfg.site.palette,
       paletteMode: cfg.site.paletteMode,
       logoStyle: cfg.site.logoStyle,
+      logoFont: cfg.site.logoFont,
       logoSlogan: cfg.site.logoSlogan,
+      logoSloganLayout: cfg.site.logoSloganLayout,
+      logoSloganFont: cfg.site.logoSloganFont,
+      logoWordmarkMode: cfg.site.logoWordmarkMode,
       showHeroKicker: cfg.site.showHeroKicker,
       heroKicker: cfg.site.heroKicker,
+      heroStyle: cfg.site.heroStyle,
+      heroFont: cfg.site.heroFont,
+      heroHighlight: cfg.site.heroHighlight,
+      heroAccentOverride: cfg.site.heroAccentOverride,
+      heroBgImageUrl: cfg.site.heroBgImageUrl,
       notesPerPage: cfg.site.notesPerPage,
       footerCopyright: cfg.site.footerCopyright,
       footerWhatsapp: cfg.site.footerWhatsapp,
+      bannerRotator: cfg.site.bannerRotator,
     },
     github: cfg.github,
     d1: cfg.d1,

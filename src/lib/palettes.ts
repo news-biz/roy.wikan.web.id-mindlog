@@ -153,40 +153,85 @@ export type ResolvedLogoVariant =
   | 'modern-tech'
   | 'terminal-badge'
   | 'saas-gradient'
-  | 'editorial-minimalist';
+  | 'editorial-minimalist'
+  | 'monogram-emblem'
+  | 'editorial-split-rule'
+  | 'boxed-stamp'
+  | 'pill-soft-emblem';
 
 export interface LogoStyleOption {
   id: LogoStyleMode;
   label: string;
+  labelEn: string;
   description: string;
+  descriptionEn: string;
 }
 
 export const LOGO_STYLE_OPTIONS: LogoStyleOption[] = [
   {
     id: 'auto',
     label: 'Auto Mengikuti Tema Palet (Default)',
+    labelEn: 'Auto per Active Palette (Default)',
     description:
-      'Otomatis menyesuaikan tipografi, ikon CSS (::before/::after), border, dan aksen dengan karakter palet aktif.',
+      'Otomatis menyesuaikan tipografi, ikon CSS, border, dan aksen dengan karakter palet aktif.',
+    descriptionEn:
+      'Automatically adapts typography, CSS emblem, border, and accent to match the active theme palette.',
   },
   {
     id: 'modern-tech',
-    label: 'Modern Tech',
+    label: 'Modern Tech Mark',
+    labelEn: 'Modern Tech Mark',
     description: 'Wordmark sans-serif bold rapat dengan ikon geometris kotak/lingkaran bersih.',
+    descriptionEn: 'Tight geometric wordmark paired with a crisp dual-tone square emblem and dot.',
+  },
+  {
+    id: 'monogram-emblem',
+    label: 'Emblem Monogram Inisial',
+    labelEn: 'Initial Monogram Emblem',
+    description: 'Lencana inisial 2 huruf otomatis dari nama blog berpadu wordmark bersih kontemporer.',
+    descriptionEn: 'Dynamic 2-letter monogram emblem derived from your blog name beside a sharp wordmark.',
+  },
+  {
+    id: 'editorial-split-rule',
+    label: 'Editorial Broadsheet',
+    labelEn: 'Editorial Broadsheet',
+    description: 'Gaya majalah sastra dengan garis aksen atas-bawah dan tipografi berkarakter.',
+    descriptionEn: 'Magazine masthead style featuring crisp hairline accent rules and expressive letterforms.',
+  },
+  {
+    id: 'boxed-stamp',
+    label: 'Stamp Frame Arsitektural',
+    labelEn: 'Architectural Stamp Frame',
+    description: 'Bingkai kotak tegas 1.5px ala studio desain modern dengan jarak huruf rapat dan rapi.',
+    descriptionEn: 'Sharp 1.5px bordered design-studio stamp frame with crisp corner offset and bold tracking.',
+  },
+  {
+    id: 'pill-soft-emblem',
+    label: 'Soft Tinted Mark',
+    labelEn: 'Soft Tinted Mark',
+    description: 'Wadah warna aksen lembut dengan ikon cincin ganda dan keterbacaan ringan.',
+    descriptionEn: 'Subtle palette-tinted brand surface with a dual-ring geometric mark.',
   },
   {
     id: 'terminal-badge',
     label: 'Terminal / Dev Badge',
+    labelEn: 'Terminal / Dev Badge',
     description: 'Gaya monospace developer dengan awalan >_ dan badge bingkai tipis.',
+    descriptionEn: 'Monospace developer badge prefixed with >_ and a subtle cursor block.',
   },
   {
     id: 'saas-gradient',
     label: 'Clean SaaS Gradient',
+    labelEn: 'Clean SaaS Gradient',
     description: 'Wordmark modern beraksen gradien dua warna dari palet aktif.',
+    descriptionEn: 'Modern wordmark accented with a dual-tone gradient drawn from your active palette.',
   },
   {
     id: 'editorial-minimalist',
     label: 'Editorial Minimalist',
+    labelEn: 'Editorial Minimalist',
     description: 'Tipografi editorial halus dengan aksen titik warna dan garis bawah tipis.',
+    descriptionEn: 'Refined minimalist editorial lockup with an accent dot and tapered underline rule.',
   },
 ];
 
