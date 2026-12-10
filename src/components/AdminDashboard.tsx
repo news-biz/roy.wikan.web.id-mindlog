@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Download,
   Edit3,
   FileCheck2,
   FileText,
@@ -35,6 +36,7 @@ import {
   exportConfigJsContent,
   formatFooterCopyright,
   saveRuntimeConfigOverride,
+  syncWorkspaceConfigJs,
 } from '../lib/config';
 import { hashAdminPassphrase } from '../lib/crypto';
 import { isEnglishLang, resolveLocalizedBoilerplate } from '../lib/i18n';
@@ -167,6 +169,8 @@ export function AdminDashboard({
   const [cfgDraft, setCfgDraft] = useState<DevLogConfig>(config);
   const [newAdminPass, setNewAdminPass] = useState('');
   const [copiedConfig, setCopiedConfig] = useState(false);
+  const [syncingWorkspaceConfig, setSyncingWorkspaceConfig] = useState(false);
+  const [workspaceConfigJustSynced, setWorkspaceConfigJustSynced] = useState(false);
   const [syncingSeo, setSyncingSeo] = useState(false);
   const [activeSettingsSection, setActiveSettingsSection] = useState<string>('cfg-palette');
   const [showBonusPalettes, setShowBonusPalettes] = useState(false);
@@ -212,6 +216,7 @@ export function AdminDashboard({
         if (queuedConfigRef.current) {
           const pending = queuedConfigRef.current;
           queuedConfigRef.current = null;
+          void syncWorkspaceConfigJs(pending);
           void latestStorageRef.current.saveRemoteConfig(pending);
         }
       }
@@ -491,6 +496,7 @@ export function AdminDashboard({
     ): Promise<{
       synced: boolean;
       target: 'd1' | 'github' | 'local-only';
+      workspaceWritten?: boolean;
       reason?: string;
       error?: string;
     }> => {
@@ -503,8 +509,8 @@ export function AdminDashboard({
       setConfigSyncState('syncing');
       setConfigSyncDetail(
         en
-          ? 'Saved to localStorage, syncing to backend...'
-          : 'Tersimpan di localStorage, menyinkronkan ke backend...'
+          ? 'Saved to localStorage, syncing config...'
+          : 'Tersimpan di localStorage, menyinkronkan config...'
       );
 
       let result: {
@@ -514,9 +520,13 @@ export function AdminDashboard({
         reason?: 'no-d1-token' | 'no-github-token' | 'no-remote-backend';
         error?: string;
       } = { synced: false, target: 'local-only' };
+      let workspaceResult: { written: boolean; error?: string } = { written: false };
 
       try {
-        result = await latestStorageRef.current.saveRemoteConfig(targetCfg);
+        [result, workspaceResult] = await Promise.all([
+          latestStorageRef.current.saveRemoteConfig(targetCfg),
+          syncWorkspaceConfigJs(targetCfg),
+        ]);
       } finally {
         syncInFlightRef.current = false;
       }
@@ -530,20 +540,55 @@ export function AdminDashboard({
       if (result.synced && result.target === 'd1') {
         setConfigSyncState('synced');
         setConfigSyncDetail(
-          en
+          workspaceResult.written
+            ? en
+              ? 'Instantly saved to localStorage, Cloudflare D1 & public/config.js.'
+              : 'Tersimpan instan di localStorage, Cloudflare D1 & file public/config.js.'
+            : en
             ? 'Instantly saved to localStorage & Cloudflare D1.'
             : 'Tersimpan instan di localStorage & Cloudflare D1.'
         );
       } else if (result.synced && result.target === 'github') {
         setConfigSyncState('synced');
         setConfigSyncDetail(
-          en
+          workspaceResult.written
+            ? en
+              ? 'Instantly saved to localStorage, GitHub repo & workspace public/config.js.'
+              : 'Tersimpan instan di localStorage, Repo GitHub & file public/config.js.'
+            : en
             ? 'Instantly saved to localStorage & GitHub repo (public/config.js).'
             : 'Tersimpan instan di localStorage & Repo GitHub (public/config.js).'
         );
       } else if (result.error) {
         setConfigSyncState('error');
-        setConfigSyncDetail(result.error);
+        setConfigSyncDetail(
+          workspaceResult.written
+            ? en
+              ? `${result.error} (public/config.js updated locally.)`
+              : `${result.error} (File public/config.js tetap diperbarui.)`
+            : result.error
+        );
+      } else if (workspaceResult.written) {
+        setConfigSyncState('synced');
+        if (result.reason === 'no-d1-token') {
+          setConfigSyncDetail(
+            en
+              ? 'Auto-saved to public/config.js & localStorage. Log in with Worker ADMIN_SECRET to also sync live to Cloudflare D1.'
+              : 'Otomatis tersimpan ke file public/config.js & localStorage. Login Secret Worker jika ingin ikut sinkron live ke D1.'
+          );
+        } else if (result.reason === 'no-github-token') {
+          setConfigSyncDetail(
+            en
+              ? 'Auto-saved to public/config.js & localStorage. Log in with GitHub PAT to also commit remotely.'
+              : 'Otomatis tersimpan ke file public/config.js & localStorage. Login GitHub PAT jika ingin ikut commit ke repo.'
+          );
+        } else {
+          setConfigSyncDetail(
+            en
+              ? 'Instantly saved to public/config.js & localStorage.'
+              : 'Otomatis tersimpan ke file public/config.js & localStorage.'
+          );
+        }
       } else {
         setConfigSyncState('local-only');
         if (result.reason === 'no-d1-token') {
@@ -567,7 +612,7 @@ export function AdminDashboard({
         }
       }
 
-      return result;
+      return { ...result, workspaceWritten: workspaceResult.written };
     },
     [en]
   );
@@ -791,7 +836,11 @@ export function AdminDashboard({
 
       if (syncRes.synced && syncRes.target === 'd1') {
         setStatusMessage(
-          en
+          syncRes.workspaceWritten
+            ? en
+              ? 'Settings saved to localStorage, Cloudflare D1 & public/config.js!'
+              : 'Pengaturan tersimpan ke localStorage, Cloudflare D1 & file public/config.js!'
+            : en
             ? 'Settings saved in localStorage & synced to Cloudflare D1!'
             : 'Pengaturan tersimpan di localStorage & Cloudflare D1!'
         );
@@ -799,9 +848,21 @@ export function AdminDashboard({
       }
       if (syncRes.synced && syncRes.target === 'github') {
         setStatusMessage(
-          en
+          syncRes.workspaceWritten
+            ? en
+              ? 'Settings saved to localStorage, GitHub & workspace public/config.js!'
+              : 'Pengaturan tersimpan ke localStorage, Repo GitHub & file public/config.js!'
+            : en
             ? 'Settings saved in localStorage & committed to GitHub (public/config.js)!'
             : 'Pengaturan tersimpan di localStorage & di-commit ke GitHub (public/config.js)!'
+        );
+        return;
+      }
+      if (syncRes.workspaceWritten) {
+        setStatusMessage(
+          en
+            ? 'Settings saved to localStorage and written directly to public/config.js!'
+            : 'Pengaturan tersimpan di localStorage dan otomatis ditulis ke file public/config.js!'
         );
         return;
       }
@@ -860,6 +921,48 @@ export function AdminDashboard({
     await navigator.clipboard.writeText(code);
     setCopiedConfig(true);
     setTimeout(() => setCopiedConfig(false), 2000);
+  };
+
+  const handleDownloadConfigJs = () => {
+    const code = exportConfigJsContent(cfgDraft);
+    const blob = new Blob([code], { type: 'application/javascript;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'config.js';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleManualWriteWorkspaceConfigJs = async () => {
+    setSyncingWorkspaceConfig(true);
+    setErrorMessage(null);
+    try {
+      const saved = saveRuntimeConfigOverride(cfgDraft);
+      setCfgDraft(saved);
+      onConfigChanged(saved);
+      const res = await syncWorkspaceConfigJs(saved);
+      if (res.written) {
+        setWorkspaceConfigJustSynced(true);
+        window.setTimeout(() => setWorkspaceConfigJustSynced(false), 2500);
+        setStatusMessage(
+          en
+            ? 'public/config.js updated directly on disk from Section 7.'
+            : 'File public/config.js berhasil diperbarui langsung dari kotak 7.'
+        );
+      } else {
+        setErrorMessage(
+          res.error ||
+            (en
+              ? 'Direct disk write is only available in local dev mode.'
+              : 'Penulisan file langsung hanya tersedia di mode dev lokal.')
+        );
+      }
+    } finally {
+      setSyncingWorkspaceConfig(false);
+    }
   };
 
   return (
@@ -2144,6 +2247,7 @@ export function AdminDashboard({
                     const saved = saveRuntimeConfigOverride({ storageMode: 'github' });
                     setCfgDraft(saved);
                     onConfigChanged(saved);
+                    scheduleRemoteConfigSync(saved, true);
                   }}
                   className={`p-4 rounded-xl border text-left transition-colors ${
                     cfgDraft.storageMode === 'github'
@@ -2167,6 +2271,7 @@ export function AdminDashboard({
                     const saved = saveRuntimeConfigOverride({ storageMode: 'd1' });
                     setCfgDraft(saved);
                     onConfigChanged(saved);
+                    scheduleRemoteConfigSync(saved, true);
                   }}
                   className={`p-4 rounded-xl border text-left transition-colors ${
                     cfgDraft.storageMode === 'd1'
@@ -2658,28 +2763,74 @@ export function AdminDashboard({
             </section>
           </form>
 
-          {/* 6. SALIN CONFIG.JS — Cool Slate Surface */}
+          {/* 7. SALIN CONFIG.JS — Cool Slate Surface */}
           <section
             id="cfg-export"
             className="scroll-mt-24 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100/95 dark:bg-slate-900/90 overflow-hidden"
           >
             <div className="px-6 py-4 border-b border-slate-300/80 dark:border-slate-700/80 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <Copy className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" />
-                <span className="text-sm font-display font-bold text-slate-900 dark:text-white">
-                  {en ? '7. Copy to ' : '7. Salin ke '}
-                  <code className="font-mono text-xs">public/config.js</code>
-                  {en ? ' for permanent deployment' : ' untuk deploy permanen'}
-                </span>
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2.5">
+                  <Copy className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" />
+                  <span className="text-sm font-display font-bold text-slate-900 dark:text-white">
+                    {en ? '7. Copy to ' : '7. Salin ke '}
+                    <code className="font-mono text-xs">public/config.js</code>
+                    {en ? ' for permanent deployment' : ' untuk deploy permanen'}
+                  </span>
+                </div>
+                {import.meta.env.DEV && (
+                  <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                    {en
+                      ? 'Auto-sync active: changes here are automatically written to public/config.js.'
+                      : 'Auto-sync aktif: perubahan konfigurasi otomatis ditulis ke file public/config.js.'}
+                  </p>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={handleCopyConfigJs}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700"
-              >
-                {copiedConfig ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedConfig ? (en ? 'Copied' : 'Tersalin') : en ? 'Copy config.js' : 'Salin config.js'}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {import.meta.env.DEV && (
+                  <button
+                    type="button"
+                    disabled={syncingWorkspaceConfig}
+                    onClick={handleManualWriteWorkspaceConfigJs}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 disabled:opacity-60"
+                  >
+                    {workspaceConfigJustSynced ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    ) : (
+                      <RefreshCw className={`w-3.5 h-3.5 ${syncingWorkspaceConfig ? 'animate-spin' : ''}`} />
+                    )}
+                    <span>
+                      {workspaceConfigJustSynced
+                        ? en
+                          ? 'Written to public/config.js'
+                          : 'Tersimpan ke public/config.js'
+                        : syncingWorkspaceConfig
+                        ? en
+                          ? 'Writing...'
+                          : 'Menulis...'
+                        : en
+                        ? 'Write to public/config.js'
+                        : 'Tulis ke public/config.js'}
+                    </span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleDownloadConfigJs}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>{en ? 'Download config.js' : 'Unduh config.js'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyConfigJs}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700"
+                >
+                  {copiedConfig ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedConfig ? (en ? 'Copied' : 'Tersalin') : en ? 'Copy config.js' : 'Salin config.js'}</span>
+                </button>
+              </div>
             </div>
             <pre className="p-5 text-xs font-mono text-slate-800 dark:text-slate-200 overflow-x-auto bg-white dark:bg-[#0B1120]">
               {exportConfigJsContent(cfgDraft)}

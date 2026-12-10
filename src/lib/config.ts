@@ -535,6 +535,35 @@ window.DEVLOG_CONFIG = ${JSON.stringify(clean, null, 2)};
 `;
 }
 
+export async function syncWorkspaceConfigJs(
+  cfg: DevLogConfig
+): Promise<{ written: boolean; error?: string }> {
+  if (typeof window === 'undefined' || !import.meta.env.DEV) {
+    return { written: false };
+  }
+
+  try {
+    const res = await fetch('/__dev/write-config-js', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content: exportConfigJsContent(cfg) }),
+    });
+    if (!res.ok) {
+      const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+      return {
+        written: false,
+        error: errBody.error || `Gagal memperbarui public/config.js (${res.status})`,
+      };
+    }
+    return { written: true };
+  } catch (err) {
+    return {
+      written: false,
+      error: err instanceof Error ? err.message : 'Gagal terhubung ke dev server.',
+    };
+  }
+}
+
 export function formatFooterCopyright(raw: string): string {
   const year = String(new Date().getFullYear());
   const trimmed = (raw || '').trim();
