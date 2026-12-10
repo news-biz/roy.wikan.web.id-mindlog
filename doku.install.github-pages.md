@@ -43,6 +43,8 @@ Token ini digunakan agar Anda bisa login ke **Editor Room** di website dan menul
 
 ## Langkah 3: Mengonfigurasi `public/config.js`
 
+> **Penting bagi Pengguna yang Mem-Fork:** File `public/config.js` tidak otomatis mengubah `storageMode`, `github.owner`, `github.repo`, maupun data identitas yang sudah terisi milik pemilik repositori asal. Jika repo asal sebelumnya memakai Mode B (`storageMode: "d1"`) dan data pribadi pemilik asal, Anda **wajib** menggantinya seperti contoh di bawah sebelum deploy agar website tidak mengarah ke Worker/identitas pemilik asal.
+
 1. Buka repositori hasil fork Anda di GitHub.
 2. Buka file `public/config.js`, lalu klik ikon pensil (**Edit this file**).
 3. Sesuaikan konfigurasi berikut (pastikan `storageMode` bernilai `"github"`, `github.owner` dan `github.repo` sesuai akun Anda, serta `d1.workerUrl` dikosongkan):

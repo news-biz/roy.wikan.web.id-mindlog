@@ -49,6 +49,7 @@ import type {
   AdminSession,
   DevLogConfig,
   Note,
+  NoteStatus,
   SiteLanguage,
   ThemeBackgroundMode,
   ThemePaletteId,
@@ -61,6 +62,8 @@ import type { LegalPageId } from './LegalPagesView';
 import { LogoCustomizer } from './LogoCustomizer';
 import { NoteEditor } from './NoteEditor';
 
+export type AdminTab = 'notes' | 'editor' | 'stats' | 'settings';
+
 interface AdminDashboardProps {
   config: DevLogConfig;
   session: AdminSession;
@@ -68,6 +71,13 @@ interface AdminDashboardProps {
   storage: StorageAdapter;
   isDark: boolean;
   initialEditNote?: Note | null;
+  activeTab?: AdminTab;
+  onTabChange?: (tab: AdminTab) => void;
+  composeRequestNonce?: number;
+  onRegisterSaveConfig?: (handler: (() => Promise<void>) | null) => void;
+  onRegisterSaveNote?: (handler: (() => void) | null) => void;
+  onSavingConfigChange?: (saving: boolean, justSaved: boolean) => void;
+  onEditorStateChange?: (state: { saving: boolean; status: NoteStatus }) => void;
   onNotesChanged: () => Promise<void>;
   onConfigChanged: (next: DevLogConfig) => void;
   onThemeModeChanged: (mode: ThemeBackgroundMode) => void;
@@ -75,8 +85,6 @@ interface AdminDashboardProps {
   onOpenLegalPage: (page: LegalPageId) => void;
   onLogout: () => void;
 }
-
-type AdminTab = 'notes' | 'editor' | 'stats' | 'settings';
 type AdminNotesPerPageOption = 5 | 10 | 20 | 50 | 'all';
 
 const ADMIN_NOTES_PER_PAGE_KEY = 'devlog_admin_notes_per_page';
@@ -111,6 +119,13 @@ export function AdminDashboard({
   storage,
   isDark,
   initialEditNote,
+  activeTab: controlledTab,
+  onTabChange,
+  composeRequestNonce,
+  onRegisterSaveConfig,
+  onRegisterSaveNote,
+  onSavingConfigChange,
+  onEditorStateChange,
   onNotesChanged,
   onConfigChanged,
   onThemeModeChanged,
@@ -118,7 +133,18 @@ export function AdminDashboard({
   onOpenLegalPage,
   onLogout,
 }: AdminDashboardProps) {
-  const [tab, setTab] = useState<AdminTab>(initialEditNote ? 'editor' : 'notes');
+  const [internalTab, setInternalTab] = useState<AdminTab>(initialEditNote ? 'editor' : 'notes');
+  const tab = controlledTab ?? internalTab;
+  const setTab = useCallback(
+    (next: AdminTab) => {
+      if (onTabChange) {
+        onTabChange(next);
+      } else {
+        setInternalTab(next);
+      }
+    },
+    [onTabChange]
+  );
   const [editingNote, setEditingNote] = useState<Note | null>(initialEditNote || null);
   const [adminNotesQuery, setAdminNotesQuery] = useState<string>('');
   const [adminNotesSort, setAdminNotesSort] = useState<'newest' | 'oldest'>('newest');
@@ -158,6 +184,10 @@ export function AdminDashboard({
     'idle' | 'pending' | 'syncing' | 'synced' | 'local-only' | 'error'
   >('idle');
   const [configSyncDetail, setConfigSyncDetail] = useState<string>('');
+  const [savingConfig, setSavingConfig] = useState(false);
+  const [configJustSaved, setConfigJustSaved] = useState(false);
+  const savedBadgeTimerRef = useRef<number | null>(null);
+  const dashboardTopRef = useRef<HTMLElement | null>(null);
   const syncTimerRef = useRef<number | null>(null);
   const syncInFlightRef = useRef(false);
   const queuedConfigRef = useRef<DevLogConfig | null>(null);
@@ -168,7 +198,14 @@ export function AdminDashboard({
   }, [storage]);
 
   useEffect(() => {
+    onSavingConfigChange?.(savingConfig, configJustSaved);
+  }, [savingConfig, configJustSaved, onSavingConfigChange]);
+
+  useEffect(() => {
     return () => {
+      if (savedBadgeTimerRef.current) {
+        window.clearTimeout(savedBadgeTimerRef.current);
+      }
       if (syncTimerRef.current) {
         window.clearTimeout(syncTimerRef.current);
         syncTimerRef.current = null;
@@ -415,7 +452,14 @@ export function AdminDashboard({
       setEditingNote(initialEditNote);
       setTab('editor');
     }
-  }, [initialEditNote]);
+  }, [initialEditNote, setTab]);
+
+  useEffect(() => {
+    if (composeRequestNonce && composeRequestNonce > 0) {
+      setEditingNote(null);
+      setTab('editor');
+    }
+  }, [composeRequestNonce, setTab]);
 
   const loadStats = async () => {
     setLoadingStats(true);
@@ -678,87 +722,114 @@ export function AdminDashboard({
     }
   };
 
-  const handleSaveSettings = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveSettings = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setErrorMessage(null);
     setStatusMessage(null);
+    setConfigJustSaved(false);
+    setSavingConfig(true);
 
-    if (syncTimerRef.current) {
-      window.clearTimeout(syncTimerRef.current);
-      syncTimerRef.current = null;
-      queuedConfigRef.current = null;
-    }
+    try {
+      if (syncTimerRef.current) {
+        window.clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+        queuedConfigRef.current = null;
+      }
 
-    let nextAdminHash = cfgDraft.admin.passwordHash;
-    if (newAdminPass.trim()) {
-      if (newAdminPass.trim().length < 8) {
-        setErrorMessage(
+      let nextAdminHash = cfgDraft.admin.passwordHash;
+      if (newAdminPass.trim()) {
+        if (newAdminPass.trim().length < 8) {
+          setErrorMessage(
+            en
+              ? 'New Editor Room password must be at least 8 characters.'
+              : 'Password Editor Room baru minimal 8 karakter.'
+          );
+          dashboardTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+        nextAdminHash = await hashAdminPassphrase(newAdminPass.trim());
+        window.localStorage.setItem('devlog_local_admin_hash', nextAdminHash);
+      }
+
+      const prevWa = config.site.footerWhatsapp.trim();
+      const nextWa = cfgDraft.site.footerWhatsapp.trim();
+      const shouldSyncPhone =
+        !cfgDraft.adsense.contactPhone.trim() || cfgDraft.adsense.contactPhone.trim() === prevWa;
+
+      const updated = saveRuntimeConfigOverride({
+        ...cfgDraft,
+        adsense: shouldSyncPhone
+          ? { ...cfgDraft.adsense, contactPhone: nextWa }
+          : cfgDraft.adsense,
+        admin: { passwordHash: nextAdminHash },
+      });
+      applyPaletteToDocument(updated.site.palette);
+      applyThemeBackgroundMode(updated.site.paletteMode, true);
+      onThemeModeChanged(updated.site.paletteMode);
+      onConfigChanged(updated);
+      setNewAdminPass('');
+
+      const syncRes = await flushRemoteConfigSync(updated);
+      if (syncRes.error) {
+        setStatusMessage(
           en
-            ? 'New Editor Room password must be at least 8 characters.'
-            : 'Password Editor Room baru minimal 8 karakter.'
+            ? 'Settings saved in localStorage, but backend sync failed.'
+            : 'Pengaturan tersimpan di localStorage, namun sinkronisasi ke backend gagal.'
+        );
+        setErrorMessage(syncRes.error);
+        dashboardTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+
+      setConfigJustSaved(true);
+      if (savedBadgeTimerRef.current) {
+        window.clearTimeout(savedBadgeTimerRef.current);
+      }
+      savedBadgeTimerRef.current = window.setTimeout(() => {
+        setConfigJustSaved(false);
+      }, 2500);
+
+      if (syncRes.synced && syncRes.target === 'd1') {
+        setStatusMessage(
+          en
+            ? 'Settings saved in localStorage & synced to Cloudflare D1!'
+            : 'Pengaturan tersimpan di localStorage & Cloudflare D1!'
         );
         return;
       }
-      nextAdminHash = await hashAdminPassphrase(newAdminPass.trim());
-      window.localStorage.setItem('devlog_local_admin_hash', nextAdminHash);
-    }
+      if (syncRes.synced && syncRes.target === 'github') {
+        setStatusMessage(
+          en
+            ? 'Settings saved in localStorage & committed to GitHub (public/config.js)!'
+            : 'Pengaturan tersimpan di localStorage & di-commit ke GitHub (public/config.js)!'
+        );
+        return;
+      }
 
-    const prevWa = config.site.footerWhatsapp.trim();
-    const nextWa = cfgDraft.site.footerWhatsapp.trim();
-    const shouldSyncPhone =
-      !cfgDraft.adsense.contactPhone.trim() || cfgDraft.adsense.contactPhone.trim() === prevWa;
-
-    const updated = saveRuntimeConfigOverride({
-      ...cfgDraft,
-      adsense: shouldSyncPhone
-        ? { ...cfgDraft.adsense, contactPhone: nextWa }
-        : cfgDraft.adsense,
-      admin: { passwordHash: nextAdminHash },
-    });
-    applyPaletteToDocument(updated.site.palette);
-    applyThemeBackgroundMode(updated.site.paletteMode, true);
-    onThemeModeChanged(updated.site.paletteMode);
-    onConfigChanged(updated);
-    setNewAdminPass('');
-
-    const syncRes = await flushRemoteConfigSync(updated);
-    if (syncRes.error) {
       setStatusMessage(
-        en
-          ? 'Settings saved in localStorage, but backend sync failed.'
-          : 'Pengaturan tersimpan di localStorage, namun sinkronisasi ke backend gagal.'
+        settingsExperienceMode === 'newbie'
+          ? en
+            ? 'Your blog settings have been saved!'
+            : 'Pengaturan blog kamu berhasil disimpan di browser ini!'
+          : en
+          ? 'Settings saved in localStorage. Log in with Worker Secret / GitHub PAT for automatic remote sync, or copy config.js below.'
+          : 'Pengaturan tersimpan di localStorage browser ini. Login dengan Secret Worker / GitHub PAT untuk sinkronisasi otomatis, atau salin config.js di bawah.'
       );
-      setErrorMessage(syncRes.error);
-      return;
+    } finally {
+      setSavingConfig(false);
     }
-
-    if (syncRes.synced && syncRes.target === 'd1') {
-      setStatusMessage(
-        en
-          ? 'Settings saved in localStorage & synced to Cloudflare D1!'
-          : 'Pengaturan tersimpan di localStorage & Cloudflare D1!'
-      );
-      return;
-    }
-    if (syncRes.synced && syncRes.target === 'github') {
-      setStatusMessage(
-        en
-          ? 'Settings saved in localStorage & committed to GitHub (public/config.js)!'
-          : 'Pengaturan tersimpan di localStorage & di-commit ke GitHub (public/config.js)!'
-      );
-      return;
-    }
-
-    setStatusMessage(
-      settingsExperienceMode === 'newbie'
-        ? en
-          ? 'Your blog settings have been saved!'
-          : 'Pengaturan blog kamu berhasil disimpan di browser ini!'
-        : en
-        ? 'Settings saved in localStorage. Log in with Worker Secret / GitHub PAT for automatic remote sync, or copy config.js below.'
-        : 'Pengaturan tersimpan di localStorage browser ini. Login dengan Secret Worker / GitHub PAT untuk sinkronisasi otomatis, atau salin config.js di bawah.'
-    );
   };
+
+  const saveSettingsLatestRef = useRef<() => Promise<void>>(async () => {});
+  saveSettingsLatestRef.current = () => handleSaveSettings();
+
+  useEffect(() => {
+    if (!onRegisterSaveConfig) return;
+    onRegisterSaveConfig(() => saveSettingsLatestRef.current());
+    return () => {
+      onRegisterSaveConfig(null);
+    };
+  }, [onRegisterSaveConfig]);
 
   const handleSyncSeoToGitHub = async () => {
     setSyncingSeo(true);
@@ -792,7 +863,7 @@ export function AdminDashboard({
   };
 
   return (
-    <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
+    <main ref={dashboardTopRef} className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10 scroll-mt-20">
       {/* Workspace Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-6 mb-6 border-b border-slate-200 dark:border-slate-800">
         <div>
@@ -1254,6 +1325,8 @@ export function AdminDashboard({
           language={config.site.language}
           storage={storage}
           existingTags={Array.from(new Set(notes.flatMap((n) => n.tags || [])))}
+          onStateChange={onEditorStateChange}
+          onRegisterSubmit={onRegisterSaveNote}
           onSaveSuccess={async (saved) => {
             await onNotesChanged();
             setEditingNote(saved);
