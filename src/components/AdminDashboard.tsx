@@ -447,10 +447,32 @@ export function AdminDashboard({
   useEffect(() => {
     setCfgDraft((prev) => ({
       ...prev,
+      storageMode: config.storageMode,
       site: config.site,
+      github: config.github,
+      d1: config.d1,
+      admin: config.admin,
       adsense: config.adsense,
     }));
-  }, [config.site, config.adsense]);
+  }, [config]);
+
+  const exportedDraftCode = useMemo(() => exportConfigJsContent(cfgDraft), [cfgDraft]);
+  const initialWorkspaceSyncDoneRef = useRef(false);
+
+  useEffect(() => {
+    if (!import.meta.env.DEV || typeof window === 'undefined') return;
+    if (!initialWorkspaceSyncDoneRef.current) {
+      initialWorkspaceSyncDoneRef.current = true;
+      void syncWorkspaceConfigJs(cfgDraft);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void syncWorkspaceConfigJs(cfgDraft);
+    }, 1000);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [exportedDraftCode]);
 
   useEffect(() => {
     if (initialEditNote) {
@@ -492,7 +514,8 @@ export function AdminDashboard({
 
   const flushRemoteConfigSync = useCallback(
     async (
-      targetCfg: DevLogConfig
+      targetCfg: DevLogConfig,
+      options?: { forceWorkspaceWrite?: boolean }
     ): Promise<{
       synced: boolean;
       target: 'd1' | 'github' | 'local-only';
@@ -525,7 +548,7 @@ export function AdminDashboard({
       try {
         [result, workspaceResult] = await Promise.all([
           latestStorageRef.current.saveRemoteConfig(targetCfg),
-          syncWorkspaceConfigJs(targetCfg),
+          syncWorkspaceConfigJs(targetCfg, { force: options?.forceWorkspaceWrite }),
         ]);
       } finally {
         syncInFlightRef.current = false;
@@ -589,6 +612,9 @@ export function AdminDashboard({
               : 'Otomatis tersimpan ke file public/config.js & localStorage.'
           );
         }
+      } else if (workspaceResult.error) {
+        setConfigSyncState('error');
+        setConfigSyncDetail(workspaceResult.error);
       } else {
         setConfigSyncState('local-only');
         if (result.reason === 'no-d1-token') {
@@ -612,7 +638,11 @@ export function AdminDashboard({
         }
       }
 
-      return { ...result, workspaceWritten: workspaceResult.written };
+      return {
+        ...result,
+        error: result.error || workspaceResult.error,
+        workspaceWritten: workspaceResult.written,
+      };
     },
     [en]
   );
@@ -808,13 +838,14 @@ export function AdminDashboard({
           : cfgDraft.adsense,
         admin: { passwordHash: nextAdminHash },
       });
+      setCfgDraft(updated);
       applyPaletteToDocument(updated.site.palette);
       applyThemeBackgroundMode(updated.site.paletteMode, true);
       onThemeModeChanged(updated.site.paletteMode);
       onConfigChanged(updated);
       setNewAdminPass('');
 
-      const syncRes = await flushRemoteConfigSync(updated);
+      const syncRes = await flushRemoteConfigSync(updated, { forceWorkspaceWrite: true });
       if (syncRes.error) {
         setStatusMessage(
           en
@@ -943,7 +974,7 @@ export function AdminDashboard({
       const saved = saveRuntimeConfigOverride(cfgDraft);
       setCfgDraft(saved);
       onConfigChanged(saved);
-      const res = await syncWorkspaceConfigJs(saved);
+      const res = await syncWorkspaceConfigJs(saved, { force: true });
       if (res.written) {
         setWorkspaceConfigJustSynced(true);
         window.setTimeout(() => setWorkspaceConfigJustSynced(false), 2500);

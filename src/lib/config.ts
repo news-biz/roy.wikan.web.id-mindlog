@@ -535,18 +535,29 @@ window.DEVLOG_CONFIG = ${JSON.stringify(clean, null, 2)};
 `;
 }
 
+let lastSyncedWorkspaceConfigContent: string | null = null;
+
 export async function syncWorkspaceConfigJs(
-  cfg: DevLogConfig
-): Promise<{ written: boolean; error?: string }> {
+  cfg: DevLogConfig,
+  options?: { force?: boolean }
+): Promise<{ written: boolean; skipped?: boolean; error?: string }> {
   if (typeof window === 'undefined' || !import.meta.env.DEV) {
     return { written: false };
   }
 
+  const content = exportConfigJsContent(cfg);
+  if (!options?.force && lastSyncedWorkspaceConfigContent === content) {
+    return { written: true, skipped: true };
+  }
+
+  const basePrefix = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+  const endpoint = `${basePrefix}/__dev/write-config-js`;
+
   try {
-    const res = await fetch('/__dev/write-config-js', {
+    const res = await fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: exportConfigJsContent(cfg) }),
+      body: JSON.stringify({ content }),
     });
     if (!res.ok) {
       const errBody = (await res.json().catch(() => ({}))) as { error?: string };
@@ -555,6 +566,7 @@ export async function syncWorkspaceConfigJs(
         error: errBody.error || `Gagal memperbarui public/config.js (${res.status})`,
       };
     }
+    lastSyncedWorkspaceConfigContent = content;
     return { written: true };
   } catch (err) {
     return {

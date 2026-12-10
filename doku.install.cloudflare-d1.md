@@ -230,9 +230,10 @@ Dengan domain kustom aktif di Cloudflare Pages + D1, website Anda sudah memenuhi
 
 ### 1. Saat Config Diubah
 - **Jika diubah lewat Editor Room (`Tampilan & Config` / `AdSense & Legal`):**
-  - Perubahan hanya ditulis ke `localStorage` browser Anda (`devlog_runtime_config_override`) sehingga langsung terlihat *live* di perangkat Anda saja. Pengunjung lain **belum** terpengaruh.
+  - Perubahan langsung tersimpan di `localStorage` browser Anda (`devlog_runtime_config_override`). Jika Anda login dengan **`ADMIN_SECRET`**, aplikasi juga otomatis menyinkronkan `site` dan `adsense` ke tabel `site_config` di **Cloudflare D1** (`POST /api/config`) sehingga pengunjung lain ikut menerima pembaruan secara *live* tanpa rebuild Cloudflare Pages.
+  - Khusus saat menjalankan **dev preview lokal (`npm run dev`)**, perubahan kotak **7. Salin ke `public/config.js`** ikut ditulis otomatis ke `public/config.js` di disk server dev. Namun di IDE cloud (misalnya tab **`<> Code`** Google AI Studio), tampilan editor workspace tidak otomatis mengikuti penulisan disk oleh aplikasi preview—gunakan tombol **Unduh `config.js`** atau **Salin `config.js`** di kotak 7 bila ingin meng-*commit* versi terbaru ke GitHub.
 - **Jika file `public/config.js` di-commit ke branch `main` GitHub:**
-  - Memicu **Cloudflare Pages** melakukan auto-build (`npm run build` → `dist/`) dan memperbarui aset statis di CDN global Cloudflare (±1–2 menit).
+  - Memicu **Cloudflare Pages** melakukan auto-build (`npm run build` → `dist/`) dan memperbarui aset statis di CDN global Cloudflare (±1–2 menit) sehingga setelan baru aktif sejak *initial paint*.
   - **Database Cloudflare D1 dan Worker tidak tersentuh/tidak ter-reset.** Seluruh catatan, gambar, dan statistik tetap utuh.
 - **Jika variabel Worker diubah (`ADMIN_SECRET`, `ALLOWED_ORIGIN`, `SITE_BASE_URL`, `ADSENSE_PUBLISHER_ID`):**
   - Diubah melalui **Cloudflare Dashboard → Worker → Settings → Variables and Secrets** dan langsung berlaku pada API Worker tanpa perlu rebuild Cloudflare Pages.
