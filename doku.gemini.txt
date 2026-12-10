@@ -1787,3 +1787,28 @@ export function useSiteConfig(params: {
 Pengunjung / admin yang hanya melihat halaman: Saat tab kembali aktif setelah minimal 20 detik, aplikasi mengecek GET /api/config di latar belakang dan langsung memperbarui tema/judul/AdSense bila ada versi lebih baru—tanpa loading spinner penuh dan tanpa popup.
 
 Admin yang sedang mengetik perubahan (isDirty === true): Jika di perangkat lain ada perubahan baru saat tab ini tidak aktif, ketikan admin tidak terhapus secara tiba-tiba; muncul info ringan (staleNotice) agar admin bisa memilih Muat versi server atau tetap menyimpan perubahannya (yang jika bentrok akan ditangani secara terarah lewat alur 409 Conflict).
+
+
+-----
+
+
+Kesimpulan singkat: Idenya bagus dan relevan, tetapi contoh kodenya TIDAK bisa ditempel langsung ke proyek ini. Jika diterapkan mentah-mentah sesuai isi /doku.gemini.txt, kode aplikasi justru akan bentrok dan rusak karena contoh tersebut dibuat secara generik tanpa membaca struktur proyek Mind Log yang sebenarnya.
+Berikut rincian hasil evaluasinya terhadap codebase proyek ini:
+1. Bagian yang Sebenarnya Sudah Ada di Proyek Ini
+Sebagian besar solusi utama yang disarankan di /doku.gemini.txt sudah terimplementasi dengan arsitektur yang lebih lengkap:
+Pemisahan bootstrap vs runtime config: public/config.js (window.DEVLOG_CONFIG) + cache localStorage (devlog_runtime_config_override, devlog_remote_config_cache) + sinkronisasi timestamp (devlog_config_local_updated_at) sudah berjalan di src/lib/config.ts.
+Endpoint /api/config & sinkronisasi otomatis: worker.js sudah memiliki GET & POST /api/config pada tabel site_config (lengkap dengan Cache-Control: no-store, autentikasi ADMIN_SECRET, dan rate-limit IP). Di sisi frontend, AdminDashboard.tsx sudah otomatis menyinkronkan ke Cloudflare D1 maupun commit otomatis ke public/config.js di GitHub (flushRemoteConfigSync), dan App.tsx sudah memuat pembaruan itu saat aplikasi dibuka (loadRemoteConfig).
+Update UI tanpa reload: Mengubah tema, palet, bahasa, teks hero, logo, banner rotator, hingga AdSense sudah langsung mengubah DOM dan komponen React tanpa reload halaman lewat state config di App.tsx.
+2. Mengapa Menempel Kode /doku.gemini.txt Akan Merusak Proyek
+Jika file-file contoh di dokumen tersebut langsung dipasang, ada 5 titik bentrok besar:
+Merusak worker.js dan kontrak API: Contoh Worker di dokumen memakai tabel baru site_configs, method PUT, header X-Admin-Secret, dan payload { data }. Sementara worker.js Anda sudah memakai tabel site_config, method POST, payload { site, adsense }, dan header CORS yang hanya mengizinkan GET, POST, DELETE, OPTIONS (permintaan PUT atau X-Admin-Secret akan langsung ditolak CORS). Selain itu, Worker di dokumen tidak memiliki endpoint catatan (/api/notes), gambar D1, statistik, sitemap.xml, dan ads.txt.
+Memutus script anti-kedip di index.html: index.html membaca window.DEVLOG_CONFIG dan devlog_runtime_config_override, sedangkan dokumen memakai window.__APP_CONFIG__ dan pak_proyek_site_config_cache_v1. Jika diganti, tema terang/gelap dan palet awal saat halaman dibuka akan berkedip (FOUC).
+Menghilangkan dukungan Mode GitHub: Contoh useSiteConfig di dokumen hanya mengenal workerUrl (Mode D1) dan mengabaikan StorageAdapter yang juga menangani Mode GitHub serta fallback lokal.
+Mengabaikan fitur spesifik Mind Log: Contoh SiteHeadAndThemeSync dan AdsenseSlot di dokumen terlalu sederhana—tidak menangani sistem multi-palet (data-palette), font/gaya hero, kustomisasi logo & slogan, Banner Rotator, Auto-SEO JSON-LD, serta aturan keamanan syncAdSenseHeadTags (yang mencegah script iklan muncul di halaman /admin dan artikel draft).
+Duplikasi state (Context vs App.tsx): Memasang SiteConfigProvider terpisah tanpa membongkar alur getRuntimeConfig() dan cfgDraft di AdminDashboard.tsx hanya akan membuat dua sumber kebenaran (dual source of truth) yang saling menimpa.
+3. Yang Aman & Bagus untuk Diadopsi (Dengan Adaptasi)
+Ada 3 gagasan dari /doku.gemini.txt yang memang belum ada di proyek ini dan aman diterapkan ke arsitektur yang sudah ada (tanpa membuat SiteConfigContext baru atau mengubah skema API):
+Sinkronisasi otomatis saat tab aktif kembali (visibilitychange / focus) + antar-tab (storage event): Menambahkan listener ringan di App.tsx (dengan jeda cooldown ~20–30 detik) dan proteksi di AdminDashboard.tsx agar input cfgDraft yang sedang diketik admin tidak tertimpa.
+Deteksi konflik opsional (409 / expectedUpdatedAt): Menambahkan pengecekan timestamp di POST /api/config (worker.js) dan StorageAdapter.saveRemoteConfig bila admin mengedit dari dua perangkat sekaligus.
+Menyederhanakan UI untuk Mode Pemula: Menyembunyikan kotak salin public/config.js di Mode Pemula (hanya tampil di Mode Advanced) saat backend D1 atau GitHub PAT sudah terhubung, sehingga pemula cukup melihat status sinkronisasi otomatis.
+(Catatan tambahan dari pengecekan kode saat ini: di worker.js fungsi sanitizeSiteConfigPayload saat ini masih perlu dilengkapi agar field tampilan terbaru seperti logoFont, logoSloganLayout, logoSloganFont, logoWordmarkMode, dan bannerRotator ikut tersimpan ke D1 dan tidak tersaring keluar oleh whitelist Worker.)
