@@ -9,6 +9,7 @@ import {
 } from '../lib/heroThemes';
 import { isEnglishLang } from '../lib/i18n';
 import type { HeroFontId, HeroStyleId, SiteLanguage, ThemePaletteId } from '../types/note';
+import { renderExtraHeroTheme } from './HeroExtraThemes';
 
 export interface HeroRecentNoteSnippet {
   title: string;
@@ -2879,6 +2880,1181 @@ export function HeroSection({
         </div>
       </section>
     );
+  }
+
+  // 16. Christmas (Pine Evergreen, Holly Berry Crimson, Warm Candlelight Gold, Mountains of Christmas & Alice)
+  if (heroStyle === 'christmas') {
+    const pineGreen = '#14532D';
+    const hollyRed = hp.isManualOverride ? hp.primary : '#B91C1C';
+    const candleGold = '#D4AF37';
+    const winterNotes =
+      recentNoteTitles.length > 0
+        ? recentNoteTitles.slice(0, 2)
+        : [
+            {
+              title: en ? 'Winter Reflections & Year-End Notes' : 'Refleksi Akhir Tahun & Catatan Hangat',
+              slug: '',
+              tag: en ? 'christmas' : 'natal',
+            },
+            {
+              title: en ? 'Fireside Essays & Quiet Archives' : 'Arsip Tulisan & Syukur Musim Dingin',
+              slug: '',
+              tag: en ? 'archive' : 'arsip',
+            },
+          ];
+
+    return (
+      <section
+        className={`relative overflow-hidden rounded-2xl border-2 transition-colors ${
+          compactMobile ? 'mb-6' : 'mb-10'
+        }`}
+        style={{
+          backgroundColor: isDark ? '#0B1611' : '#FBF8F1',
+          borderColor: isDark ? 'rgba(212, 175, 55, 0.34)' : 'rgba(20, 83, 45, 0.24)',
+          backgroundImage: isDark
+            ? 'radial-gradient(circle at 86% 14%, rgba(185, 28, 28, 0.16) 0%, transparent 52%), radial-gradient(circle at 12% 85%, rgba(20, 83, 45, 0.28) 0%, transparent 50%)'
+            : 'radial-gradient(circle at 86% 14%, rgba(212, 175, 55, 0.14) 0%, transparent 52%), radial-gradient(circle at 12% 85%, rgba(20, 83, 45, 0.06) 0%, transparent 50%)',
+        }}
+      >
+        {/* Top Festive Pine, Gold & Holly Ribbon */}
+        <div className="w-full">
+          <div className="grid grid-cols-12 h-2.5 w-full">
+            <div className="col-span-5" style={{ backgroundColor: pineGreen }} />
+            <div className="col-span-2" style={{ backgroundColor: candleGold }} />
+            <div className="col-span-5" style={{ backgroundColor: hollyRed }} />
+          </div>
+          <div className="h-[2px] w-full" style={{ backgroundColor: candleGold, opacity: 0.7 }} />
+        </div>
+
+        {/* Subtle geometric Star of Bethlehem corner accent */}
+        <svg
+          viewBox="0 0 80 80"
+          className="absolute right-4 top-5 w-16 h-16 pointer-events-none opacity-15"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M40 4L45 35L76 40L45 45L40 76L35 45L4 40L35 35L40 4Z"
+            fill={candleGold}
+          />
+          <path
+            d="M40 16L43 37L64 40L43 43L40 64L37 43L16 40L37 37L40 16Z"
+            stroke={hollyRed}
+            strokeWidth="1.2"
+          />
+        </svg>
+
+        {/* Inner Yuletide Frame */}
+        <div
+          className={`${compactMobile ? 'p-4 m-2' : 'p-6 sm:p-8 lg:p-10 m-2.5 sm:m-3'} rounded-xl border`}
+          style={{
+            borderColor: isDark ? 'rgba(212, 175, 55, 0.22)' : 'rgba(20, 83, 45, 0.16)',
+          }}
+        >
+          <div
+            className={`grid ${
+              compactMobile ? 'grid-cols-1 gap-5' : 'grid-cols-1 lg:grid-cols-12 gap-8 items-center'
+            }`}
+          >
+            <div className={compactMobile ? '' : 'lg:col-span-8'}>
+              {/* Holly Leaves & Berries Crest + Author */}
+              <div className="flex flex-wrap items-center gap-3 mb-4">
+                <div
+                  className="inline-flex items-center gap-2 px-3 py-1 rounded-md border"
+                  style={{
+                    backgroundColor: isDark ? 'rgba(20, 83, 45, 0.35)' : '#FFFFFF',
+                    borderColor: isDark ? 'rgba(212, 175, 55, 0.35)' : 'rgba(20, 83, 45, 0.24)',
+                  }}
+                >
+                  <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="none" aria-hidden="true">
+                    <path
+                      d="M12 12C9 7 4 7 3 10C5.5 11.5 7 13 8 16C10.5 15 11.5 13.5 12 12Z"
+                      fill={pineGreen}
+                    />
+                    <path
+                      d="M12 12C15 7 20 7 21 10C18.5 11.5 17 13 16 16C13.5 15 12.5 13.5 12 12Z"
+                      fill="#166534"
+                    />
+                    <circle cx="12" cy="14.5" r="2.1" fill={hollyRed} />
+                    <circle cx="10.2" cy="12.2" r="1.5" fill={hollyRed} />
+                    <circle cx="13.8" cy="12.2" r="1.5" fill={hollyRed} />
+                  </svg>
+                  <span
+                    className="text-xs font-bold tracking-wider"
+                    style={{
+                      fontFamily: 'var(--font-yuletide)',
+                      color: isDark ? '#FDE68A' : pineGreen,
+                    }}
+                  >
+                    {cleanAuthor}
+                  </span>
+                </div>
+
+                {showKicker && cleanKicker && (
+                  <span
+                    className={`text-xs font-medium ${
+                      isDark ? 'text-amber-100/85' : 'text-stone-700'
+                    }`}
+                    style={{ fontFamily: 'var(--font-yuletide)' }}
+                  >
+                    ✦ {cleanKicker}
+                  </span>
+                )}
+              </div>
+
+              {/* Festive Holiday Display Headline */}
+              <h1
+                style={{ fontFamily: resolvedFont }}
+                className={`${
+                  compactMobile
+                    ? 'text-[1.95rem]'
+                    : 'text-3xl sm:text-5xl lg:text-[3.6rem]'
+                } font-bold tracking-[0.01em] leading-[1.12] text-balance ${baseTextPrimary}`}
+              >
+                <span>{parts.before}</span>
+                {parts.keyword && (
+                  <span
+                    className="inline-block px-3.5 py-0.5 mx-1 rounded-md text-white border align-baseline"
+                    style={{
+                      backgroundColor: hollyRed,
+                      borderColor: candleGold,
+                    }}
+                  >
+                    {parts.keyword}
+                  </span>
+                )}
+                <span>{parts.after}</span>
+              </h1>
+
+              {/* Storybook Holiday Prose Lead */}
+              {cleanDesc && (
+                <p
+                  style={{ fontFamily: 'var(--font-yuletide)' }}
+                  className={`mt-4 ${
+                    compactMobile ? 'text-sm' : 'text-base sm:text-[1.1rem]'
+                  } leading-relaxed max-w-2xl ${baseTextSecondary}`}
+                >
+                  {cleanDesc}
+                </p>
+              )}
+
+              {/* Holiday CTA & Count */}
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                {onScrollToFeed && (
+                  <button
+                    type="button"
+                    onClick={triggerFeedScroll}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md text-xs font-bold uppercase tracking-[0.14em] text-white border transition-transform hover:-translate-y-0.5"
+                    style={{
+                      fontFamily: 'var(--font-yuletide)',
+                      backgroundColor: pineGreen,
+                      borderColor: candleGold,
+                    }}
+                  >
+                    <span>{en ? 'Read Holiday Notes' : 'Baca Catatan Natal'}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+
+                <span
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-md border text-xs font-semibold ${baseBorder} ${baseMuted}`}
+                  style={{ fontFamily: 'var(--font-yuletide)' }}
+                >
+                  <span style={{ color: candleGold }}>✦</span>
+                  <span>
+                    {en
+                      ? `${Math.max(1, totalNotesCount)} Winter Entries`
+                      : `${Math.max(1, totalNotesCount)} Catatan Natal`}
+                  </span>
+                </span>
+              </div>
+            </div>
+
+            {!compactMobile && (
+              <aside
+                className="lg:col-span-4 rounded-xl border overflow-hidden shadow-xs"
+                style={{
+                  backgroundColor: isDark ? 'rgba(13, 27, 20, 0.92)' : '#FFFFFF',
+                  borderColor: isDark ? 'rgba(212, 175, 55, 0.3)' : 'rgba(20, 83, 45, 0.2)',
+                }}
+              >
+                <div
+                  className="px-4 py-2.5 flex items-center justify-between text-white border-b-2"
+                  style={{
+                    backgroundColor: pineGreen,
+                    borderBottomColor: candleGold,
+                  }}
+                >
+                  <span
+                    className="text-xs font-bold tracking-wider"
+                    style={{ fontFamily: 'var(--font-yuletide)' }}
+                  >
+                    {en ? 'Winter Dispatch' : 'Catatan Natal'}
+                  </span>
+                  <span
+                    className="px-1.5 py-0.5 rounded-xs text-[10px] font-bold tracking-wider text-white"
+                    style={{
+                      backgroundColor: hollyRed,
+                      fontFamily: 'var(--font-yuletide)',
+                    }}
+                  >
+                    DEC · 25
+                  </span>
+                </div>
+
+                <div className="p-4 space-y-3">
+                  {winterNotes.map((item, idx) => (
+                    <button
+                      key={`${item.title}-${idx}`}
+                      type="button"
+                      disabled={!item.slug || !onOpenNote}
+                      onClick={() => item.slug && onOpenNote?.(item.slug)}
+                      className={`w-full text-left flex items-start gap-2.5 pb-2.5 border-b last:border-b-0 last:pb-0 transition-opacity ${
+                        isDark ? 'border-emerald-950/80' : 'border-stone-200/80'
+                      } ${item.slug && onOpenNote ? 'hover:opacity-80 cursor-pointer' : 'cursor-default'}`}
+                    >
+                      <span
+                        className="text-xs font-bold pt-0.5 shrink-0"
+                        style={{ color: hollyRed, fontFamily: 'var(--font-yuletide)' }}
+                      >
+                        ✦ 0{idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <p
+                          className={`text-sm font-semibold leading-snug line-clamp-2 ${baseTextPrimary}`}
+                          style={{ fontFamily: 'var(--font-yuletide)' }}
+                        >
+                          {item.title}
+                        </p>
+                        {item.tag && (
+                          <span className={`mt-1 inline-block text-[10px] font-mono ${baseMuted}`}>
+                            #{item.tag}
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  ))}
+
+                  {topTags.length > 0 && (
+                    <div
+                      className={`pt-2.5 border-t ${
+                        isDark ? 'border-emerald-950/80' : 'border-stone-200/80'
+                      }`}
+                    >
+                      <p
+                        className={`text-[10px] font-bold uppercase tracking-[0.14em] mb-1.5 ${baseMuted}`}
+                        style={{ fontFamily: 'var(--font-yuletide)' }}
+                      >
+                        {en ? 'Seasonal Topics' : 'Topik Pilihan'}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {topTags.slice(0, 3).map((tag) => (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => onSelectTag?.(tag)}
+                            className={`px-2 py-0.5 rounded-xs border text-[11px] font-medium transition-colors ${
+                              selectedTag === tag
+                                ? 'text-white border-transparent'
+                                : isDark
+                                ? 'border-emerald-900/60 bg-emerald-950/40 text-slate-200 hover:border-amber-400/50'
+                                : 'border-stone-200 bg-stone-50 text-stone-700 hover:border-emerald-700/40'
+                            }`}
+                            style={{
+                              fontFamily: 'var(--font-yuletide)',
+                              ...(selectedTag === tag ? { backgroundColor: pineGreen } : {}),
+                            }}
+                          >
+                            #{tag}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </aside>
+            )}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // 17. Valentine's Day (Velvet Rose Stationery, Champagne Gold Wax-Seal Accent, Yeseva One & Dancing Script)
+  if (heroStyle === 'valentines-day') {
+    const velvetRose = hp.isManualOverride ? hp.primary : '#9F1239';
+    const blushCrimson = '#BE123C';
+    const champagneGold = '#C89B54';
+    const loveNotes =
+      recentNoteTitles.length > 0
+        ? recentNoteTitles.slice(0, 2)
+        : [
+            {
+              title: en ? 'Letters, Dedications & Quiet Devotions' : 'Surat Pilihan & Catatan Penuh Makna',
+              slug: '',
+              tag: en ? 'letters' : 'kasih',
+            },
+            {
+              title: en ? 'Reflections on Craft & Affection' : 'Refleksi Hati & Kenangan Indah',
+              slug: '',
+              tag: en ? 'journal' : 'catatan',
+            },
+          ];
+
+    return (
+      <section
+        className={`relative overflow-hidden rounded-2xl border-2 transition-colors ${
+          compactMobile ? 'mb-6' : 'mb-10'
+        }`}
+        style={{
+          backgroundColor: isDark ? '#180A11' : '#FFF7F8',
+          borderColor: isDark ? 'rgba(200, 155, 84, 0.32)' : 'rgba(190, 18, 60, 0.22)',
+          backgroundImage: isDark
+            ? 'radial-gradient(circle at 86% 16%, rgba(190, 18, 60, 0.2) 0%, transparent 55%)'
+            : 'radial-gradient(circle at 86% 16%, rgba(244, 63, 94, 0.08) 0%, transparent 55%)',
+        }}
+      >
+        {/* Top Velvet Rose & Champagne Gold Stationery Ribbon */}
+        <div className="w-full">
+          <div className="h-2 w-full" style={{ backgroundColor: velvetRose }} />
+          <div className="h-[2px] w-full" style={{ backgroundColor: champagneGold }} />
+        </div>
+
+        {/* Minimalist line-art Heart watermark filigree in upper right */}
+        <svg
+          viewBox="0 0 80 80"
+          className="absolute right-5 top-5 w-16 h-16 pointer-events-none opacity-15"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M40 66C40 66 13 48.5 13 29.5C13 20.5 20 14 28.5 14C33.8 14 38 16.8 40 20.6C42 16.8 46.2 14 51.5 14C60 14 67 20.5 67 29.5C67 48.5 40 66 40 66Z"
+            stroke={velvetRose}
+            strokeWidth="2.4"
+          />
+          <path
+            d="M40 57C40 57 21 44.5 21 31C21 25 25.5 20.5 31 20.5C35 20.5 38.2 22.8 40 25.8C41.8 22.8 45 20.5 49 20.5C54.5 20.5 59 25 59 31C59 44.5 40 57 40 57Z"
+            stroke={champagneGold}
+            strokeWidth="1.4"
+          />
+        </svg>
+
+        {/* Inner Stationery Envelope Frame */}
+        <div
+          className={`${compactMobile ? 'p-4 m-2' : 'p-6 sm:p-8 lg:p-10 m-2.5 sm:m-3'} rounded-xl border`}
+          style={{
+            borderColor: isDark ? 'rgba(244, 114, 182, 0.18)' : 'rgba(190, 18, 60, 0.14)',
+          }}
+        >
+          <div
+            className={`grid ${
+              compactMobile ? 'grid-cols-1 gap-5' : 'grid-cols-1 lg:grid-cols-12 gap-8 items-center'
+            }`}
+          >
+            <div className={compactMobile ? '' : 'lg:col-span-8'}>
+              {/* Heart Seal & Calligraphic Kicker */}
+              <div className="flex flex-wrap items-center gap-3 mb-4">
+                <div
+                  className="inline-flex items-center gap-2 px-3 py-1 rounded-full border"
+                  style={{
+                    backgroundColor: isDark ? 'rgba(159, 18, 57, 0.28)' : '#FFFFFF',
+                    borderColor: isDark ? 'rgba(200, 155, 84, 0.35)' : 'rgba(190, 18, 60, 0.25)',
+                  }}
+                >
+                  <svg viewBox="0 0 20 20" className="w-3.5 h-3.5 shrink-0" fill="none" aria-hidden="true">
+                    <path
+                      d="M10 16.5C10 16.5 3 12 3 7.1C3 4.8 4.8 3.2 7 3.2C8.4 3.2 9.5 3.9 10 4.9C10.5 3.9 11.6 3.2 13 3.2C15.2 3.2 17 4.8 17 7.1C17 12 10 16.5 10 16.5Z"
+                      fill={blushCrimson}
+                    />
+                  </svg>
+                  <span
+                    className="text-sm font-bold leading-none"
+                    style={{
+                      fontFamily: 'var(--font-romance)',
+                      color: isDark ? '#FBCFE8' : velvetRose,
+                    }}
+                  >
+                    {cleanAuthor}
+                  </span>
+                </div>
+
+                {showKicker && cleanKicker && (
+                  <span
+                    className={`text-sm font-semibold ${
+                      isDark ? 'text-rose-200/85' : 'text-rose-900/75'
+                    }`}
+                    style={{ fontFamily: 'var(--font-romance)' }}
+                  >
+                    — {cleanKicker}
+                  </span>
+                )}
+              </div>
+
+              {/* Lush Romantic Editorial Display Headline */}
+              <h1
+                style={{ fontFamily: resolvedFont }}
+                className={`${
+                  compactMobile
+                    ? 'text-[1.75rem]'
+                    : 'text-3xl sm:text-[2.8rem] lg:text-[3.25rem]'
+                } font-normal tracking-[-0.01em] leading-[1.14] text-balance ${baseTextPrimary}`}
+              >
+                <span>{parts.before}</span>
+                {parts.keyword && (
+                  <span
+                    className="inline-block px-3.5 py-0.5 mx-1 rounded-md text-white border-b-2 align-baseline"
+                    style={{
+                      backgroundColor: velvetRose,
+                      borderBottomColor: champagneGold,
+                    }}
+                  >
+                    {parts.keyword}
+                  </span>
+                )}
+                <span>{parts.after}</span>
+              </h1>
+
+              {/* Stationery Prose Lead */}
+              {cleanDesc && (
+                <p
+                  style={{ fontFamily: 'var(--font-proklamasi)' }}
+                  className={`mt-4 italic ${
+                    compactMobile ? 'text-sm' : 'text-base sm:text-[1.08rem]'
+                  } leading-relaxed max-w-2xl ${baseTextSecondary}`}
+                >
+                  {cleanDesc}
+                </p>
+              )}
+
+              {/* Romantic CTA & Letter Seal */}
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                {onScrollToFeed && (
+                  <button
+                    type="button"
+                    onClick={triggerFeedScroll}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-[0.14em] text-white border transition-transform hover:-translate-y-0.5"
+                    style={{
+                      backgroundColor: velvetRose,
+                      borderColor: champagneGold,
+                    }}
+                  >
+                    <span>{en ? 'Open Love Letters' : 'Baca Lembar Kasih'}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+
+                <span
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-sm font-semibold ${baseBorder} ${baseMuted}`}
+                  style={{ fontFamily: 'var(--font-romance)' }}
+                >
+                  <span style={{ color: blushCrimson }}>♥</span>
+                  <span>
+                    {en
+                      ? `${Math.max(1, totalNotesCount)} Letters & Notes`
+                      : `${Math.max(1, totalNotesCount)} Surat & Catatan`}
+                  </span>
+                </span>
+              </div>
+            </div>
+
+            {!compactMobile && (
+              <aside
+                className="lg:col-span-4 rounded-xl border overflow-hidden shadow-xs"
+                style={{
+                  backgroundColor: isDark ? 'rgba(30, 14, 22, 0.92)' : '#FFFFFF',
+                  borderColor: isDark ? 'rgba(200, 155, 84, 0.28)' : 'rgba(190, 18, 60, 0.2)',
+                }}
+              >
+                <div
+                  className="px-4 py-2.5 flex items-center justify-between text-white border-b-2"
+                  style={{
+                    backgroundColor: velvetRose,
+                    borderBottomColor: champagneGold,
+                  }}
+                >
+                  <span
+                    className="text-base font-bold leading-none"
+                    style={{ fontFamily: 'var(--font-romance)' }}
+                  >
+                    {en ? 'Love Letters' : 'Lembar Kasih'}
+                  </span>
+                  <span
+                    className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider text-slate-950"
+                    style={{ backgroundColor: '#FDE8EC' }}
+                  >
+                    FEB · 14
+                  </span>
+                </div>
+
+                <div className="p-4 space-y-3">
+                  {loveNotes.map((item, idx) => (
+                    <button
+                      key={`${item.title}-${idx}`}
+                      type="button"
+                      disabled={!item.slug || !onOpenNote}
+                      onClick={() => item.slug && onOpenNote?.(item.slug)}
+                      className={`w-full text-left flex items-start gap-2.5 pb-2.5 border-b last:border-b-0 last:pb-0 transition-opacity ${
+                        isDark ? 'border-rose-950/70' : 'border-rose-100'
+                      } ${item.slug && onOpenNote ? 'hover:opacity-80 cursor-pointer' : 'cursor-default'}`}
+                    >
+                      <span
+                        className="text-xs font-bold pt-0.5 shrink-0"
+                        style={{ color: blushCrimson }}
+                      >
+                        ♥ 0{idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <p
+                          className={`text-sm font-semibold leading-snug line-clamp-2 ${baseTextPrimary}`}
+                          style={{ fontFamily: 'var(--font-proklamasi)' }}
+                        >
+                          {item.title}
+                        </p>
+                        {item.tag && (
+                          <span className={`mt-1 inline-block text-[10px] font-mono ${baseMuted}`}>
+                            #{item.tag}
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  ))}
+
+                  {topTags.length > 0 && (
+                    <div
+                      className={`pt-2.5 border-t ${
+                        isDark ? 'border-rose-950/70' : 'border-rose-100'
+                      }`}
+                    >
+                      <p
+                        className={`text-xs font-bold mb-1.5 ${baseMuted}`}
+                        style={{ fontFamily: 'var(--font-romance)' }}
+                      >
+                        {en ? 'Dedicated Topics' : 'Topik Pilihan'}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {topTags.slice(0, 3).map((tag) => (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => onSelectTag?.(tag)}
+                            className={`px-2.5 py-0.5 rounded-full border text-[11px] font-medium transition-colors ${
+                              selectedTag === tag
+                                ? 'text-white border-transparent'
+                                : isDark
+                                ? 'border-rose-900/60 bg-rose-950/40 text-rose-100 hover:border-rose-400/50'
+                                : 'border-rose-200 bg-rose-50/70 text-rose-900 hover:border-rose-400'
+                            }`}
+                            style={selectedTag === tag ? { backgroundColor: velvetRose } : undefined}
+                          >
+                            #{tag}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </aside>
+            )}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // 18. Euro Flag (European Union Reflex Blue #003399, Circle of 12 Gold Stars #FFCC00, Montserrat & Source Serif 4)
+  if (heroStyle === 'euro-flag') {
+    const euroBlue = hp.isManualOverride ? hp.primary : '#003399';
+    const euroGold = '#FFCC00';
+    const euroStarAngles = Array.from({ length: 12 }, (_, idx) => (idx * 30 - 90) * (Math.PI / 180));
+    const europaNotes =
+      recentNoteTitles.length > 0
+        ? recentNoteTitles.slice(0, 2)
+        : [
+            {
+              title: en ? 'European Policy, Craft & Open Standards' : 'Standar Terbuka & Catatan Arsitektur',
+              slug: '',
+              tag: en ? 'europa' : 'eropa',
+            },
+            {
+              title: en ? 'Continental Essays & Technical Briefs' : 'Ringkasan Teknis & Arsip Pengetahuan',
+              slug: '',
+              tag: en ? 'dispatch' : 'arsip',
+            },
+          ];
+
+    return (
+      <section
+        className={`relative overflow-hidden rounded-2xl border-2 transition-colors ${
+          compactMobile ? 'mb-6' : 'mb-10'
+        }`}
+        style={{
+          backgroundColor: isDark ? '#07112B' : '#F8FAFD',
+          borderColor: isDark ? 'rgba(255, 204, 0, 0.3)' : 'rgba(0, 51, 153, 0.24)',
+          backgroundImage: isDark
+            ? 'radial-gradient(circle at 85% 18%, rgba(0, 51, 153, 0.42) 0%, transparent 56%)'
+            : 'radial-gradient(circle at 85% 18%, rgba(0, 51, 153, 0.07) 0%, transparent 56%)',
+        }}
+      >
+        {/* Top European Union Flag Band (Reflex Blue with centered 12 Gold Stars) */}
+        <div
+          className="h-5 w-full flex items-center justify-center gap-2 border-b"
+          style={{
+            backgroundColor: euroBlue,
+            borderBottomColor: euroGold,
+          }}
+          aria-hidden="true"
+        >
+          {Array.from({ length: 12 }).map((_, starIdx) => (
+            <svg key={starIdx} viewBox="0 0 12 12" className="w-2.5 h-2.5" fill={euroGold}>
+              <path d="M6 0.6L7.55 4.05L11.3 4.48L8.5 7L9.28 10.7L6 8.84L2.72 10.7L3.5 7L0.7 4.48L4.45 4.05L6 0.6Z" />
+            </svg>
+          ))}
+        </div>
+
+        <div className={compactMobile ? 'p-5' : 'p-6 sm:p-10 lg:p-11'}>
+          <div
+            className={`grid ${
+              compactMobile ? 'grid-cols-1 gap-5' : 'grid-cols-1 lg:grid-cols-12 gap-8 items-center'
+            }`}
+          >
+            <div className={compactMobile ? '' : 'lg:col-span-8'}>
+              {/* 12-Star EU Medallion Crest + Institutional Kicker */}
+              <div className="flex flex-wrap items-center gap-3 mb-4">
+                <div
+                  className="inline-flex items-center gap-2.5 px-3 py-1 rounded-md border"
+                  style={{
+                    backgroundColor: euroBlue,
+                    borderColor: euroGold,
+                  }}
+                >
+                  <svg viewBox="0 0 36 36" className="w-5 h-5 shrink-0" aria-hidden="true">
+                    <circle cx="18" cy="18" r="17" fill={euroBlue} />
+                    {euroStarAngles.map((angle, i) => {
+                      const cx = 18 + Math.cos(angle) * 11.2;
+                      const cy = 18 + Math.sin(angle) * 11.2;
+                      return (
+                        <polygon
+                          key={i}
+                          points="0,-2.1 0.58,-0.65 2.1,-0.65 0.9,0.28 1.32,1.75 0,0.88 -1.32,1.75 -0.9,0.28 -2.1,-0.65 -0.58,-0.65"
+                          transform={`translate(${cx.toFixed(2)}, ${cy.toFixed(2)})`}
+                          fill={euroGold}
+                        />
+                      );
+                    })}
+                  </svg>
+                  <span
+                    className="text-[11px] font-bold uppercase tracking-[0.16em] text-white"
+                    style={{ fontFamily: 'var(--font-euro)' }}
+                  >
+                    {cleanAuthor}
+                  </span>
+                </div>
+
+                {showKicker && cleanKicker && (
+                  <span
+                    className={`text-xs font-semibold ${
+                      isDark ? 'text-amber-200/90' : 'text-slate-700'
+                    }`}
+                    style={{ fontFamily: 'var(--font-europa)' }}
+                  >
+                    ★ {cleanKicker}
+                  </span>
+                )}
+              </div>
+
+              {/* Crisp European Civic Headline */}
+              <h1
+                style={{ fontFamily: resolvedFont }}
+                className={`${
+                  compactMobile
+                    ? 'text-[1.7rem]'
+                    : 'text-3xl sm:text-5xl lg:text-[3.25rem]'
+                } font-extrabold tracking-[-0.025em] leading-[1.1] text-balance ${baseTextPrimary}`}
+              >
+                <span>{parts.before}</span>
+                {parts.keyword && (
+                  <span
+                    className="inline-block px-3 py-0.5 mx-1 rounded-sm text-white border-b-[3px] align-baseline"
+                    style={{
+                      backgroundColor: euroBlue,
+                      borderBottomColor: euroGold,
+                    }}
+                  >
+                    {parts.keyword}
+                  </span>
+                )}
+                <span>{parts.after}</span>
+              </h1>
+
+              {/* European Broadsheet Prose Lead */}
+              {cleanDesc && (
+                <p
+                  style={{ fontFamily: 'var(--font-europa)' }}
+                  className={`mt-4 ${
+                    compactMobile ? 'text-sm' : 'text-base sm:text-[1.08rem]'
+                  } leading-relaxed max-w-2xl ${baseTextSecondary}`}
+                >
+                  {cleanDesc}
+                </p>
+              )}
+
+              {/* Euro CTA & Edition Count */}
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                {onScrollToFeed && (
+                  <button
+                    type="button"
+                    onClick={triggerFeedScroll}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-sm text-xs font-bold uppercase tracking-[0.14em] text-white border-b-[3px] transition-transform hover:-translate-y-0.5"
+                    style={{
+                      fontFamily: 'var(--font-euro)',
+                      backgroundColor: euroBlue,
+                      borderBottomColor: euroGold,
+                    }}
+                  >
+                    <span>{en ? 'Read Europa Briefs' : 'Baca Warta Eropa'}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+
+                <span
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-sm border text-[11px] font-bold uppercase tracking-[0.12em] ${baseBorder} ${baseMuted}`}
+                  style={{ fontFamily: 'var(--font-euro)' }}
+                >
+                  <span style={{ color: isDark ? euroGold : euroBlue }}>★</span>
+                  <span>
+                    {en
+                      ? `${Math.max(1, totalNotesCount)} PUBLICATIONS`
+                      : `${Math.max(1, totalNotesCount)} PUBLIKASI`}
+                  </span>
+                </span>
+              </div>
+            </div>
+
+            {!compactMobile && (
+              <aside
+                className="lg:col-span-4 rounded-xl border overflow-hidden shadow-xs"
+                style={{
+                  backgroundColor: isDark ? 'rgba(11, 23, 54, 0.92)' : '#FFFFFF',
+                  borderColor: isDark ? 'rgba(255, 204, 0, 0.25)' : 'rgba(0, 51, 153, 0.2)',
+                }}
+              >
+                <div
+                  className="px-4 py-2.5 flex items-center justify-between text-white border-b-[3px]"
+                  style={{
+                    backgroundColor: euroBlue,
+                    borderBottomColor: euroGold,
+                  }}
+                >
+                  <span
+                    className="text-xs font-bold uppercase tracking-[0.14em]"
+                    style={{ fontFamily: 'var(--font-euro)' }}
+                  >
+                    {en ? 'Europa Dispatch' : 'Warta Eropa'}
+                  </span>
+                  <span
+                    className="px-1.5 py-0.5 rounded-xs text-[10px] font-extrabold tracking-wider text-slate-950"
+                    style={{
+                      backgroundColor: euroGold,
+                      fontFamily: 'var(--font-euro)',
+                    }}
+                  >
+                    EUR
+                  </span>
+                </div>
+
+                <div className="p-4 space-y-3">
+                  {europaNotes.map((item, idx) => (
+                    <button
+                      key={`${item.title}-${idx}`}
+                      type="button"
+                      disabled={!item.slug || !onOpenNote}
+                      onClick={() => item.slug && onOpenNote?.(item.slug)}
+                      className={`w-full text-left flex items-start gap-2.5 pb-2.5 border-b last:border-b-0 last:pb-0 transition-opacity ${
+                        isDark ? 'border-blue-950/80' : 'border-slate-200/80'
+                      } ${item.slug && onOpenNote ? 'hover:opacity-80 cursor-pointer' : 'cursor-default'}`}
+                    >
+                      <span
+                        className="text-xs font-extrabold pt-0.5 shrink-0"
+                        style={{
+                          color: isDark ? euroGold : euroBlue,
+                          fontFamily: 'var(--font-euro)',
+                        }}
+                      >
+                        ★ 0{idx + 1}
+                      </span>
+                      <div className="min-w-0">
+                        <p
+                          className={`text-xs font-bold leading-snug line-clamp-2 ${baseTextPrimary}`}
+                          style={{ fontFamily: 'var(--font-europa)' }}
+                        >
+                          {item.title}
+                        </p>
+                        {item.tag && (
+                          <span className={`mt-1 inline-block text-[10px] font-mono ${baseMuted}`}>
+                            #{item.tag}
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  ))}
+
+                  {topTags.length > 0 && (
+                    <div
+                      className={`pt-2.5 border-t ${
+                        isDark ? 'border-blue-950/80' : 'border-slate-200/80'
+                      }`}
+                    >
+                      <p
+                        className={`text-[10px] font-bold uppercase tracking-[0.14em] mb-1.5 ${baseMuted}`}
+                        style={{ fontFamily: 'var(--font-euro)' }}
+                      >
+                        {en ? 'Dossiers' : 'Topik Utama'}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {topTags.slice(0, 3).map((tag) => (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => onSelectTag?.(tag)}
+                            className={`px-2 py-0.5 rounded-xs border text-[10px] font-mono font-semibold transition-colors ${
+                              selectedTag === tag
+                                ? 'text-white border-transparent'
+                                : isDark
+                                ? 'border-blue-900/70 bg-blue-950/50 text-slate-200 hover:border-amber-300/60'
+                                : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-400'
+                            }`}
+                            style={selectedTag === tag ? { backgroundColor: euroBlue } : undefined}
+                          >
+                            #{tag}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </aside>
+            )}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // 19. Berduka Cita (Solemn Mourning Ribbon, Black & Dove Silver, White Jasmine Emblem, Crimson Pro & Cardo)
+  if (heroStyle === 'berduka-cita') {
+    const mourningObsidian = hp.isManualOverride ? hp.primary : '#18181B';
+    const mourningSlate = '#3F3F46';
+    const doveSilver = '#A1A1AA';
+    const jasmineCream = '#E4E4E7';
+    const memorialNotes =
+      recentNoteTitles.length > 0
+        ? recentNoteTitles.slice(0, 2)
+        : [
+            {
+              title: en ? 'Tributes, Memories & Quiet Reflections' : 'Untaian Doa, Kenangan & Penghormatan',
+              slug: '',
+              tag: en ? 'memorial' : 'kenangan',
+            },
+            {
+              title: en ? 'In Loving Memory & Gratitude' : 'Mengenang Jasa & Keteladanan',
+              slug: '',
+              tag: en ? 'tribute' : 'duka',
+            },
+          ];
+
+    return (
+      <section
+        className={`relative overflow-hidden rounded-2xl border-2 transition-colors ${
+          compactMobile ? 'mb-6' : 'mb-10'
+        }`}
+        style={{
+          backgroundColor: isDark ? '#0B0C0E' : '#F8F8F7',
+          borderColor: isDark ? 'rgba(161, 161, 170, 0.28)' : 'rgba(24, 24, 27, 0.22)',
+          backgroundImage: isDark
+            ? 'radial-gradient(circle at 86% 16%, rgba(161, 161, 170, 0.08) 0%, transparent 55%)'
+            : 'radial-gradient(circle at 86% 16%, rgba(24, 24, 27, 0.04) 0%, transparent 55%)',
+        }}
+      >
+        {/* Top Solemn Black & Silver Mourning Band */}
+        <div className="w-full">
+          <div className="h-2.5 w-full" style={{ backgroundColor: mourningObsidian }} />
+          <div className="h-[1px] w-full" style={{ backgroundColor: doveSilver }} />
+        </div>
+
+        {/* Diagonal corner mourning ribbon */}
+        <div
+          aria-hidden="true"
+          className="absolute top-0 right-6 w-7 h-11 flex items-end justify-center pb-2 shadow-xs"
+          style={{
+            backgroundColor: '#09090B',
+            clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%)',
+            borderLeft: '1px solid rgba(255,255,255,0.14)',
+            borderRight: '1px solid rgba(255,255,255,0.14)',
+          }}
+        >
+          <span className="text-[9px] text-zinc-300 leading-none">✦</span>
+        </div>
+
+        {/* Inner Quiet Memorial Frame */}
+        <div
+          className={`${compactMobile ? 'p-4 m-2' : 'p-6 sm:p-8 lg:p-10 m-2.5 sm:m-3'} rounded-xl border`}
+          style={{
+            borderColor: isDark ? 'rgba(161, 161, 170, 0.16)' : 'rgba(24, 24, 27, 0.12)',
+          }}
+        >
+          <div
+            className={`grid ${
+              compactMobile ? 'grid-cols-1 gap-5' : 'grid-cols-1 lg:grid-cols-12 gap-8 items-center'
+            }`}
+          >
+            <div className={compactMobile ? '' : 'lg:col-span-8'}>
+              {/* Mourning Ribbon SVG + Respectful Kicker */}
+              <div className="flex flex-wrap items-center gap-3 mb-4">
+                <div
+                  className="inline-flex items-center gap-2 px-3 py-1 rounded-sm border"
+                  style={{
+                    backgroundColor: isDark ? '#18181B' : '#FFFFFF',
+                    borderColor: isDark ? 'rgba(161, 161, 170, 0.28)' : 'rgba(24, 24, 27, 0.22)',
+                  }}
+                >
+                  {/* Awareness / Mourning Loop Ribbon SVG */}
+                  <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" fill="none" aria-hidden="true">
+                    <path
+                      d="M8.5 19.5L13.6 10.6C14.7 8.7 14.5 6.2 12 6.2C9.5 6.2 9.3 8.7 10.4 10.6L15.5 19.5"
+                      stroke={isDark ? jasmineCream : '#18181B'}
+                      strokeWidth="2.1"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  <span
+                    className="text-[11px] font-semibold uppercase tracking-[0.18em]"
+                    style={{
+                      fontFamily: 'var(--font-elegy)',
+                      color: isDark ? jasmineCream : '#18181B',
+                    }}
+                  >
+                    {en ? 'In Memoriam' : 'Turut Berduka Cita'}
+                  </span>
+                </div>
+
+                {showKicker && cleanKicker && (
+                  <span
+                    className={`text-xs italic ${
+                      isDark ? 'text-zinc-300' : 'text-zinc-600'
+                    }`}
+                    style={{ fontFamily: 'var(--font-elegy)' }}
+                  >
+                    — {cleanKicker}
+                  </span>
+                )}
+              </div>
+
+              {/* Solemn Memorial Serif Headline */}
+              <h1
+                style={{ fontFamily: resolvedFont }}
+                className={`${
+                  compactMobile
+                    ? 'text-[1.85rem]'
+                    : 'text-3xl sm:text-5xl lg:text-[3.4rem]'
+                } font-semibold tracking-[-0.015em] leading-[1.12] text-balance ${baseTextPrimary}`}
+              >
+                <span>{parts.before}</span>
+                {parts.keyword && (
+                  <span
+                    className="inline-block px-3 py-0.5 mx-1 rounded-sm border-b-2 align-baseline"
+                    style={{
+                      backgroundColor: isDark ? '#27272A' : mourningObsidian,
+                      color: '#F4F4F5',
+                      borderBottomColor: doveSilver,
+                    }}
+                  >
+                    {parts.keyword}
+                  </span>
+                )}
+                <span>{parts.after}</span>
+              </h1>
+
+              {/* Elegy Prose Lead */}
+              {cleanDesc && (
+                <p
+                  style={{ fontFamily: 'var(--font-elegy)' }}
+                  className={`mt-4 ${
+                    compactMobile ? 'text-sm' : 'text-base sm:text-[1.1rem]'
+                  } leading-relaxed max-w-2xl ${baseTextSecondary}`}
+                >
+                  {cleanDesc}
+                </p>
+              )}
+
+              {/* Restrained CTA & Memorial Author */}
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                {onScrollToFeed && (
+                  <button
+                    type="button"
+                    onClick={triggerFeedScroll}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-sm text-xs font-semibold uppercase tracking-[0.14em] text-white border transition-opacity hover:opacity-90"
+                    style={{
+                      fontFamily: 'var(--font-elegy)',
+                      backgroundColor: mourningObsidian,
+                      borderColor: mourningSlate,
+                    }}
+                  >
+                    <span>{en ? 'Read Tributes & Notes' : 'Baca Catatan & Kenangan'}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+
+                <span
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-sm border text-xs ${baseBorder} ${baseMuted}`}
+                  style={{ fontFamily: 'var(--font-elegy)' }}
+                >
+                  <span>{cleanAuthor}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {en
+                      ? `${Math.max(1, totalNotesCount)} Entries`
+                      : `${Math.max(1, totalNotesCount)} Catatan`}
+                  </span>
+                </span>
+              </div>
+            </div>
+
+            {!compactMobile && (
+              <aside
+                className="lg:col-span-4 rounded-xl border overflow-hidden shadow-xs"
+                style={{
+                  backgroundColor: isDark ? 'rgba(17, 17, 20, 0.94)' : '#FFFFFF',
+                  borderColor: isDark ? 'rgba(161, 161, 170, 0.22)' : 'rgba(24, 24, 27, 0.16)',
+                }}
+              >
+                <div
+                  className="px-4 py-2.5 flex items-center justify-between text-zinc-100 border-b"
+                  style={{
+                    backgroundColor: mourningObsidian,
+                    borderBottomColor: doveSilver,
+                  }}
+                >
+                  <span
+                    className="text-xs font-semibold uppercase tracking-[0.14em]"
+                    style={{ fontFamily: 'var(--font-elegy)' }}
+                  >
+                    {en ? 'In Memoriam' : 'Lembar Kenangan'}
+                  </span>
+                  <span
+                    className="text-[11px] text-zinc-300"
+                    style={{ fontFamily: 'var(--font-elegy)' }}
+                  >
+                    ✦
+                  </span>
+                </div>
+
+                <div className="p-4 space-y-3">
+                  {memorialNotes.map((item, idx) => (
+                    <button
+                      key={`${item.title}-${idx}`}
+                      type="button"
+                      disabled={!item.slug || !onOpenNote}
+                      onClick={() => item.slug && onOpenNote?.(item.slug)}
+                      className={`w-full text-left flex items-start gap-2.5 pb-2.5 border-b last:border-b-0 last:pb-0 transition-opacity ${
+                        isDark ? 'border-zinc-800' : 'border-zinc-200/80'
+                      } ${item.slug && onOpenNote ? 'hover:opacity-80 cursor-pointer' : 'cursor-default'}`}
+                    >
+                      <span
+                        className="text-xs font-semibold pt-0.5 shrink-0 text-zinc-500 dark:text-zinc-400"
+                        style={{ fontFamily: 'var(--font-elegy)' }}
+                      >
+                        0{idx + 1}.
+                      </span>
+                      <div className="min-w-0">
+                        <p
+                          className={`text-sm font-semibold leading-snug line-clamp-2 ${baseTextPrimary}`}
+                          style={{ fontFamily: 'var(--font-elegy)' }}
+                        >
+                          {item.title}
+                        </p>
+                        {item.tag && (
+                          <span className={`mt-1 inline-block text-[10px] font-mono ${baseMuted}`}>
+                            #{item.tag}
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  ))}
+
+                  {topTags.length > 0 && (
+                    <div
+                      className={`pt-2.5 border-t ${
+                        isDark ? 'border-zinc-800' : 'border-zinc-200/80'
+                      }`}
+                    >
+                      <p
+                        className={`text-[10px] font-semibold uppercase tracking-[0.14em] mb-1.5 ${baseMuted}`}
+                        style={{ fontFamily: 'var(--font-elegy)' }}
+                      >
+                        {en ? 'Archives' : 'Arsip Topik'}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {topTags.slice(0, 3).map((tag) => (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => onSelectTag?.(tag)}
+                            className={`px-2 py-0.5 rounded-xs border text-[11px] font-medium transition-colors ${
+                              selectedTag === tag
+                                ? 'text-white border-transparent'
+                                : isDark
+                                ? 'border-zinc-700 bg-zinc-900 text-zinc-300 hover:border-zinc-500'
+                                : 'border-zinc-200 bg-zinc-50 text-zinc-700 hover:border-zinc-400'
+                            }`}
+                            style={{
+                              fontFamily: 'var(--font-elegy)',
+                              ...(selectedTag === tag ? { backgroundColor: mourningObsidian } : {}),
+                            }}
+                          >
+                            #{tag}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </aside>
+            )}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  const extraTheme = renderExtraHeroTheme({
+    heroStyle,
+    isDark,
+    en,
+    compactMobile,
+    cleanTitle,
+    cleanDesc,
+    cleanKicker,
+    showKicker,
+    cleanAuthor,
+    resolvedFont,
+    parts,
+    hp,
+    topTags,
+    selectedTag,
+    totalNotesCount,
+    recentNoteTitles,
+    baseTextPrimary,
+    baseTextSecondary,
+    baseMuted,
+    baseBorder,
+    onSelectTag,
+    onOpenNote,
+    onScrollToFeed,
+    triggerFeedScroll,
+  });
+  if (extraTheme) {
+    return extraTheme;
   }
 
   // 0. Clean Editorial Default

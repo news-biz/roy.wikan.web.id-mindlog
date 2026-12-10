@@ -237,6 +237,292 @@ function HeroStyleMiniDiagram({
           <rect x="57" y="11" width="23" height="5" rx="1" fill="#002654" />
         </svg>
       );
+    case 'christmas':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" stroke="#14532D" strokeOpacity="0.45" strokeWidth="1.2" />
+          <rect x="2" y="2" width="52" height="4" rx="1" fill="#14532D" />
+          <rect x="54" y="2" width="32" height="4" rx="1" fill="#B91C1C" />
+          <circle cx="11.5" cy="13.5" r="2.8" fill="#14532D" />
+          <circle cx="12.5" cy="13.5" r="1.1" fill="#B91C1C" />
+          <rect x="17" y="12" width="22" height="3" rx="1" fill="#14532D" fillOpacity="0.6" />
+          <rect x="8" y="20" width="42" height="5.5" rx="1" fill="currentColor" fillOpacity="0.85" />
+          <rect x="8" y="28" width="26" height="4.5" rx="1" fill="#B91C1C" />
+          <rect x="57" y="11" width="23" height="25" rx="2" fill="#14532D" fillOpacity="0.09" stroke="#D4AF37" strokeOpacity="0.65" />
+          <rect x="57" y="11" width="23" height="5" rx="1" fill="#14532D" />
+        </svg>
+      );
+    case 'valentines-day':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" stroke="#BE123C" strokeOpacity="0.4" strokeWidth="1.2" />
+          <rect x="2" y="2" width="84" height="3.5" rx="1" fill="#9F1239" />
+          <path d="M11.5 16.2C11.5 16.2 8.5 14.2 8.5 12.1C8.5 11.1 9.3 10.4 10.2 10.4C10.8 10.4 11.3 10.7 11.5 11.2C11.7 10.7 12.2 10.4 12.8 10.4C13.7 10.4 14.5 11.1 14.5 12.1C14.5 14.2 11.5 16.2 11.5 16.2Z" fill="#BE123C" />
+          <rect x="18" y="11.5" width="21" height="3" rx="1" fill="#9F1239" fillOpacity="0.55" />
+          <rect x="8" y="20" width="42" height="5.5" rx="1.5" fill="currentColor" fillOpacity="0.85" />
+          <rect x="8" y="28" width="26" height="4.5" rx="1.5" fill="#BE123C" />
+          <rect x="57" y="11" width="23" height="25" rx="2" fill="#FFF1F2" stroke="#BE123C" strokeOpacity="0.35" />
+          <rect x="57" y="11" width="23" height="5" rx="1" fill="#9F1239" />
+        </svg>
+      );
+    case 'euro-flag':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" stroke="#003399" strokeOpacity="0.45" strokeWidth="1.2" />
+          <rect x="2" y="2" width="84" height="5" rx="1" fill="#003399" />
+          <circle cx="38" cy="4.5" r="0.9" fill="#FFCC00" />
+          <circle cx="44" cy="4.5" r="0.9" fill="#FFCC00" />
+          <circle cx="50" cy="4.5" r="0.9" fill="#FFCC00" />
+          <circle cx="12" cy="14" r="3.6" fill="#003399" />
+          <circle cx="12" cy="14" r="2.1" stroke="#FFCC00" strokeWidth="1" strokeDasharray="0.9 1.3" />
+          <rect x="18" y="12.5" width="22" height="3" rx="1" fill="#003399" fillOpacity="0.6" />
+          <rect x="8" y="21" width="42" height="5.5" rx="1" fill="currentColor" fillOpacity="0.85" />
+          <rect x="8" y="29" width="27" height="4.5" rx="1" fill="#003399" />
+          <rect x="57" y="11" width="23" height="25" rx="2" fill="#003399" fillOpacity="0.08" stroke="#003399" strokeOpacity="0.35" />
+          <rect x="57" y="11" width="23" height="5" rx="1" fill="#003399" />
+        </svg>
+      );
+    case 'berduka-cita':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" stroke="#3F3F46" strokeOpacity="0.55" strokeWidth="1.2" />
+          <rect x="2" y="2" width="84" height="4" rx="1" fill="#18181B" />
+          <rect x="2" y="6" width="84" height="1" fill="#A1A1AA" />
+          <path d="M10.5 11.5L13 15.5M13 11.5L10.5 15.5" stroke="#18181B" strokeWidth="1.4" strokeLinecap="round" />
+          <rect x="17" y="12" width="22" height="3" rx="1" fill="#52525B" fillOpacity="0.65" />
+          <rect x="8" y="20" width="42" height="5.5" rx="1" fill="currentColor" fillOpacity="0.85" />
+          <rect x="8" y="28" width="27" height="4.5" rx="1" fill="#27272A" />
+          <rect x="57" y="11" width="23" height="25" rx="2" fill="#18181B" fillOpacity="0.07" stroke="#71717A" strokeOpacity="0.45" />
+          <rect x="57" y="11" width="23" height="5" rx="1" fill="#18181B" />
+        </svg>
+      );
+    case 'idul-fitri':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" stroke="#047857" strokeOpacity="0.45" strokeWidth="1.2" />
+          <rect x="2" y="2" width="84" height="4" rx="1" fill="#047857" />
+          <rect x="2" y="6" width="84" height="1.5" fill="#D4AF37" />
+          <path d="M12 10.5L15.5 14L12 17.5L8.5 14Z" fill="#047857" stroke="#D4AF37" strokeWidth="0.9" />
+          <rect x="18" y="12.5" width="20" height="3" rx="1" fill="#047857" fillOpacity="0.55" />
+          <rect x="8" y="20" width="42" height="5.5" rx="1" fill="currentColor" fillOpacity="0.85" />
+          <rect x="8" y="28" width="26" height="4.5" rx="1" fill="#047857" />
+          <rect x="57" y="11" width="23" height="25" rx="2" fill="#047857" fillOpacity="0.08" stroke="#D4AF37" strokeOpacity="0.6" />
+          <rect x="57" y="11" width="23" height="5" rx="1" fill="#047857" />
+        </svg>
+      );
+    case 'ramadhan':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" fill="#0F172A" stroke="#D4AF37" strokeOpacity="0.45" strokeWidth="1.2" />
+          <rect x="2" y="2" width="84" height="3.5" rx="1" fill="#1E1B4B" />
+          <path d="M13 10.5A4 4 0 1 0 13 17.5A3 3 0 1 1 13 10.5Z" fill="#EAB308" />
+          <rect x="19" y="12.5" width="20" height="3" rx="1" fill="#EAB308" fillOpacity="0.6" />
+          <rect x="8" y="20" width="42" height="5.5" rx="1" fill="#F8FAFC" />
+          <rect x="8" y="28" width="26" height="4.5" rx="1" fill="#D4AF37" />
+          <rect x="57" y="11" width="23" height="25" rx="2" fill="#1E1B4B" stroke="#D4AF37" strokeOpacity="0.5" />
+          <rect x="57" y="11" width="23" height="5" rx="1" fill="#EAB308" />
+        </svg>
+      );
+    case 'idul-adha':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" stroke="#92400E" strokeOpacity="0.45" strokeWidth="1.2" />
+          <rect x="2" y="2" width="52" height="4" rx="1" fill="#92400E" />
+          <rect x="54" y="2" width="32" height="4" rx="1" fill="#1C1917" />
+          <path d="M9 17V13C9 11.2 10.3 10 12 10C13.7 10 15 11.2 15 13V17" stroke="#92400E" strokeWidth="1.4" />
+          <rect x="18" y="12" width="20" height="3" rx="1" fill="#92400E" fillOpacity="0.55" />
+          <rect x="8" y="20" width="42" height="5.5" rx="1" fill="currentColor" fillOpacity="0.85" />
+          <rect x="8" y="28" width="26" height="4.5" rx="1" fill="#92400E" />
+          <rect x="57" y="11" width="23" height="25" rx="2" fill="#92400E" fillOpacity="0.08" stroke="#D4AF37" strokeOpacity="0.55" />
+          <rect x="57" y="11" width="23" height="5" rx="1" fill="#1C1917" />
+        </svg>
+      );
+    case 'imlek':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" stroke="#C8102E" strokeOpacity="0.45" strokeWidth="1.2" />
+          <rect x="2" y="2" width="84" height="4" rx="1" fill="#C8102E" />
+          <rect x="2" y="6" width="84" height="1.5" fill="#E5A93C" />
+          <ellipse cx="12" cy="14" rx="3.2" ry="3.8" fill="#C8102E" stroke="#E5A93C" strokeWidth="0.9" />
+          <rect x="18" y="12.5" width="20" height="3" rx="1" fill="#C8102E" fillOpacity="0.55" />
+          <rect x="8" y="20" width="42" height="5.5" rx="1" fill="currentColor" fillOpacity="0.85" />
+          <rect x="8" y="28" width="26" height="4.5" rx="1" fill="#C8102E" />
+          <rect x="57" y="11" width="23" height="25" rx="2" fill="#C8102E" fillOpacity="0.08" stroke="#E5A93C" strokeOpacity="0.65" />
+          <rect x="57" y="11" width="23" height="5" rx="1" fill="#C8102E" />
+        </svg>
+      );
+    case 'nyepi':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" stroke="#78716C" strokeOpacity="0.45" strokeWidth="1.2" />
+          <rect x="2" y="2" width="84" height="3" rx="1" fill="#44403C" />
+          <circle cx="12" cy="14" r="3" stroke="#CA8A04" strokeWidth="1.2" />
+          <circle cx="12" cy="14" r="1" fill="#CA8A04" />
+          <rect x="18" y="12.5" width="20" height="2.8" rx="1" fill="#57534E" fillOpacity="0.5" />
+          <rect x="8" y="20" width="42" height="5" rx="1" fill="currentColor" fillOpacity="0.82" />
+          <rect x="8" y="28" width="26" height="4" rx="1" fill="#57534E" />
+          <rect x="57" y="11" width="23" height="25" rx="2" fill="#78716C" fillOpacity="0.08" stroke="#78716C" strokeOpacity="0.35" />
+          <rect x="57" y="11" width="23" height="5" rx="1" fill="#44403C" />
+        </svg>
+      );
+    case 'waisak':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" stroke="#D97706" strokeOpacity="0.45" strokeWidth="1.2" />
+          <rect x="2" y="2" width="17" height="3.5" fill="#1D4ED8" />
+          <rect x="19" y="2" width="17" height="3.5" fill="#EAB308" />
+          <rect x="36" y="2" width="17" height="3.5" fill="#DC2626" />
+          <rect x="53" y="2" width="17" height="3.5" fill="#FFFFFF" />
+          <rect x="70" y="2" width="16" height="3.5" fill="#EA580C" />
+          <path d="M12 10.5C14 12.5 14 15.5 12 17C10 15.5 10 12.5 12 10.5Z" fill="#D97706" />
+          <rect x="18" y="12.5" width="20" height="3" rx="1" fill="#B45309" fillOpacity="0.55" />
+          <rect x="8" y="20" width="42" height="5.5" rx="1" fill="currentColor" fillOpacity="0.85" />
+          <rect x="8" y="28" width="26" height="4.5" rx="1" fill="#D97706" />
+          <rect x="57" y="11" width="23" height="25" rx="2" fill="#D97706" fillOpacity="0.08" stroke="#D97706" strokeOpacity="0.45" />
+          <rect x="57" y="11" width="23" height="5" rx="1" fill="#B45309" />
+        </svg>
+      );
+    case 'hari-ibu':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" stroke="#B83256" strokeOpacity="0.4" strokeWidth="1.2" />
+          <rect x="2" y="2" width="56" height="3.5" rx="1" fill="#B83256" />
+          <rect x="58" y="2" width="28" height="3.5" rx="1" fill="#4B7F52" />
+          <circle cx="12" cy="13.5" r="2.8" fill="#B83256" fillOpacity="0.85" />
+          <circle cx="12" cy="13.5" r="1" fill="#FDE68A" />
+          <rect x="18" y="12" width="20" height="3" rx="1" fill="#B83256" fillOpacity="0.55" />
+          <rect x="8" y="20" width="42" height="5.5" rx="1.5" fill="currentColor" fillOpacity="0.85" />
+          <rect x="8" y="28" width="26" height="4.5" rx="1.5" fill="#B83256" />
+          <rect x="57" y="11" width="23" height="25" rx="2" fill="#B83256" fillOpacity="0.08" stroke="#B83256" strokeOpacity="0.35" />
+          <rect x="57" y="11" width="23" height="5" rx="1" fill="#B83256" />
+        </svg>
+      );
+    case 'hari-ayah':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" stroke="#1E3A5F" strokeOpacity="0.45" strokeWidth="1.2" />
+          <rect x="2" y="2" width="54" height="4" rx="1" fill="#1E3A5F" />
+          <rect x="56" y="2" width="30" height="4" rx="1" fill="#9A5B25" />
+          <circle cx="12" cy="13.5" r="3.2" stroke="#1E3A5F" strokeWidth="1.2" />
+          <path d="M12 11.2L13.2 13.5L12 15.8L10.8 13.5Z" fill="#9A5B25" />
+          <rect x="18" y="12" width="20" height="3" rx="1" fill="#1E3A5F" fillOpacity="0.55" />
+          <rect x="8" y="20" width="42" height="5.5" rx="1" fill="currentColor" fillOpacity="0.85" />
+          <rect x="8" y="28" width="26" height="4.5" rx="1" fill="#9A5B25" />
+          <rect x="57" y="11" width="23" height="25" rx="2" fill="#1E3A5F" fillOpacity="0.08" stroke="#9A5B25" strokeOpacity="0.45" />
+          <rect x="57" y="11" width="23" height="5" rx="1" fill="#1E3A5F" />
+        </svg>
+      );
+    case 'tahun-baru':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" fill="#090D16" stroke="#EAB308" strokeOpacity="0.5" strokeWidth="1.2" />
+          <rect x="2" y="2" width="84" height="3.5" rx="1" fill="#EAB308" />
+          <path d="M12 9.5L13 12.5L16 13.5L13 14.5L12 17.5L11 14.5L8 13.5L11 12.5Z" fill="#FDE047" />
+          <rect x="19" y="12" width="20" height="3" rx="1" fill="#EAB308" fillOpacity="0.7" />
+          <rect x="8" y="20" width="42" height="5.5" rx="1" fill="#FFFFFF" />
+          <rect x="8" y="28" width="26" height="4.5" rx="1" fill="#EAB308" />
+          <rect x="57" y="11" width="23" height="25" rx="2" fill="#111827" stroke="#EAB308" strokeOpacity="0.45" />
+          <rect x="57" y="11" width="23" height="5" rx="1" fill="#EAB308" />
+        </svg>
+      );
+    case 'ulang-tahun':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" stroke="#E11D48" strokeOpacity="0.4" strokeWidth="1.2" />
+          <rect x="2" y="2" width="28" height="3.5" fill="#E11D48" />
+          <rect x="30" y="2" width="28" height="3.5" fill="#F59E0B" />
+          <rect x="58" y="2" width="28" height="3.5" fill="#0284C7" />
+          <rect x="10.5" y="12" width="3" height="5" rx="1" fill="#E11D48" />
+          <circle cx="12" cy="10.2" r="1.1" fill="#F59E0B" />
+          <rect x="18" y="12.5" width="20" height="3" rx="1" fill="#0284C7" fillOpacity="0.55" />
+          <rect x="8" y="20" width="42" height="5.5" rx="2" fill="currentColor" fillOpacity="0.85" />
+          <rect x="8" y="28" width="26" height="4.5" rx="2" fill="#E11D48" />
+          <rect x="57" y="11" width="23" height="25" rx="2" fill="#F59E0B" fillOpacity="0.1" stroke="#F59E0B" strokeOpacity="0.45" />
+          <rect x="57" y="11" width="23" height="5" rx="1" fill="#E11D48" />
+        </svg>
+      );
+    case 'anniversary':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" stroke="#6D1D3A" strokeOpacity="0.45" strokeWidth="1.2" />
+          <rect x="2" y="2" width="84" height="3.5" rx="1" fill="#6D1D3A" />
+          <rect x="2" y="5.5" width="84" height="1.5" fill="#C59B27" />
+          <circle cx="10.5" cy="13.5" r="2.6" stroke="#C59B27" strokeWidth="1.2" />
+          <circle cx="13.5" cy="13.5" r="2.6" stroke="#6D1D3A" strokeWidth="1.2" />
+          <rect x="19" y="12" width="20" height="3" rx="1" fill="#6D1D3A" fillOpacity="0.55" />
+          <rect x="8" y="20" width="42" height="5.5" rx="1" fill="currentColor" fillOpacity="0.85" />
+          <rect x="8" y="28" width="26" height="4.5" rx="1" fill="#6D1D3A" />
+          <rect x="57" y="11" width="23" height="25" rx="2" fill="#6D1D3A" fillOpacity="0.08" stroke="#C59B27" strokeOpacity="0.55" />
+          <rect x="57" y="11" width="23" height="5" rx="1" fill="#6D1D3A" />
+        </svg>
+      );
+    case 'syukuran':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" stroke="#15803D" strokeOpacity="0.45" strokeWidth="1.2" />
+          <rect x="2" y="2" width="50" height="3.5" rx="1" fill="#15803D" />
+          <rect x="52" y="2" width="34" height="3.5" rx="1" fill="#D97706" />
+          <path d="M12 10L15.5 17H8.5L12 10Z" fill="#D97706" />
+          <rect x="18" y="12.5" width="20" height="3" rx="1" fill="#15803D" fillOpacity="0.55" />
+          <rect x="8" y="20" width="42" height="5.5" rx="1" fill="currentColor" fillOpacity="0.85" />
+          <rect x="8" y="28" width="26" height="4.5" rx="1" fill="#15803D" />
+          <rect x="57" y="11" width="23" height="25" rx="2" fill="#15803D" fillOpacity="0.08" stroke="#D97706" strokeOpacity="0.5" />
+          <rect x="57" y="11" width="23" height="5" rx="1" fill="#15803D" />
+        </svg>
+      );
+    case 'koran-klasik':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="3" fill="#F4EFE6" stroke="#171717" strokeOpacity="0.5" strokeWidth="1.2" />
+          <rect x="24" y="5" width="40" height="4" rx="0.5" fill="#171717" />
+          <line x1="7" y1="11.5" x2="81" y2="11.5" stroke="#171717" strokeWidth="1.2" />
+          <line x1="7" y1="13.5" x2="81" y2="13.5" stroke="#171717" strokeWidth="0.6" />
+          <rect x="7" y="17" width="44" height="6" rx="0.5" fill="#171717" />
+          <rect x="7" y="26" width="28" height="4" rx="0.5" fill="#991B1B" />
+          <rect x="7" y="33" width="40" height="2.5" fill="#525252" fillOpacity="0.5" />
+          <line x1="54" y1="16" x2="54" y2="38" stroke="#171717" strokeOpacity="0.25" />
+          <rect x="58" y="17" width="22" height="19" stroke="#171717" strokeOpacity="0.35" />
+        </svg>
+      );
+    case 'terminal':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" fill="#0B1118" stroke="#334155" strokeWidth="1.2" />
+          <rect x="2" y="2" width="84" height="7" rx="2" fill="#1E293B" />
+          <circle cx="8" cy="5.5" r="1.3" fill="#EF4444" />
+          <circle cx="12.5" cy="5.5" r="1.3" fill="#F59E0B" />
+          <circle cx="17" cy="5.5" r="1.3" fill="#10B981" />
+          <rect x="8" y="14" width="16" height="3" rx="0.5" fill="#10B981" />
+          <rect x="8" y="20" width="42" height="5" rx="0.5" fill="#F8FAFC" />
+          <rect x="8" y="28" width="28" height="4" rx="0.5" fill="#0EA5E9" />
+          <rect x="57" y="13" width="23" height="24" rx="2" fill="#0F172A" stroke="#334155" />
+        </svg>
+      );
+    case 'hacker':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="4" fill="#030806" stroke="#22C55E" strokeOpacity="0.55" strokeWidth="1.2" />
+          <rect x="2" y="2" width="84" height="3" rx="1" fill="#16A34A" />
+          <polygon points="12,9.5 15.5,11.5 15.5,15 12,17 8.5,15 8.5,11.5" stroke="#4ADE80" strokeWidth="1.2" />
+          <rect x="19" y="12" width="20" height="3" rx="0.5" fill="#22C55E" fillOpacity="0.7" />
+          <rect x="8" y="20" width="42" height="5" rx="0.5" fill="#DCFCE7" />
+          <rect x="8" y="28" width="27" height="4" rx="0.5" fill="#22C55E" />
+          <rect x="57" y="11" width="23" height="25" rx="2" fill="#052E16" stroke="#22C55E" strokeOpacity="0.5" />
+          <rect x="57" y="11" width="23" height="5" rx="1" fill="#15803D" />
+        </svg>
+      );
+    case 'jepang-minimalis':
+      return (
+        <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="84" height="40" rx="3" fill="#F7F4ED" stroke="#D6D3CD" strokeWidth="1.2" />
+          <circle cx="12" cy="13.5" r="3.4" stroke="#1C1917" strokeWidth="1.4" strokeDasharray="16 4" />
+          <rect x="19" y="12" width="18" height="2.8" rx="0.5" fill="#57534E" fillOpacity="0.55" />
+          <rect x="8" y="20" width="40" height="5" rx="0.5" fill="#1C1917" />
+          <rect x="8" y="28" width="12" height="10" rx="1" fill="#C82822" />
+          <rect x="57" y="11" width="23" height="25" rx="1.5" fill="#FFFFFF" stroke="#D6D3CD" />
+          <rect x="57" y="11" width="23" height="4.5" rx="0.5" fill="#1C1917" />
+        </svg>
+      );
     default:
       return (
         <svg viewBox="0 0 88 44" className="w-full h-10" fill="none" aria-hidden="true">
