@@ -29,6 +29,7 @@ interface HeroCustomizerProps {
   isDark: boolean;
   storage?: StorageAdapter;
   compact?: boolean;
+  standalone?: boolean;
   onUpdateHero: (
     patch: Partial<
       Pick<
@@ -160,6 +161,7 @@ export function HeroCustomizer({
   isDark,
   storage,
   compact = false,
+  standalone = false,
   onUpdateHero,
 }: HeroCustomizerProps) {
   const en = isEnglishLang(site.language);
@@ -264,8 +266,23 @@ export function HeroCustomizer({
     ) : undefined;
 
   return (
-    <div className="pt-4 border-t border-emerald-200/70 dark:border-emerald-800/40 space-y-5">
-      {/* Header Studio Hero */}
+    <div
+      className={
+        standalone
+          ? 'space-y-5'
+          : !compact
+          ? 'space-y-5'
+          : 'pt-4 border-t border-emerald-200/70 dark:border-emerald-800/40 space-y-5'
+      }
+    >
+      {/* Header Studio Hero & Live Preview */}
+      <div
+        className={
+          !compact
+            ? 'rounded-xl border border-amber-200/90 dark:border-amber-800/60 bg-amber-50/80 dark:bg-amber-950/25 p-5 sm:p-6 space-y-4'
+            : 'space-y-5'
+        }
+      >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h4 className="text-sm font-display font-bold text-slate-900 dark:text-white">
@@ -440,9 +457,16 @@ export function HeroCustomizer({
           </div>
         </div>
       </div>
+      </div>
 
       {/* GRID PILIHAN GAYA HERO (10 KARTU VISUAL) */}
-      <div className="space-y-2.5">
+      <div
+        className={
+          !compact
+            ? 'rounded-xl border border-violet-200/90 dark:border-violet-800/60 bg-violet-50/80 dark:bg-violet-950/25 p-5 sm:p-6 space-y-3'
+            : 'space-y-2.5'
+        }
+      >
         <span className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
           {en ? 'Choose Hero Sentence Style' : 'Pilih Variasi Gaya Kalimat Hero'}
         </span>
@@ -491,7 +515,13 @@ export function HeroCustomizer({
       {/* FRASA YANG DI-HIGHLIGHT & OPSI FOTO LATAR */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Highlighted Phrase Control */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/85 p-4 space-y-3">
+        <div
+          className={
+            !compact
+              ? 'rounded-xl border border-teal-200/90 dark:border-teal-800/60 bg-teal-50/80 dark:bg-teal-950/25 p-5 space-y-3'
+              : 'rounded-xl border border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/85 p-4 space-y-3'
+          }
+        >
           <div className="flex items-center justify-between gap-2">
             <label
               htmlFor={compact ? 'newbie-hero-highlight' : 'hero-highlight-input'}
@@ -557,7 +587,13 @@ export function HeroCustomizer({
         </div>
 
         {/* Auto Secondary Palette & Optional Accent Override */}
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/85 p-4 space-y-3">
+        <div
+          className={
+            !compact
+              ? 'rounded-xl border border-rose-200/90 dark:border-rose-800/60 bg-rose-50/80 dark:bg-rose-950/25 p-5 space-y-3'
+              : 'rounded-xl border border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/85 p-4 space-y-3'
+          }
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
               <Palette className="w-4 h-4 ml-accent-text shrink-0" />
@@ -664,7 +700,13 @@ export function HeroCustomizer({
 
       {/* KONFIGURASI KHUSUS PHOTO-OVERLAY EDITORIAL */}
       {activeStyle === 'photo-overlay-editorial' && (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/85 p-4 space-y-2.5">
+        <div
+          className={
+            !compact
+              ? 'rounded-xl border border-slate-300/90 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-900/75 p-5 space-y-2.5'
+              : 'rounded-xl border border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/85 p-4 space-y-2.5'
+          }
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label
               htmlFor="hero-bg-image-input"
