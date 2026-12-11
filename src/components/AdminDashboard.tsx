@@ -2970,6 +2970,17 @@ export function AdminDashboard({
                             idleItemBorder:
                               'border-amber-200/70 dark:border-slate-800 bg-white/90 dark:bg-slate-900/75 hover:border-amber-300 dark:hover:border-slate-700',
                           },
+                          {
+                            category: 'guns-n-roses' as const,
+                            heading: en
+                              ? "Guns N' Roses Album Editions"
+                              : "Edisi Sampul Album Guns N' Roses",
+                            cardSurface:
+                              'border-rose-200/90 dark:border-rose-800/60 bg-rose-50/80 dark:bg-rose-950/25',
+                            headerBorder: 'border-rose-200/70 dark:border-rose-800/40',
+                            idleItemBorder:
+                              'border-rose-200/70 dark:border-slate-800 bg-white/90 dark:bg-slate-900/75 hover:border-rose-300 dark:hover:border-slate-700',
+                          },
                         ]
                       ).map((group) => (
                         <section
