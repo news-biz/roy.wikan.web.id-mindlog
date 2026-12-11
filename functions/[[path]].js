@@ -39,6 +39,106 @@ function clampSentence(text, maxLen) {
   return `${cut.replace(/[.,;:!?\-"'“”‘’]+$/, '')}…`;
 }
 
+function slugifyTocTitle(title) {
+  const cleaned = String(title || '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  if (cleaned.length <= 80) return cleaned;
+  const sliced = cleaned.slice(0, 80);
+  const lastHyphen = sliced.lastIndexOf('-');
+  return (lastHyphen >= 40 ? sliced.slice(0, lastHyphen) : sliced).replace(/-+$/g, '');
+}
+
+function clampTocTitleRtrim(raw, maxLen) {
+  const clean = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  if (clean.length <= maxLen) return clean;
+  const limit = Math.max(16, maxLen - 1);
+  const sliced = clean.slice(0, limit).trimEnd();
+  const lastSpace = sliced.lastIndexOf(' ');
+  const wordBounded = lastSpace >= Math.floor(limit * 0.45) ? sliced.slice(0, lastSpace) : sliced;
+  const rtrimmed = wordBounded.replace(/[\s.,;:!?/\\\-–—([{"'`‘“]+$/u, '').trimEnd();
+  return `${rtrimmed || sliced.trimEnd()}…`;
+}
+
+function cleanInlineMdForToc(raw) {
+  return String(raw || '')
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[*_~]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractPublicTocItemsForSeo(contentMd) {
+  const publicMd = stripLockedMarkdown(contentMd).replace(/\r\n/g, '\n');
+  if (!publicMd) return [];
+  const lines = publicMd.split('\n');
+  const usedIds = new Set();
+  const items = [];
+  let inCodeFence = false;
+  let quoteBuf = [];
+
+  const flushQuote = () => {
+    if (quoteBuf.length === 0) return;
+    const rawText = cleanInlineMdForToc(quoteBuf.join(' '));
+    quoteBuf = [];
+    if (!rawText) return;
+    const text = clampTocTitleRtrim(rawText, 64);
+    if (!text) return;
+    const slugged = slugifyTocTitle(rawText.split(/\s+/).slice(0, 7).join(' '));
+    const baseId = slugged ? `quote-${slugged}` : `quote-${items.length + 1}`;
+    let uniqueId = baseId;
+    let suffix = 2;
+    while (usedIds.has(uniqueId)) {
+      uniqueId = `${baseId}-${suffix++}`;
+    }
+    usedIds.add(uniqueId);
+    items.push({ id: uniqueId, text, level: 0, isQuote: true });
+  };
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (/^(?:```|~~~)/.test(trimmed)) {
+      flushQuote();
+      inCodeFence = !inCodeFence;
+      continue;
+    }
+    if (inCodeFence) continue;
+    if (trimmed.startsWith('>')) {
+      const qContent = trimmed.replace(/^>\s?/, '').trim();
+      if (qContent) quoteBuf.push(qContent);
+      continue;
+    }
+    flushQuote();
+
+    const hMatch = trimmed.match(/^(#{2,6})\s+(.+?)\s*#*$/);
+    if (hMatch) {
+      const hLevel = Math.max(0, Math.min(4, hMatch[1].length - 2));
+      const rawText = cleanInlineMdForToc(hMatch[2]);
+      if (!rawText) continue;
+      const text = clampTocTitleRtrim(rawText, 72);
+      if (!text) continue;
+      const baseId = slugifyTocTitle(rawText) || `section-${items.length + 1}`;
+      let uniqueId = baseId;
+      let suffix = 2;
+      while (usedIds.has(uniqueId)) {
+        uniqueId = `${baseId}-${suffix++}`;
+      }
+      usedIds.add(uniqueId);
+      items.push({ id: uniqueId, text, level: hLevel, isQuote: false });
+    }
+  }
+  flushQuote();
+  return items;
+}
+
 function markdownToSnippet(md, maxLen = 190) {
   const plain = stripLockedMarkdown(md)
     .replace(/```[\s\S]*?```/g, ' ')
@@ -241,6 +341,7 @@ async function resolveFallbackMeta(url, devlogCfg, workerUrl) {
             modifiedTime: note.updatedAt || '',
             updatedTime: note.updatedAt || '',
             tags: note.tags,
+            tocItems: extractPublicTocItemsForSeo(note.contentMd),
             locale,
             shortLang,
           };
@@ -377,47 +478,86 @@ function buildEdgeJsonLd(meta) {
   const homeUrl = origin ? `${origin}/` : '/';
 
   if (meta.ogType === 'article' && meta.kind === 'note') {
+    const tocItems = Array.isArray(meta.tocItems) ? meta.tocItems : [];
+    const headingItems = tocItems.filter((item) => !item.isQuote);
+    const primaryH2Sections = headingItems.filter((item) => item.level === 0);
+    const articleSections = (primaryH2Sections.length > 0 ? primaryH2Sections : headingItems)
+      .slice(0, 10)
+      .map((item) => item.text);
+    const webPageParts = tocItems.slice(0, 25).map((item) => ({
+      '@type': 'WebPageElement',
+      name: item.text,
+      url: `${canonicalUrl}#${item.id}`,
+    }));
+    const en = meta.shortLang === 'en';
+
+    const graphNodes = [
+      {
+        '@type': 'TechArticle',
+        '@id': `${canonicalUrl}#article`,
+        headline: meta.ogTitle || meta.title || siteName,
+        description: meta.description || meta.ogDescription || '',
+        author: {
+          '@type': 'Person',
+          name: meta.author || siteName,
+        },
+        publisher: {
+          '@type': 'Organization',
+          name: siteName,
+        },
+        datePublished: meta.publishedTime || meta.modifiedTime || undefined,
+        dateModified: meta.modifiedTime || meta.updatedTime || undefined,
+        mainEntityOfPage: {
+          '@type': 'WebPage',
+          '@id': canonicalUrl,
+          ...(webPageParts.length > 0 ? { hasPart: webPageParts } : {}),
+        },
+        url: canonicalUrl,
+        inLanguage: inLang,
+        ...(Array.isArray(meta.tags) && meta.tags.length > 0 ? { keywords: meta.tags.join(', ') } : {}),
+        ...(articleSections.length > 0 ? { articleSection: articleSections } : {}),
+        ...(meta.ogImage ? { image: meta.ogImage } : {}),
+        isAccessibleForFree: true,
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: en ? 'Home' : 'Beranda',
+            item: homeUrl,
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: meta.ogTitle || meta.title || siteName,
+            item: canonicalUrl,
+          },
+        ],
+      },
+    ];
+
+    if (tocItems.length > 0) {
+      graphNodes.push({
+        '@type': 'ItemList',
+        '@id': `${canonicalUrl}#toc`,
+        name: en ? 'Page Contents' : 'Isi Artikel',
+        url: canonicalUrl,
+        itemListOrder: 'https://schema.org/ItemListOrderAscending',
+        numberOfItems: tocItems.length,
+        itemListElement: tocItems.map((item, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          name: item.text,
+          url: `${canonicalUrl}#${item.id}`,
+        })),
+      });
+    }
+
     return {
       '@context': 'https://schema.org',
-      '@graph': [
-        {
-          '@type': 'TechArticle',
-          headline: meta.ogTitle || meta.title || siteName,
-          description: meta.description || meta.ogDescription || '',
-          author: {
-            '@type': 'Person',
-            name: meta.author || siteName,
-          },
-          publisher: {
-            '@type': 'Organization',
-            name: siteName,
-          },
-          datePublished: meta.publishedTime || meta.modifiedTime || undefined,
-          dateModified: meta.modifiedTime || meta.updatedTime || undefined,
-          mainEntityOfPage: canonicalUrl,
-          url: canonicalUrl,
-          inLanguage: inLang,
-          ...(Array.isArray(meta.tags) && meta.tags.length > 0 ? { keywords: meta.tags.join(', ') } : {}),
-          ...(meta.ogImage ? { image: meta.ogImage } : {}),
-        },
-        {
-          '@type': 'BreadcrumbList',
-          itemListElement: [
-            {
-              '@type': 'ListItem',
-              position: 1,
-              name: meta.shortLang === 'en' ? 'Home' : 'Beranda',
-              item: homeUrl,
-            },
-            {
-              '@type': 'ListItem',
-              position: 2,
-              name: meta.ogTitle || meta.title || siteName,
-              item: canonicalUrl,
-            },
-          ],
-        },
-      ],
+      '@graph': graphNodes,
     };
   }
 
@@ -448,12 +588,29 @@ function buildEdgeJsonLd(meta) {
   };
 }
 
+function computeSnippetSignature(raw) {
+  const clean = String(raw || '').trim();
+  if (!clean) return '';
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < clean.length; i++) {
+    hash ^= clean.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
 function rewriteHtmlWithMeta(htmlResponse, meta) {
   const ogImg = String(meta.ogImage || '').trim();
   const hasImage = Boolean(ogImg);
   const isHttpsImage = hasImage && ogImg.startsWith('https://');
   const hasExactDims = hasImage && Boolean(meta.ogImageWidth) && Boolean(meta.ogImageHeight);
   const imgType = hasImage ? meta.imageType || inferImageMimeType(ogImg) : '';
+
+  const customSnippets = meta.customSnippets && meta.customSnippets.enabled ? meta.customSnippets : null;
+  const customHeadHtml = customSnippets ? String(customSnippets.headHtml || '').trim() : '';
+  const customBodyHtml = customSnippets ? String(customSnippets.bodyHtml || '').trim() : '';
+  const customHeadSig = customHeadHtml ? computeSnippetSignature(customHeadHtml) : '';
+  const customBodySig = customBodyHtml ? computeSnippetSignature(customBodyHtml) : '';
 
   const articleTagsHtml =
     meta.ogType === 'article'
@@ -626,6 +783,25 @@ function rewriteHtmlWithMeta(htmlResponse, meta) {
         if (articleTagsHtml) {
           el.append(`\n    ${articleTagsHtml}\n`, { html: true });
         }
+        if (customHeadHtml && customHeadSig) {
+          el.append(
+            `\n    <meta name="mindlog-ssr-snippets-head" content="${customHeadSig}" />\n    ${customHeadHtml}\n`,
+            { html: true }
+          );
+        }
+        if (customBodyHtml && customBodySig) {
+          el.append(
+            `\n    <meta name="mindlog-ssr-snippets-body" content="${customBodySig}" />\n`,
+            { html: true }
+          );
+        }
+      },
+    })
+    .on('body', {
+      element(el) {
+        if (customBodyHtml && customBodySig) {
+          el.append(`\n    ${customBodyHtml}\n`, { html: true });
+        }
       },
     })
     .transform(htmlResponse);
@@ -688,6 +864,17 @@ export async function onRequest(context) {
 
   if (!meta) {
     meta = await resolveFallbackMeta(url, devlogCfg, workerUrl);
+  }
+
+  const isAdminPath = url.pathname.replace(/\/+$/, '') === '/admin';
+  const fallbackSnippets = devlogCfg?.site?.customSnippets;
+  if (!meta.customSnippets && fallbackSnippets && fallbackSnippets.enabled) {
+    if (!(fallbackSnippets.publicOnly !== false && isAdminPath)) {
+      meta = {
+        ...meta,
+        customSnippets: fallbackSnippets,
+      };
+    }
   }
 
   const headers = new Headers(indexAssetRes.headers);

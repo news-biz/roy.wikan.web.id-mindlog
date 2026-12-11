@@ -1,11 +1,15 @@
 import { ArrowLeft, ArrowRight, Check, Copy, Edit3, Lock, Share2, ZoomIn } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { isManualAdsGloballyReady, normalizeManualAdsConfig } from '../lib/adsense';
 import { isEnglishLang, normalizeSiteLanguage } from '../lib/i18n';
 import {
   extractPublicImages,
+  injectTocAnchorsAndCollect,
   pickBestFeaturedImage,
   renderSafeMarkdownHtml,
   splitContentSegments,
+  splitHtmlForMidArticleAd,
+  type ArticleTocItem,
   type MeasuredImageCandidate,
 } from '../lib/markdown';
 import {
@@ -17,6 +21,8 @@ import {
 } from '../lib/seo';
 import { buildArticleSocialCopy } from '../lib/socialSeoCopy';
 import type { DevLogConfig, Note, SiteLanguage } from '../types/note';
+import { AdSenseSlot } from './AdSenseSlot';
+import { ArticleTocCard } from './ArticleTocCard';
 import { ImageLightbox, type LightboxImageItem } from './ImageLightbox';
 import { LockedBlockCard } from './LockedBlockCard';
 import { ShareBar } from './ShareBar';
@@ -26,6 +32,7 @@ interface NoteDetailViewProps {
   note: Note;
   allPublishedNotes: Note[];
   isAuthenticated: boolean;
+  isDark?: boolean;
   onBack: () => void;
   onOpenNote: (slug: string) => void;
   onSelectTag: (tag: string) => void;
@@ -49,6 +56,7 @@ export function NoteDetailView({
   note,
   allPublishedNotes,
   isAuthenticated,
+  isDark,
   onBack,
   onOpenNote,
   onSelectTag,
@@ -63,6 +71,10 @@ export function NoteDetailView({
   } | null>(null);
   const articleRef = useRef<HTMLElement | null>(null);
   const en = isEnglishLang(config.site.language);
+  const resolvedDark =
+    typeof isDark === 'boolean'
+      ? isDark
+      : typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
 
   const explicitCover = note.coverImage?.trim() || '';
   const isCardOgOnly = note.coverDisplayMode === 'card-og-only';
@@ -181,6 +193,100 @@ export function NoteDetailView({
 
   const segments = useMemo(() => splitContentSegments(note.contentMd), [note.contentMd]);
 
+  const manualAdsReady = useMemo(
+    () => note.status === 'published' && isManualAdsGloballyReady(config),
+    [config, note.status]
+  );
+  const manualAdsCfg = useMemo(
+    () => normalizeManualAdsConfig(config.adsense.manualAds),
+    [config.adsense.manualAds]
+  );
+
+  const { renderedSegments, tocItems } = useMemo(() => {
+    const usedIds = new Set<string>();
+    const collectedToc: ArticleTocItem[] = [];
+
+    const base = segments.map((seg) => {
+      if (seg.type !== 'markdown') {
+        return {
+          seg,
+          html: '',
+          split: null as { beforeHtml: string; afterHtml: string } | null,
+          insertMidAdAfter: false,
+        };
+      }
+      const safeHtml = renderSafeMarkdownHtml(seg.content);
+      const anchored = injectTocAnchorsAndCollect(safeHtml, usedIds);
+      if (anchored.items.length > 0) {
+        collectedToc.push(...anchored.items);
+      }
+      return {
+        seg,
+        html: anchored.html,
+        split: null as { beforeHtml: string; afterHtml: string } | null,
+        insertMidAdAfter: false,
+      };
+    });
+
+    const wantMidAd =
+      manualAdsReady &&
+      manualAdsCfg.midArticle.enabled &&
+      Boolean(manualAdsCfg.midArticle.slotId || manualAdsCfg.midArticle.customHtml?.trim());
+
+    if (!wantMidAd) {
+      return { renderedSegments: base, tocItems: collectedToc };
+    }
+
+    let bestIdx = -1;
+    let bestLen = 0;
+    for (let i = 0; i < base.length; i++) {
+      if (base[i].seg.type === 'markdown' && base[i].seg.content.length > bestLen) {
+        bestLen = base[i].seg.content.length;
+        bestIdx = i;
+      }
+    }
+
+    if (bestIdx >= 0) {
+      const splitResult = splitHtmlForMidArticleAd(base[bestIdx].html);
+      if (splitResult) {
+        base[bestIdx].split = splitResult;
+        return { renderedSegments: base, tocItems: collectedToc };
+      }
+    }
+
+    // Fallback untuk artikel yang memiliki beberapa segmen (misal Markdown + Locked Block)
+    const firstMdIdx = base.findIndex((item) => item.seg.type === 'markdown');
+    const totalPublicWords = base
+      .filter((item) => item.seg.type === 'markdown')
+      .map((item) => item.seg.content)
+      .join(' ')
+      .split(/\s+/)
+      .filter(Boolean).length;
+    if (firstMdIdx >= 0 && base.length >= 2 && totalPublicWords >= 120) {
+      base[firstMdIdx].insertMidAdAfter = true;
+    }
+
+    return { renderedSegments: base, tocItems: collectedToc };
+  }, [segments, manualAdsReady, manualAdsCfg.midArticle]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || tocItems.length === 0) return;
+    const rawHash = window.location.hash.replace(/^#/, '');
+    if (!rawHash) return;
+    let decodedHash = rawHash;
+    try {
+      decodedHash = decodeURIComponent(rawHash);
+    } catch {
+      // ignore
+    }
+    const target = document.getElementById(decodedHash);
+    if (target) {
+      window.setTimeout(() => {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
+  }, [note.slug, tocItems]);
+
   const { prevNote, nextNote, relatedNotes } = useMemo(() => {
     const idx = allPublishedNotes.findIndex((n) => n.slug === note.slug);
     const prev = idx > 0 ? allPublishedNotes[idx - 1] : null;
@@ -217,8 +323,17 @@ export function NoteDetailView({
     }
   };
 
+  const rawTocLayout = config.site.articleTocLayout || 'sidebar-right';
+  const hasToc = tocItems.length > 0;
+  const isSidebarTocLayout =
+    hasToc && (rawTocLayout === 'sidebar-right' || rawTocLayout === 'sidebar-left');
+
   return (
-    <main className="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
+    <main
+      className={`${
+        isSidebarTocLayout ? 'max-w-4xl lg:max-w-6xl' : 'max-w-4xl'
+      } mx-auto px-4 sm:px-6 py-8 sm:py-12`}
+    >
       {/* Top Breadcrumb & Actions */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-6 mb-8 border-b border-slate-200 dark:border-slate-800">
         <a
@@ -368,28 +483,186 @@ export function NoteDetailView({
           )}
         </header>
 
-        {/* Segmented Content: Public Markdown + Encrypted Locked Blocks */}
-        <div className="space-y-2">
-          {segments.map((seg, idx) => {
-            if (seg.type === 'locked' && seg.lockedBlock) {
-              return (
-                <LockedBlockCard
-                  key={`${seg.lockedBlock.id}-${idx}`}
-                  block={seg.lockedBlock}
-                  language={config.site.language}
-                />
-              );
-            }
-            const html = renderSafeMarkdownHtml(seg.content);
-            return (
-              <div
-                key={`md-${idx}`}
-                className="devlog-prose devlog-article-prose"
-                dangerouslySetInnerHTML={{ __html: html }}
+        {isSidebarTocLayout ? (
+          <div className="lg:grid lg:grid-cols-12 lg:gap-8 xl:gap-10 lg:items-start">
+            <aside
+              className={
+                rawTocLayout === 'sidebar-left'
+                  ? 'lg:col-span-4 lg:order-1'
+                  : 'lg:col-span-4 lg:order-2'
+              }
+            >
+              <ArticleTocCard
+                items={tocItems}
+                heroStyle={config.site.heroStyle}
+                heroFont={config.site.heroFont}
+                heroAccentOverride={config.site.heroAccentOverride}
+                paletteId={config.site.palette}
+                isDark={resolvedDark}
+                language={config.site.language}
+                layoutVariant="sidebar"
               />
-            );
-          })}
-        </div>
+            </aside>
+
+            <div
+              className={`min-w-0 ${
+                rawTocLayout === 'sidebar-left'
+                  ? 'lg:col-span-8 lg:order-2'
+                  : 'lg:col-span-8 lg:order-1'
+              }`}
+            >
+              {/* Slot Iklan AdSense #1: Atas Artikel (Langsung menyentuh paragraf pembuka) */}
+              <AdSenseSlot
+                config={config}
+                placement="topArticle"
+                noteSlug={note.slug}
+                isPublished={note.status === 'published'}
+              />
+
+              {/* Segmented Content: Public Markdown + Encrypted Locked Blocks + Mid-Article In-Article Ad */}
+              <div className="space-y-2">
+                {renderedSegments.map(({ seg, html, split, insertMidAdAfter }, idx) => {
+                  if (seg.type === 'locked' && seg.lockedBlock) {
+                    return (
+                      <LockedBlockCard
+                        key={`${seg.lockedBlock.id}-${idx}`}
+                        block={seg.lockedBlock}
+                        language={config.site.language}
+                      />
+                    );
+                  }
+                  if (split) {
+                    return (
+                      <div key={`md-split-${idx}`} className="space-y-2">
+                        <div
+                          className="devlog-prose devlog-article-prose"
+                          dangerouslySetInnerHTML={{ __html: split.beforeHtml }}
+                        />
+                        <AdSenseSlot
+                          config={config}
+                          placement="midArticle"
+                          noteSlug={note.slug}
+                          isPublished={note.status === 'published'}
+                        />
+                        <div
+                          className="devlog-prose devlog-article-prose"
+                          dangerouslySetInnerHTML={{ __html: split.afterHtml }}
+                        />
+                      </div>
+                    );
+                  }
+                  return (
+                    <div key={`md-${idx}`} className="space-y-2">
+                      <div
+                        className="devlog-prose devlog-article-prose"
+                        dangerouslySetInnerHTML={{ __html: html }}
+                      />
+                      {insertMidAdAfter && (
+                        <AdSenseSlot
+                          config={config}
+                          placement="midArticle"
+                          noteSlug={note.slug}
+                          isPublished={note.status === 'published'}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Slot Iklan AdSense #3: Bawah Artikel (Akhir Konten) */}
+              <AdSenseSlot
+                config={config}
+                placement="bottomArticle"
+                noteSlug={note.slug}
+                isPublished={note.status === 'published'}
+              />
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Daftar Isi Horizontal Full-Width (Multi-Kolom Ringkas) sebelum Iklan Pembuka & Paragraf 1 */}
+            {hasToc && (
+              <ArticleTocCard
+                items={tocItems}
+                heroStyle={config.site.heroStyle}
+                heroFont={config.site.heroFont}
+                heroAccentOverride={config.site.heroAccentOverride}
+                paletteId={config.site.palette}
+                isDark={resolvedDark}
+                language={config.site.language}
+                layoutVariant="horizontal"
+              />
+            )}
+
+            {/* Slot Iklan AdSense #1: Atas Artikel (Tepat di atas Paragraf Pertama) */}
+            <AdSenseSlot
+              config={config}
+              placement="topArticle"
+              noteSlug={note.slug}
+              isPublished={note.status === 'published'}
+            />
+
+            {/* Segmented Content: Public Markdown + Encrypted Locked Blocks + Mid-Article In-Article Ad */}
+            <div className="space-y-2">
+              {renderedSegments.map(({ seg, html, split, insertMidAdAfter }, idx) => {
+                if (seg.type === 'locked' && seg.lockedBlock) {
+                  return (
+                    <LockedBlockCard
+                      key={`${seg.lockedBlock.id}-${idx}`}
+                      block={seg.lockedBlock}
+                      language={config.site.language}
+                    />
+                  );
+                }
+                if (split) {
+                  return (
+                    <div key={`md-split-${idx}`} className="space-y-2">
+                      <div
+                        className="devlog-prose devlog-article-prose"
+                        dangerouslySetInnerHTML={{ __html: split.beforeHtml }}
+                      />
+                      <AdSenseSlot
+                        config={config}
+                        placement="midArticle"
+                        noteSlug={note.slug}
+                        isPublished={note.status === 'published'}
+                      />
+                      <div
+                        className="devlog-prose devlog-article-prose"
+                        dangerouslySetInnerHTML={{ __html: split.afterHtml }}
+                      />
+                    </div>
+                  );
+                }
+                return (
+                  <div key={`md-${idx}`} className="space-y-2">
+                    <div
+                      className="devlog-prose devlog-article-prose"
+                      dangerouslySetInnerHTML={{ __html: html }}
+                    />
+                    {insertMidAdAfter && (
+                      <AdSenseSlot
+                        config={config}
+                        placement="midArticle"
+                        noteSlug={note.slug}
+                        isPublished={note.status === 'published'}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Slot Iklan AdSense #3: Bawah Artikel (Akhir Konten) */}
+            <AdSenseSlot
+              config={config}
+              placement="bottomArticle"
+              noteSlug={note.slug}
+              isPublished={note.status === 'published'}
+            />
+          </>
+        )}
       </article>
 
       <ShareBar

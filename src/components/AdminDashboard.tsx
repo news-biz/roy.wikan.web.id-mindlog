@@ -67,6 +67,7 @@ import {
 import type { StorageAdapter } from '../lib/storage/adapter';
 import type {
   AdminSession,
+  ArticleTocLayoutMode,
   DevLogConfig,
   Note,
   NoteStatus,
@@ -77,6 +78,7 @@ import type {
 } from '../types/note';
 import { AdSenseComplianceTab } from './AdSenseComplianceTab';
 import { BannerRotatorCustomizer } from './BannerRotatorCustomizer';
+import { CustomSnippetsTab } from './CustomSnippetsTab';
 import { HeroCustomizer } from './HeroCustomizer';
 import type { LegalPageId } from './LegalPagesView';
 import { LogoCustomizer } from './LogoCustomizer';
@@ -204,6 +206,7 @@ export function AdminDashboard({
     | 'backend-security'
     | 'export-config'
     | 'adsense-legal'
+    | 'custom-snippets'
   >('palette');
   const [activeNewbieSection, setActiveNewbieSection] = useState<
     'colors' | 'identity' | 'logo' | 'hero' | 'security'
@@ -468,7 +471,8 @@ export function AdminDashboard({
     | 'banner-rotator'
     | 'backend-security'
     | 'export-config'
-    | 'adsense-legal';
+    | 'adsense-legal'
+    | 'custom-snippets';
 
   const advancedShortcuts: Array<{
     id: AdvancedSectionId;
@@ -584,6 +588,18 @@ export function AdminDashboard({
       idleClass:
         'border-cyan-200/80 dark:border-cyan-800/60 bg-cyan-50/75 dark:bg-cyan-950/30 text-cyan-950/85 dark:text-cyan-100/85 hover:bg-cyan-100/80 dark:hover:bg-cyan-900/45 font-medium',
       iconClass: 'text-cyan-600 dark:text-cyan-400',
+    },
+    {
+      id: 'custom-snippets',
+      label: en
+        ? '10. Custom Scripts & HTML (<head> / <body>)'
+        : '10. Custom Script JS & HTML (<head> / <body>)',
+      icon: Code2,
+      activeClass:
+        'border-fuchsia-400 dark:border-fuchsia-500 bg-fuchsia-100/95 dark:bg-fuchsia-950/75 text-fuchsia-950 dark:text-fuchsia-50 ring-2 ring-fuchsia-400/40 shadow-sm font-bold',
+      idleClass:
+        'border-fuchsia-200/80 dark:border-fuchsia-800/60 bg-fuchsia-50/75 dark:bg-fuchsia-950/30 text-fuchsia-950/85 dark:text-fuchsia-100/85 hover:bg-fuchsia-100/80 dark:hover:bg-fuchsia-900/45 font-medium',
+      iconClass: 'text-fuchsia-600 dark:text-fuchsia-400',
     },
   ];
 
@@ -3426,6 +3442,125 @@ export function AdminDashboard({
                         </div>
                       </section>
 
+                      {/* Card 5G-3: Tata Letak Daftar Isi Artikel (Isi Artikel / Table of Contents) */}
+                      <section className="rounded-xl border border-amber-200/90 dark:border-amber-800/60 bg-amber-50/75 dark:bg-amber-950/20 p-5 sm:p-6 space-y-4">
+                        <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-amber-200/70 dark:border-amber-800/40">
+                          <div>
+                            <h4 className="text-sm font-display font-bold text-slate-900 dark:text-white">
+                              {en
+                                ? '5G-3. Article Table of Contents Layout (Desktop & Mobile)'
+                                : '5G-3. Tata Letak Daftar Isi Artikel (Isi Artikel / TOC)'}
+                            </h4>
+                            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
+                              {en
+                                ? 'Choose whether the Hero-styled Table of Contents appears as a sticky vertical sidebar alongside wide desktop articles (auto-compact on phones) or as a horizontal multi-column grid.'
+                                : 'Pilih apakah Daftar Isi (gaya Hero mini) memanjang vertikal sticky di samping artikel pada layar lebar (otomatis ringkas di atas pada layar HP) atau mendatar multi-kolom selebar halaman.'}
+                            </p>
+                          </div>
+                          <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                            site.articleTocLayout = &quot;{cfgDraft.site.articleTocLayout || 'sidebar-right'}&quot;
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                          {(
+                            [
+                              {
+                                id: 'sidebar-right' as ArticleTocLayoutMode,
+                                title: en
+                                  ? 'Right Sticky Vertical Sidebar (Recommended)'
+                                  : 'Sidebar Vertikal Kanan Sticky (Rekomendasi AdSense)',
+                                badge: en ? 'Max AdSense CTR' : 'Potensi Klik Maksimal',
+                                desc: en
+                                  ? 'Wide screens show a sticky vertical TOC beside the article body so topArticle ad directly touches Paragraph 1. Phones automatically render compactly above the body.'
+                                  : 'Di layar lebar (>=1024px) TOC memanjang vertikal sticky di kanan isi artikel agar slot iklan Awal & Tengah Artikel tetap optimal. Di layar HP otomatis tampil ringkas di atas.',
+                              },
+                              {
+                                id: 'sidebar-left' as ArticleTocLayoutMode,
+                                title: en
+                                  ? 'Left Sticky Vertical Sidebar'
+                                  : 'Sidebar Vertikal Kiri Sticky',
+                                badge: en ? 'Docs / Reader Style' : 'Gaya Dokumentasi',
+                                desc: en
+                                  ? 'Wide screens place the sticky vertical TOC on the left side beside the main reading column. Phones automatically stack compactly above the body.'
+                                  : 'Di layar lebar (>=1024px) TOC memanjang vertikal sticky di kiri sebelum kolom baca utama. Di layar HP otomatis tampil ringkas di atas artikel.',
+                              },
+                              {
+                                id: 'horizontal' as ArticleTocLayoutMode,
+                                title: en
+                                  ? 'Horizontal Full-Width Grid'
+                                  : 'Mendatar Full-Width (Multi-Kolom)',
+                                badge: en ? 'Single Column' : '1 Kolom Penuh',
+                                desc: en
+                                  ? 'Full-width 2–3 column horizontal index above the topArticle ad and opening paragraph. Keeps articles single-column while avoiding tall vertical push-down.'
+                                  : 'Daftar isi membentang penuh selebar artikel dalam kisi 2–3 kolom mendatar di atas iklan pembuka & paragraf pertama agar halaman tetap ringkas.',
+                              },
+                            ] as const
+                          ).map((opt) => {
+                            const activeLayout = cfgDraft.site.articleTocLayout || 'sidebar-right';
+                            const isSelected = activeLayout === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() =>
+                                  handleLiveSiteAppearance(
+                                    { articleTocLayout: opt.id },
+                                    { immediateRemote: true }
+                                  )
+                                }
+                                aria-pressed={isSelected}
+                                className={`p-3.5 rounded-xl border text-left transition-all flex flex-col gap-2.5 ${
+                                  isSelected
+                                    ? 'ml-accent-border bg-white dark:bg-slate-900 ring-2 ring-[var(--ml-accent)] shadow-xs'
+                                    : 'border-amber-200/80 dark:border-slate-800 bg-white/85 dark:bg-slate-900/75 hover:border-amber-300 dark:hover:border-slate-700'
+                                }`}
+                              >
+                                {/* Mini wireframe diagram */}
+                                <div
+                                  className="w-full h-14 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-1.5 flex gap-1.5"
+                                  aria-hidden="true"
+                                >
+                                  {opt.id === 'horizontal' ? (
+                                    <div className="w-full flex flex-col gap-1">
+                                      <div className="h-4 rounded-sm bg-amber-500/25 border border-amber-500/50 grid grid-cols-3 gap-1 p-0.5">
+                                        <span className="rounded-[2px] bg-amber-600/50" />
+                                        <span className="rounded-[2px] bg-amber-600/50" />
+                                        <span className="rounded-[2px] bg-amber-600/50" />
+                                      </div>
+                                      <div className="flex-1 rounded-sm bg-slate-300/60 dark:bg-slate-700/60" />
+                                    </div>
+                                  ) : opt.id === 'sidebar-left' ? (
+                                    <>
+                                      <div className="w-1/3 h-full rounded-sm bg-amber-500/25 border border-amber-500/50" />
+                                      <div className="w-2/3 h-full rounded-sm bg-slate-300/60 dark:bg-slate-700/60" />
+                                    </>
+                                  ) : (
+                                    <>
+                                      <div className="w-2/3 h-full rounded-sm bg-slate-300/60 dark:bg-slate-700/60" />
+                                      <div className="w-1/3 h-full rounded-sm bg-amber-500/25 border border-amber-500/50" />
+                                    </>
+                                  )}
+                                </div>
+
+                                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                  <span className="text-xs font-display font-bold text-slate-900 dark:text-white leading-snug">
+                                    {opt.title}
+                                  </span>
+                                  <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300">
+                                    {opt.badge}
+                                  </span>
+                                </div>
+
+                                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                                  {opt.desc}
+                                </p>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </section>
+
                       {/* Card 5H: Footer Copyright & WhatsApp — Emerald Surface */}
                       <section className="rounded-xl border border-emerald-200/90 dark:border-emerald-800/60 bg-emerald-50/80 dark:bg-emerald-950/25 p-5 sm:p-6 space-y-4">
                         <div className="pb-3 border-b border-emerald-200/70 dark:border-emerald-800/40">
@@ -4022,6 +4157,34 @@ export function AdminDashboard({
                     </div>
                   )}
 
+                  {/* 10. CUSTOM SCRIPTS & HTML SNIPPETS (<head> / <body>) */}
+                  {activeAdvancedSection === 'custom-snippets' && (
+                    <CustomSnippetsTab
+                      config={cfgDraft}
+                      session={session}
+                      onChangeDraft={(nextSnippets) => {
+                        setCfgDraft((prev) => ({
+                          ...prev,
+                          site: {
+                            ...prev.site,
+                            customSnippets: nextSnippets,
+                          },
+                        }));
+                      }}
+                      onSaveCustomSnippets={(nextSnippets) => {
+                        const updated = saveRuntimeConfigOverride({
+                          site: {
+                            ...cfgDraft.site,
+                            customSnippets: nextSnippets,
+                          },
+                        });
+                        setCfgDraft(updated);
+                        onConfigChanged(updated);
+                        scheduleRemoteConfigSync(updated, true);
+                      }}
+                    />
+                  )}
+
                   {/* Navigasi Antar Sub-Menu + Tombol Simpan Cepat */}
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -4048,7 +4211,8 @@ export function AdminDashboard({
                     </div>
 
                     {activeAdvancedSection !== 'backend-security' &&
-                      activeAdvancedSection !== 'adsense-legal' && (
+                      activeAdvancedSection !== 'adsense-legal' &&
+                      activeAdvancedSection !== 'custom-snippets' && (
                         <button
                           type="button"
                           disabled={savingConfig}

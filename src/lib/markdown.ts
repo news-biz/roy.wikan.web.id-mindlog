@@ -97,6 +97,179 @@ export function renderSafeMarkdownHtml(markdownText: string): string {
 }
 
 /**
+ * Membagi HTML artikel yang sudah disanitasi menjadi dua bagian di tengah-tengah blok
+ * untuk penempatan iklan In-Article tanpa memutus paragraf dari heading-nya.
+ * Mengembalikan null jika artikel terlalu pendek (< 4 blok elemen).
+ */
+export function splitHtmlForMidArticleAd(
+  safeHtml: string
+): { beforeHtml: string; afterHtml: string } | null {
+  if (!safeHtml || typeof DOMParser === 'undefined') return null;
+
+  const doc = new DOMParser().parseFromString(safeHtml, 'text/html');
+  const blocks = Array.from(doc.body.children);
+  if (blocks.length < 4) return null;
+
+  let splitIdx = Math.floor(blocks.length / 2);
+  const isHeading = (el: Element | undefined) =>
+    Boolean(el && /^H[1-6]$/.test(el.tagName));
+
+  if (isHeading(blocks[splitIdx - 1])) {
+    if (splitIdx - 1 >= 2) {
+      splitIdx -= 1;
+    } else if (splitIdx + 1 <= blocks.length - 2) {
+      splitIdx += 1;
+    } else {
+      return null;
+    }
+  }
+
+  if (splitIdx < 2 || splitIdx >= blocks.length - 1) return null;
+
+  const beforeHtml = blocks
+    .slice(0, splitIdx)
+    .map((el) => el.outerHTML)
+    .join('\n');
+  const afterHtml = blocks
+    .slice(splitIdx)
+    .map((el) => el.outerHTML)
+    .join('\n');
+
+  if (!beforeHtml || !afterHtml) return null;
+  return { beforeHtml, afterHtml };
+}
+
+export type ArticleTocTag = 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'blockquote';
+
+export interface ArticleTocItem {
+  id: string;
+  text: string;
+  tag: ArticleTocTag;
+  level: 0 | 1 | 2 | 3 | 4;
+  isQuote: boolean;
+}
+
+function clampTocPreviewText(raw: string, maxLen: number): string {
+  const clean = raw.replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  if (clean.length <= maxLen) return clean;
+
+  const limit = Math.max(16, maxLen - 1);
+  const sliced = clean.slice(0, limit).trimEnd();
+  const lastSpace = sliced.lastIndexOf(' ');
+  const wordBounded =
+    lastSpace >= Math.floor(limit * 0.45) ? sliced.slice(0, lastSpace) : sliced;
+  const rtrimmed = wordBounded
+    .replace(/[\s.,;:!?/\\\-–—([{"'`‘“]+$/u, '')
+    .trimEnd();
+
+  return `${rtrimmed || sliced.trimEnd()}…`;
+}
+
+/**
+ * Mengekstrak daftar anchor otomatis dari elemen H2–H6 dan Blockquote pada HTML publik
+ * yang sudah disanitasi DOMPurify, sekaligus menyematkan atribut `id` unik untuk navigasi TOC.
+ */
+export function injectTocAnchorsAndCollect(
+  safeHtml: string,
+  usedIds: Set<string>
+): { html: string; items: ArticleTocItem[] } {
+  if (!safeHtml || typeof DOMParser === 'undefined') {
+    return { html: safeHtml, items: [] };
+  }
+
+  const doc = new DOMParser().parseFromString(safeHtml, 'text/html');
+  const nodes = Array.from(doc.body.querySelectorAll('h2, h3, h4, h5, h6, blockquote'));
+  if (nodes.length === 0) {
+    return { html: safeHtml, items: [] };
+  }
+
+  const items: ArticleTocItem[] = [];
+  let currentHeadingDepth: 0 | 1 | 2 | 3 | 4 = 0;
+
+  for (const el of nodes) {
+    const tagLower = el.tagName.toLowerCase() as ArticleTocTag;
+
+    // Lewati blockquote bersarang di dalam blockquote lain agar tidak ganda
+    if (tagLower === 'blockquote' && el.parentElement?.closest('blockquote')) {
+      continue;
+    }
+
+    const rawText = (el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!rawText) continue;
+
+    const isQuote = tagLower === 'blockquote';
+    const previewText = clampTocPreviewText(rawText, isQuote ? 64 : 72);
+    if (!previewText) continue;
+
+    let level: 0 | 1 | 2 | 3 | 4 = 0;
+    if (isQuote) {
+      level = Math.min(2, currentHeadingDepth) as 0 | 1 | 2;
+    } else {
+      const hNum = Number(tagLower.slice(1));
+      const depth = Math.max(0, Math.min(4, hNum - 2)) as 0 | 1 | 2 | 3 | 4;
+      level = depth;
+      currentHeadingDepth = depth;
+    }
+
+    const existingId = (el.getAttribute('id') || '').trim();
+    let baseId = existingId && !usedIds.has(existingId) ? existingId : '';
+    if (!baseId) {
+      const wordsForSlug = isQuote
+        ? rawText.split(/\s+/).slice(0, 7).join(' ')
+        : rawText;
+      const slugged = slugifyTitle(wordsForSlug);
+      baseId = isQuote
+        ? slugged
+          ? `quote-${slugged}`
+          : `quote-${items.length + 1}`
+        : slugged || `section-${items.length + 1}`;
+    }
+
+    let uniqueId = baseId;
+    let suffix = 2;
+    while (usedIds.has(uniqueId)) {
+      uniqueId = `${baseId}-${suffix}`;
+      suffix += 1;
+    }
+    usedIds.add(uniqueId);
+    el.setAttribute('id', uniqueId);
+
+    items.push({
+      id: uniqueId,
+      text: previewText,
+      tag: tagLower,
+      level,
+      isQuote,
+    });
+  }
+
+  return {
+    html: doc.body.innerHTML,
+    items,
+  };
+}
+
+/**
+ * Mengekstrak daftar TOC HANYA dari segmen Markdown publik dengan urutan ID anchor
+ * identik seperti tampilan artikel — digunakan untuk pengayaan JSON-LD & metadata SEO.
+ */
+export function extractPublicTocItemsFromNote(contentMd: string): ArticleTocItem[] {
+  if (!contentMd || typeof DOMParser === 'undefined') return [];
+  const usedIds = new Set<string>();
+  const collected: ArticleTocItem[] = [];
+  for (const seg of splitContentSegments(contentMd)) {
+    if (seg.type !== 'markdown') continue;
+    const safeHtml = renderSafeMarkdownHtml(seg.content);
+    const anchored = injectTocAnchorsAndCollect(safeHtml, usedIds);
+    if (anchored.items.length > 0) {
+      collected.push(...anchored.items);
+    }
+  }
+  return collected;
+}
+
+/**
  * Menghasilkan ringkasan teks polos HANYA dari bagian publik (blok terenkripsi dibuang total).
  */
 export function extractPublicExcerpt(contentMd: string, maxLength = 158): string {

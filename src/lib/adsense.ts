@@ -1,4 +1,10 @@
-import type { DevLogConfig, Note } from '../types/note';
+import type {
+  AdSenseManualSlotConfig,
+  AdSenseManualSlotsConfig,
+  AdSenseSlotFormat,
+  DevLogConfig,
+  Note,
+} from '../types/note';
 import { isEnglishLang } from './i18n';
 import { extractPublicExcerpt } from './markdown';
 
@@ -36,16 +42,195 @@ export function generateAdsTxt(publisherId: string): string {
   return `google.com, ${parsed.pubOnly}, DIRECT, f08c47fec0942fa0\n`;
 }
 
+export function normalizeAdSlotId(raw: string): string {
+  const digits = String(raw || '').trim().replace(/\D/g, '');
+  if (digits.length < 6 || digits.length > 20) return '';
+  return digits;
+}
+
+export function normalizeAdSlotFormat(
+  raw: unknown,
+  fallback: AdSenseSlotFormat = 'display-responsive'
+): AdSenseSlotFormat {
+  if (raw === 'display-responsive' || raw === 'in-article' || raw === 'multiplex') {
+    return raw;
+  }
+  return fallback;
+}
+
+export function createDefaultManualAdsConfig(): AdSenseManualSlotsConfig {
+  return {
+    enabled: false,
+    approvedByAdsense: false,
+    topArticle: {
+      enabled: false,
+      slotId: '',
+      format: 'display-responsive',
+      customHtml: '',
+    },
+    midArticle: {
+      enabled: false,
+      slotId: '',
+      format: 'in-article',
+      customHtml: '',
+    },
+    bottomArticle: {
+      enabled: false,
+      slotId: '',
+      format: 'display-responsive',
+      customHtml: '',
+    },
+  };
+}
+
+export function normalizeManualAdsConfig(
+  raw?: Partial<AdSenseManualSlotsConfig> | null
+): AdSenseManualSlotsConfig {
+  const defaults = createDefaultManualAdsConfig();
+  if (!raw || typeof raw !== 'object') return defaults;
+
+  const normSlot = (
+    input: Partial<AdSenseManualSlotConfig> | undefined,
+    fallback: AdSenseManualSlotConfig
+  ): AdSenseManualSlotConfig => ({
+    enabled: Boolean(input?.enabled),
+    slotId: normalizeAdSlotId(String(input?.slotId || '')),
+    format: normalizeAdSlotFormat(input?.format, fallback.format),
+    customHtml: typeof input?.customHtml === 'string' ? input.customHtml.slice(0, 4000) : '',
+  });
+
+  return {
+    enabled: Boolean(raw.enabled),
+    approvedByAdsense: Boolean(raw.approvedByAdsense),
+    topArticle: normSlot(raw.topArticle, defaults.topArticle),
+    midArticle: normSlot(raw.midArticle, defaults.midArticle),
+    bottomArticle: normSlot(raw.bottomArticle, defaults.bottomArticle),
+  };
+}
+
+/**
+ * Mengecek apakah seluruh syarat global untuk menampilkan slot iklan manual terpenuhi:
+ * 1) Publisher ID global valid (ca-pub-XXXXXXXXXXXXXXXX)
+ * 2) Fitur slot iklan manual diaktifkan
+ * 3) Admin mengonfirmasi akun/situs sudah disetujui oleh reviewer AdSense
+ */
+export function isManualAdsGloballyReady(config: DevLogConfig): boolean {
+  const parsed = normalizePublisherId(config.adsense.publisherId);
+  if (!parsed) return false;
+  const manual = normalizeManualAdsConfig(config.adsense.manualAds);
+  return manual.enabled && manual.approvedByAdsense;
+}
+
+export function hasAnyActiveManualAdSlot(config: DevLogConfig): boolean {
+  if (!isManualAdsGloballyReady(config)) return false;
+  const manual = normalizeManualAdsConfig(config.adsense.manualAds);
+  return (
+    (manual.topArticle.enabled && Boolean(manual.topArticle.slotId || manual.topArticle.customHtml?.trim())) ||
+    (manual.midArticle.enabled && Boolean(manual.midArticle.slotId || manual.midArticle.customHtml?.trim())) ||
+    (manual.bottomArticle.enabled && Boolean(manual.bottomArticle.slotId || manual.bottomArticle.customHtml?.trim()))
+  );
+}
+
+/**
+ * Mem-parse kode unit iklan AdSense mentah (jika user menempelkan snippet dari dashboard AdSense)
+ * untuk mengekstrak Publisher ID, Slot ID, dan format iklan otomatis.
+ */
+export function parseAdSenseUnitSnippet(rawInput: string): {
+  publisherId?: string;
+  slotId?: string;
+  format?: AdSenseSlotFormat;
+} {
+  const text = String(rawInput || '').trim();
+  if (!text) return {};
+
+  const clientMatch = text.match(/data-ad-client=["']((?:ca-)?pub-\d{10,20})["']/i);
+  const slotMatch = text.match(/data-ad-slot=["'](\d{6,20})["']/i);
+  const layoutMatch = text.match(/data-ad-layout=["']([^"']+)["']/i);
+  const formatMatch = text.match(/data-ad-format=["']([^"']+)["']/i);
+
+  let detectedFormat: AdSenseSlotFormat | undefined;
+  const layoutVal = (layoutMatch?.[1] || '').toLowerCase();
+  const formatVal = (formatMatch?.[1] || '').toLowerCase();
+
+  if (layoutVal === 'in-article' || formatVal === 'fluid') {
+    detectedFormat = 'in-article';
+  } else if (formatVal === 'autorelaxed') {
+    detectedFormat = 'multiplex';
+  } else if (formatVal === 'auto') {
+    detectedFormat = 'display-responsive';
+  }
+
+  const parsedPub = clientMatch?.[1] ? normalizePublisherId(clientMatch[1]) : null;
+  const cleanSlot = slotMatch?.[1] ? normalizeAdSlotId(slotMatch[1]) : normalizeAdSlotId(text);
+
+  return {
+    publisherId: parsedPub?.caPub,
+    slotId: cleanSlot || undefined,
+    format: detectedFormat,
+  };
+}
+
+/**
+ * Menghasilkan snippet JS & <ins> Google AdSense resmi secara otomatis berdasarkan Publisher ID global,
+ * Slot ID, dan format iklan ideal.
+ */
+export function buildAdSenseSlotSnippet(
+  publisherId: string,
+  slot: Pick<AdSenseManualSlotConfig, 'slotId' | 'format' | 'customHtml'>
+): string {
+  if (slot.customHtml && slot.customHtml.trim()) {
+    return slot.customHtml.trim();
+  }
+  const parsedPub = normalizePublisherId(publisherId);
+  const client = parsedPub?.caPub || 'ca-pub-XXXXXXXXXXXXXXXX';
+  const slotId = normalizeAdSlotId(slot.slotId) || 'XXXXXXXXXX';
+
+  if (slot.format === 'in-article') {
+    return `<ins class="adsbygoogle"
+     style="display:block; text-align:center;"
+     data-ad-layout="in-article"
+     data-ad-format="fluid"
+     data-ad-client="${client}"
+     data-ad-slot="${slotId}"></ins>
+<script>
+     (adsbygoogle = window.adsbygoogle || []).push({});
+</script>`;
+  }
+
+  if (slot.format === 'multiplex') {
+    return `<ins class="adsbygoogle"
+     style="display:block"
+     data-ad-format="autorelaxed"
+     data-ad-client="${client}"
+     data-ad-slot="${slotId}"></ins>
+<script>
+     (adsbygoogle = window.adsbygoogle || []).push({});
+</script>`;
+  }
+
+  return `<ins class="adsbygoogle"
+     style="display:block"
+     data-ad-client="${client}"
+     data-ad-slot="${slotId}"
+     data-ad-format="auto"
+     data-full-width-responsive="true"></ins>
+<script>
+     (adsbygoogle = window.adsbygoogle || []).push({});
+</script>`;
+}
+
 /**
  * Menyuntikkan meta google-adsense-account dan script adsbygoogle.js
- * HANYA pada halaman publik ketika Publisher ID valid dan diaktifkan oleh Admin.
+ * HANYA pada halaman publik ketika Publisher ID valid dan diaktifkan oleh Admin
+ * (baik lewat skrip verifikasi / Auto Ads maupun slot iklan manual yang sudah disetujui).
  */
 export function syncAdSenseHeadTags(config: DevLogConfig, isPublicIndexablePage: boolean): void {
   if (typeof document === 'undefined') return;
 
   const parsed = normalizePublisherId(config.adsense.publisherId);
-  const shouldInject =
-    isPublicIndexablePage && Boolean(parsed) && config.adsense.enableVerificationScript;
+  const needsGlobalScript =
+    config.adsense.enableVerificationScript || hasAnyActiveManualAdSlot(config);
+  const shouldInject = isPublicIndexablePage && Boolean(parsed) && needsGlobalScript;
 
   const existingMeta = document.querySelector<HTMLMetaElement>('meta[name="google-adsense-account"]');
   const existingScript = document.getElementById('mindlog-adsense-script');
