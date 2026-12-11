@@ -1,4 +1,4 @@
-import type { AdSenseConfig, DevLogConfig } from '../types/note';
+import type { AdSenseConfig, ArticleTocLayoutMode, DevLogConfig } from '../types/note';
 import {
   DEFAULT_ABOUT_BIO_EN,
   DEFAULT_ABOUT_BIO_ID,
@@ -14,6 +14,14 @@ import {
   createDefaultBannerRotatorConfig,
   normalizeBannerRotatorConfig,
 } from './bannerRotator';
+import {
+  createDefaultManualAdsConfig,
+  normalizeManualAdsConfig,
+} from './adsense';
+import {
+  createDefaultCustomSnippetsConfig,
+  normalizeCustomSnippetsConfig,
+} from './customSnippets';
 import { isValidHeroFont, isValidHeroStyle, normalizeHexColor } from './heroThemes';
 import {
   isValidLogoFont,
@@ -45,6 +53,7 @@ const DEFAULT_ADSENSE: AdSenseConfig = {
   contactNote: DEFAULT_CONTACT_NOTE_ID,
   customPrivacyExtra: '',
   lastUpdated: '2026-12-08',
+  manualAds: createDefaultManualAdsConfig(),
 };
 
 const DEFAULT_CONFIG: DevLogConfig = {
@@ -73,6 +82,7 @@ const DEFAULT_CONFIG: DevLogConfig = {
     heroAccentOverride: '',
     heroBgImageUrl: '',
     notesPerPage: 5,
+    articleTocLayout: 'sidebar-right',
     footerCopyright: 'Pak Proyek',
     footerWhatsapp: '+628986886061',
     frontpageOgImage: '',
@@ -82,6 +92,7 @@ const DEFAULT_CONFIG: DevLogConfig = {
     frontpageSeoDescription: '',
     frontpageSocialHook: '',
     bannerRotator: createDefaultBannerRotatorConfig(false),
+    customSnippets: createDefaultCustomSnippetsConfig(),
   },
   github: {
     owner: '',
@@ -111,6 +122,10 @@ function inferDefaultEmail(hostname: string): string {
     return 'redaksi@mindlog.example.com';
   }
   return `halo@${hostname.replace(/^www\./, '')}`;
+}
+
+export function isValidArticleTocLayout(value: unknown): value is ArticleTocLayoutMode {
+  return value === 'sidebar-right' || value === 'sidebar-left' || value === 'horizontal';
 }
 
 export function isDevPreviewEnvironment(): boolean {
@@ -218,6 +233,11 @@ export function getRuntimeConfig(): DevLogConfig {
       globalCfg.site?.notesPerPage ??
       DEFAULT_CONFIG.site.notesPerPage
   );
+  const rawTocLayout =
+    overrideCfg.site?.articleTocLayout ??
+    remoteCacheCfg.site?.articleTocLayout ??
+    globalCfg.site?.articleTocLayout ??
+    DEFAULT_CONFIG.site.articleTocLayout;
 
   const siteTitle =
     overrideCfg.site?.title ??
@@ -249,6 +269,11 @@ export function getRuntimeConfig(): DevLogConfig {
     ...(globalCfg.adsense || {}),
     ...(remoteCacheCfg.adsense || {}),
     ...(overrideCfg.adsense || {}),
+    manualAds: normalizeManualAdsConfig(
+      overrideCfg.adsense?.manualAds ??
+        remoteCacheCfg.adsense?.manualAds ??
+        globalCfg.adsense?.manualAds
+    ),
   };
 
   if (!mergedAdsense.contactEmail.trim()) {
@@ -360,6 +385,9 @@ export function getRuntimeConfig(): DevLogConfig {
       ),
       notesPerPage:
         Number.isFinite(rawPerPage) && rawPerPage >= 2 && rawPerPage <= 50 ? rawPerPage : 5,
+      articleTocLayout: isValidArticleTocLayout(rawTocLayout)
+        ? rawTocLayout
+        : DEFAULT_CONFIG.site.articleTocLayout,
       frontpageOgImage: String(
         overrideCfg.site?.frontpageOgImage ??
           remoteCacheCfg.site?.frontpageOgImage ??
@@ -401,6 +429,11 @@ export function getRuntimeConfig(): DevLogConfig {
           remoteCacheCfg.site?.bannerRotator ??
           globalCfg.site?.bannerRotator,
         isEn
+      ),
+      customSnippets: normalizeCustomSnippetsConfig(
+        overrideCfg.site?.customSnippets ??
+          remoteCacheCfg.site?.customSnippets ??
+          globalCfg.site?.customSnippets
       ),
     },
     github: {
@@ -581,6 +614,9 @@ export function exportConfigJsContent(cfg: DevLogConfig): string {
       heroAccentOverride: cfg.site.heroAccentOverride,
       heroBgImageUrl: cfg.site.heroBgImageUrl,
       notesPerPage: cfg.site.notesPerPage,
+      articleTocLayout: isValidArticleTocLayout(cfg.site.articleTocLayout)
+        ? cfg.site.articleTocLayout
+        : 'sidebar-right',
       footerCopyright: cfg.site.footerCopyright,
       footerWhatsapp: cfg.site.footerWhatsapp,
       ...(cfg.site.frontpageOgImage && !cfg.site.frontpageOgImage.startsWith('data:')
@@ -598,6 +634,12 @@ export function exportConfigJsContent(cfg: DevLogConfig): string {
         ? { frontpageSocialHook: cfg.site.frontpageSocialHook }
         : {}),
       bannerRotator: cfg.site.bannerRotator,
+      ...(cfg.site.customSnippets &&
+      (cfg.site.customSnippets.enabled ||
+        cfg.site.customSnippets.headHtml.trim() ||
+        cfg.site.customSnippets.bodyHtml.trim())
+        ? { customSnippets: normalizeCustomSnippetsConfig(cfg.site.customSnippets) }
+        : {}),
     },
     github: cfg.github,
     d1: cfg.d1,

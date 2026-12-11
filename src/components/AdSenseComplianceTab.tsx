@@ -3,23 +3,40 @@ import {
   Check,
   CheckCircle2,
   CircleAlert,
+  Code2,
   Copy,
   Download,
   ExternalLink,
   FileCheck2,
   Globe,
+  Layers,
   RotateCcw,
+  ShieldCheck,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
   auditAdSenseReadiness,
+  buildAdSenseSlotSnippet,
   generateAdsTxt,
+  normalizeAdSlotId,
+  normalizeManualAdsConfig,
   normalizePublisherId,
+  parseAdSenseUnitSnippet,
 } from '../lib/adsense';
 import { DEFAULT_CONTACT_NOTE_EN, DEFAULT_CONTACT_NOTE_ID, isEnglishLang } from '../lib/i18n';
 import type { StorageAdapter } from '../lib/storage/adapter';
-import type { AdSenseConfig, AdminSession, DevLogConfig, Note } from '../types/note';
+import type {
+  AdSenseConfig,
+  AdSenseManualSlotConfig,
+  AdSenseManualSlotsConfig,
+  AdSenseSlotFormat,
+  AdminSession,
+  DevLogConfig,
+  Note,
+} from '../types/note';
 import type { LegalPageId } from './LegalPagesView';
+
+type ManualSlotKey = 'topArticle' | 'midArticle' | 'bottomArticle';
 
 interface AdSenseComplianceTabProps {
   config: DevLogConfig;
@@ -48,20 +65,32 @@ export function AdSenseComplianceTab({
   onSaveAdsenseConfig,
   onOpenLegalPage,
 }: AdSenseComplianceTabProps) {
-  const [form, setForm] = useState<AdSenseConfig>(config.adsense);
+  const [form, setForm] = useState<AdSenseConfig>(() => ({
+    ...config.adsense,
+    manualAds: normalizeManualAdsConfig(config.adsense.manualAds),
+  }));
   const [copiedAdsTxt, setCopiedAdsTxt] = useState(false);
+  const [copiedSlotKey, setCopiedSlotKey] = useState<ManualSlotKey | null>(null);
   const [syncingAdsTxt, setSyncingAdsTxt] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const en = isEnglishLang(config.site.language);
 
   useEffect(() => {
-    setForm(config.adsense);
+    setForm({
+      ...config.adsense,
+      manualAds: normalizeManualAdsConfig(config.adsense.manualAds),
+    });
   }, [config.adsense]);
 
+  const manualAds: AdSenseManualSlotsConfig = useMemo(
+    () => normalizeManualAdsConfig(form.manualAds),
+    [form.manualAds]
+  );
+
   const previewConfig: DevLogConfig = useMemo(
-    () => ({ ...config, adsense: form }),
-    [config, form]
+    () => ({ ...config, adsense: { ...form, manualAds } }),
+    [config, form, manualAds]
   );
 
   const auditItems = useMemo(
@@ -73,6 +102,59 @@ export function AdSenseComplianceTab({
   const parsedPub = useMemo(() => normalizePublisherId(form.publisherId), [form.publisherId]);
 
   const passedCount = auditItems.filter((i) => i.status === 'pass').length;
+
+  const updateManualAds = (updater: (prev: AdSenseManualSlotsConfig) => AdSenseManualSlotsConfig) => {
+    setForm((prev) => ({
+      ...prev,
+      manualAds: updater(normalizeManualAdsConfig(prev.manualAds)),
+    }));
+  };
+
+  const updateManualSlot = (
+    key: ManualSlotKey,
+    patch: Partial<AdSenseManualSlotConfig>
+  ) => {
+    updateManualAds((prev) => ({
+      ...prev,
+      [key]: {
+        ...prev[key],
+        ...patch,
+      },
+    }));
+  };
+
+  const handleSlotIdOrSnippetChange = (key: ManualSlotKey, rawValue: string) => {
+    const trimmed = rawValue.trim();
+    // Jika user menempelkan kode HTML <ins>...</ins> AdSense lengkap, ekstrak otomatis
+    if (trimmed.includes('<ins') || trimmed.includes('data-ad-slot') || trimmed.includes('pub-')) {
+      const parsed = parseAdSenseUnitSnippet(trimmed);
+      if (parsed.publisherId && !normalizePublisherId(form.publisherId)) {
+        setForm((prev) => ({ ...prev, publisherId: parsed.publisherId || prev.publisherId }));
+      }
+      if (parsed.slotId) {
+        updateManualSlot(key, {
+          slotId: parsed.slotId,
+          ...(parsed.format ? { format: parsed.format } : {}),
+        });
+        setFeedback({
+          type: 'ok',
+          text: en
+            ? `Smart Paste extracted Slot ID (${parsed.slotId})${parsed.format ? ` and detected "${parsed.format}" format` : ''}.`
+            : `Smart Paste berhasil mengekstrak Slot ID (${parsed.slotId})${parsed.format ? ` serta format "${parsed.format}"` : ''}.`,
+        });
+        return;
+      }
+    }
+
+    const digitsOnly = rawValue.replace(/\D/g, '').slice(0, 20);
+    updateManualSlot(key, { slotId: digitsOnly });
+  };
+
+  const handleCopySlotSnippet = async (key: ManualSlotKey, snippet: string) => {
+    await navigator.clipboard.writeText(snippet);
+    setCopiedSlotKey(key);
+    setTimeout(() => setCopiedSlotKey((cur) => (cur === key ? null : cur)), 2000);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -88,9 +170,35 @@ export function AdSenseComplianceTab({
       return;
     }
 
+    const normalizedManual = normalizeManualAdsConfig(form.manualAds);
+    const slotKeys: ManualSlotKey[] = ['topArticle', 'midArticle', 'bottomArticle'];
+    for (const key of slotKeys) {
+      const s = normalizedManual[key];
+      const hasRawSlotInput = Boolean((form.manualAds?.[key]?.slotId || '').trim());
+      if (hasRawSlotInput && !normalizeAdSlotId(form.manualAds?.[key]?.slotId || '')) {
+        setFeedback({
+          type: 'err',
+          text: en
+            ? `Invalid Slot ID for "${key}". Use 6–20 numeric digits from your AdSense ad unit.`
+            : `Format Slot ID untuk "${key}" tidak valid. Gunakan 6–20 digit angka dari unit iklan AdSense Anda.`,
+        });
+        return;
+      }
+      if (normalizedManual.enabled && normalizedManual.approvedByAdsense && s.enabled && !s.slotId && !s.customHtml?.trim()) {
+        setFeedback({
+          type: 'err',
+          text: en
+            ? `Slot "${key}" is turned ON, so enter its numeric AdSense Slot ID or custom HTML override (or turn it OFF).`
+            : `Slot "${key}" diaktifkan, jadi isi Slot ID angka dari AdSense atau custom HTML override (atau matikan slot tersebut).`,
+        });
+        return;
+      }
+    }
+
     onSaveAdsenseConfig({
       ...form,
       publisherId: parsedPub ? parsedPub.caPub : form.publisherId.trim(),
+      manualAds: normalizedManual,
     });
     const isD1 = config.storageMode === 'd1' && Boolean(config.d1.workerUrl.trim());
     setFeedback({
@@ -98,14 +206,14 @@ export function AdSenseComplianceTab({
       text: isD1
         ? session.d1Token
           ? en
-            ? 'AdSense compliance & legal page details saved and synced directly to Cloudflare D1 (no public/config.js commit needed).'
-            : 'Data kepatuhan AdSense & halaman legal berhasil disimpan dan disinkronkan langsung ke database Cloudflare D1 (tidak perlu update public/config.js).'
+            ? 'AdSense compliance, manual ad slots, & legal page details saved and synced directly to Cloudflare D1 (no public/config.js commit needed).'
+            : 'Data kepatuhan AdSense, slot iklan manual, & halaman legal berhasil disimpan dan disinkronkan langsung ke database Cloudflare D1 (tidak perlu update public/config.js).'
           : en
-          ? 'AdSense compliance & legal details saved in this browser. Sign in with Worker ADMIN_SECRET on your deployed site to sync automatically to Cloudflare D1.'
-          : 'Data kepatuhan AdSense disimpan di browser. Login dengan Secret Worker ADMIN_SECRET agar tersinkron otomatis ke database Cloudflare D1.'
+          ? 'AdSense compliance & manual ad settings saved in this browser. Sign in with Worker ADMIN_SECRET on your deployed site to sync automatically to Cloudflare D1.'
+          : 'Data kepatuhan AdSense & slot iklan manual disimpan di browser. Login dengan Secret Worker ADMIN_SECRET agar tersinkron otomatis ke database Cloudflare D1.'
         : en
-        ? 'AdSense compliance & legal page details saved. Copy public/config.js or sign in with GitHub PAT to commit permanently.'
-        : 'Data kepatuhan AdSense & halaman legal berhasil disimpan. Jangan lupa salin config.js atau login GitHub PAT untuk deploy permanen.',
+        ? 'AdSense compliance, manual ad slots, & legal page details saved. Copy public/config.js or sign in with GitHub PAT to commit permanently.'
+        : 'Data kepatuhan AdSense, slot iklan manual, & halaman legal berhasil disimpan. Jangan lupa salin config.js atau login GitHub PAT untuk deploy permanen.',
     });
   };
 
@@ -478,6 +586,302 @@ export function AdSenseComplianceTab({
               )}
             </span>
           </label>
+        </div>
+
+        {/* Strategic Manual AdSense Slots inside Article Body (Default OFF) */}
+        <div className="pt-5 border-t border-sky-200/80 dark:border-sky-800/50 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <Layers className="w-4 h-4 ml-accent-text" />
+                <h4 className="text-sm font-display font-bold text-slate-900 dark:text-white">
+                  {en
+                    ? 'Manual In-Article AdSense Slots (Strategic Placements)'
+                    : 'Slot Iklan AdSense Manual Strategis di Body Artikel'}
+                </h4>
+              </div>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
+                {en
+                  ? 'All slots default to OFF and automatically stay disabled until your global Publisher ID is valid and your site is approved by an AdSense reviewer.'
+                  : 'Semua slot default-nya OFF dan otomatis tetap nonaktif bila Publisher ID global belum valid atau situs belum disetujui reviewer AdSense.'}
+              </p>
+            </div>
+
+            {(() => {
+              const activeCount = (['topArticle', 'midArticle', 'bottomArticle'] as const).filter(
+                (k) => manualAds[k].enabled && Boolean(manualAds[k].slotId || manualAds[k].customHtml?.trim())
+              ).length;
+              const lockedByPub = !parsedPub;
+              const lockedByApproval = parsedPub && !manualAds.approvedByAdsense;
+              const masterOff = parsedPub && manualAds.approvedByAdsense && !manualAds.enabled;
+
+              return (
+                <span
+                  className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-1 rounded-lg border ${
+                    lockedByPub || lockedByApproval
+                      ? 'border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
+                      : masterOff || activeCount === 0
+                      ? 'border-slate-300 dark:border-slate-700 bg-white/80 dark:bg-slate-900 text-slate-600 dark:text-slate-300'
+                      : 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300'
+                  }`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  {lockedByPub
+                    ? en
+                      ? 'Locked: Invalid Global Publisher ID (OFF)'
+                      : 'Terkunci: Publisher ID Belum Valid (OFF)'
+                    : lockedByApproval
+                    ? en
+                      ? 'Locked: Awaiting AdSense Approval (OFF)'
+                      : 'Terkunci: Belum Disetujui AdSense (OFF)'
+                    : masterOff
+                    ? en
+                      ? 'Master Switch: OFF'
+                      : 'Saklar Utama: OFF'
+                    : en
+                    ? `Active: ${activeCount}/3 slots`
+                    : `Aktif: ${activeCount}/3 slot`}
+                </span>
+              );
+            })()}
+          </div>
+
+          <div className="rounded-lg border border-slate-200/90 dark:border-slate-800 bg-white/85 dark:bg-slate-950/70 p-4 space-y-3">
+            <label className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={manualAds.approvedByAdsense}
+                onChange={(e) =>
+                  updateManualAds((prev) => ({
+                    ...prev,
+                    approvedByAdsense: e.target.checked,
+                  }))
+                }
+                className="mt-0.5 rounded border-slate-300"
+              />
+              <span>
+                {en ? (
+                  <>
+                    <strong>Confirm site &amp; account approved by Google AdSense reviewer</strong>{' '}
+                    (keep unchecked during AdSense review so manual ad slots remain OFF and do not trigger blank boxes).
+                  </>
+                ) : (
+                  <>
+                    <strong>Konfirmasi situs &amp; akun sudah disetujui reviewer Google AdSense</strong>{' '}
+                    (biarkan tidak dicentang selama masa peninjauan AdSense agar slot manual tetap OFF dan tidak menampilkan kotak kosong).
+                  </>
+                )}
+              </span>
+            </label>
+
+            <label className="flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={manualAds.enabled}
+                onChange={(e) =>
+                  updateManualAds((prev) => ({
+                    ...prev,
+                    enabled: e.target.checked,
+                  }))
+                }
+                className="mt-0.5 rounded border-slate-300"
+              />
+              <span>
+                {en ? (
+                  <>
+                    <strong>Enable manual article ad slots</strong> on published notes (never shown on Drafts, Legal pages, or Editor Room).
+                  </>
+                ) : (
+                  <>
+                    <strong>Aktifkan slot iklan manual artikel</strong> pada catatan Published (tidak pernah tampil di Draft, halaman Legal, atau Editor Room).
+                  </>
+                )}
+              </span>
+            </label>
+
+            <p className="text-[11px] text-slate-600 dark:text-slate-400 pt-2 border-t border-slate-200/70 dark:border-slate-800 leading-relaxed">
+              {en ? (
+                <>
+                  <strong>TOC &amp; Ad Viewability Sync:</strong> Current Table of Contents layout is{' '}
+                  <code className="font-mono font-semibold">{config.site.articleTocLayout || 'sidebar-right'}</code>{' '}
+                  (configurable in Menu <strong>5. Hero &amp; Footer</strong>). Sticky sidebar &amp; horizontal multi-column modes ensure{' '}
+                  <code className="font-mono">topArticle</code> always touches Paragraph 1 directly for peak viewability.
+                </>
+              ) : (
+                <>
+                  <strong>Sinkronisasi TOC &amp; Visibilitas Iklan:</strong> Mode Daftar Isi saat ini{' '}
+                  <code className="font-mono font-semibold">{config.site.articleTocLayout || 'sidebar-right'}</code>{' '}
+                  (dapat diubah di Menu <strong>5. Hero Beranda &amp; Footer → 5G-3</strong>). Mode sidebar sticky &amp; horizontal memastikan slot{' '}
+                  <code className="font-mono">topArticle</code> langsung menyentuh Paragraf 1 tanpa tertumpuk kotak TOC.
+                </>
+              )}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4">
+            {(
+              [
+                {
+                  key: 'topArticle' as const,
+                  title: en ? '1. Top of Article (Below Header)' : '1. Awal Artikel (Di Bawah Header)',
+                  idealHint: en
+                    ? 'Recommended format: Display Responsive (high above-the-fold visibility without shifting title).'
+                    : 'Format ideal: Display Responsive (visibilitas tinggi di atas lipatan tanpa menggeser judul).',
+                },
+                {
+                  key: 'midArticle' as const,
+                  title: en ? '2. Mid-Article (Between Body Paragraphs)' : '2. Tengah Artikel (Di Antara Paragraf Isi)',
+                  idealHint: en
+                    ? 'Recommended format: In-Article Native / Fluid (auto-skipped on short posts < 4 blocks or < 120 words; never splits headings).'
+                    : 'Format ideal: In-Article Native / Fluid (otomatis dilewati pada artikel pendek < 4 blok / < 120 kata; tidak memotong heading).',
+                },
+                {
+                  key: 'bottomArticle' as const,
+                  title: en ? '3. Bottom of Article (Before Share Bar)' : '3. Akhir Artikel (Sebelum Share Bar)',
+                  idealHint: en
+                    ? 'Recommended format: Display Responsive or Multiplex (captures high intent after reading).'
+                    : 'Format ideal: Display Responsive atau Multiplex (menangkap perhatian pembaca setelah selesai membaca).',
+                },
+              ] as const
+            ).map((meta) => {
+              const slot = manualAds[meta.key];
+              const autoSnippet = buildAdSenseSlotSnippet(form.publisherId, slot);
+
+              return (
+                <div
+                  key={meta.key}
+                  className="rounded-lg border border-slate-200/90 dark:border-slate-800 bg-white/90 dark:bg-slate-950/75 p-4 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h5 className="text-xs font-bold text-slate-900 dark:text-white">
+                        {meta.title}
+                      </h5>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        {meta.idealHint}
+                      </p>
+                    </div>
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer text-slate-800 dark:text-slate-200">
+                      <input
+                        type="checkbox"
+                        checked={slot.enabled}
+                        onChange={(e) =>
+                          updateManualSlot(meta.key, { enabled: e.target.checked })
+                        }
+                        className="rounded border-slate-300"
+                      />
+                      <span>{slot.enabled ? (en ? 'Slot ON' : 'Slot ON') : (en ? 'Slot OFF' : 'Slot OFF')}</span>
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold mb-1 text-slate-700 dark:text-slate-300">
+                        {en
+                          ? 'AdSense Slot ID (or paste full <ins> snippet)'
+                          : 'Slot ID AdSense (atau tempel kode <ins> lengkap)'}
+                      </label>
+                      <input
+                        type="text"
+                        value={slot.slotId}
+                        onChange={(e) => handleSlotIdOrSnippetChange(meta.key, e.target.value)}
+                        placeholder="1234567890"
+                        className="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold mb-1 text-slate-700 dark:text-slate-300">
+                        {en ? 'AdSense Unit Format' : 'Format Unit AdSense'}
+                      </label>
+                      <select
+                        value={slot.format}
+                        onChange={(e) =>
+                          updateManualSlot(meta.key, {
+                            format: e.target.value as AdSenseSlotFormat,
+                          })
+                        }
+                        className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      >
+                        <option value="display-responsive">
+                          {en
+                            ? 'Display Responsive (auto / full-width)'
+                            : 'Display Responsive (auto / full-width)'}
+                        </option>
+                        <option value="in-article">
+                          {en
+                            ? 'In-Article Native (fluid / in-article)'
+                            : 'In-Article Native (fluid / in-article)'}
+                        </option>
+                        <option value="multiplex">
+                          {en
+                            ? 'Multiplex Grid (autorelaxed)'
+                            : 'Multiplex Grid (autorelaxed)'}
+                        </option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <details className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 p-2.5">
+                    <summary className="cursor-pointer select-none flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Code2 className="w-3.5 h-3.5 ml-accent-text" />
+                        {en
+                          ? 'Auto-filled AdSense JS/HTML Snippet & Custom Override'
+                          : 'Preview Kode JS/HTML AdSense Otomatis & Override Kustom'}
+                      </span>
+                    </summary>
+                    <div className="mt-2.5 space-y-2.5">
+                      <div className="relative">
+                        <pre className="p-2.5 text-[11px] font-mono rounded-md bg-slate-900 text-slate-100 overflow-x-auto leading-relaxed">
+                          {autoSnippet}
+                        </pre>
+                        <button
+                          type="button"
+                          onClick={() => handleCopySlotSnippet(meta.key, autoSnippet)}
+                          className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        >
+                          {copiedSlotKey === meta.key ? (
+                            <Check className="w-3 h-3 text-emerald-600" />
+                          ) : (
+                            <Copy className="w-3 h-3" />
+                          )}
+                          <span>
+                            {copiedSlotKey === meta.key
+                              ? en
+                                ? 'Copied'
+                                : 'Tersalin'
+                              : en
+                              ? 'Copy Auto-Filled Code'
+                              : 'Salin Kode Otomatis'}
+                          </span>
+                        </button>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold mb-1 text-slate-600 dark:text-slate-400">
+                          {en
+                            ? 'Optional Custom Unit HTML/JS Override (leave blank to use auto-filled unit above)'
+                            : 'Override HTML/JS Khusus Unit Ini (opsional; kosongkan untuk memakai kode otomatis di atas)'}
+                        </label>
+                        <textarea
+                          rows={3}
+                          value={slot.customHtml || ''}
+                          onChange={(e) =>
+                            updateManualSlot(meta.key, {
+                              customHtml: e.target.value.slice(0, 4000),
+                            })
+                          }
+                          placeholder="<ins class=&quot;adsbygoogle&quot; ...></ins><script>(adsbygoogle = window.adsbygoogle || []).push({});</script>"
+                          className="w-full p-2.5 text-[11px] font-mono rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                      </div>
+                    </div>
+                  </details>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         <div className="flex justify-end">

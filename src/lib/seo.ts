@@ -1,7 +1,7 @@
 import type { DevLogConfig, Note } from '../types/note';
 import { computeFrontpageCoverSignature } from './frontpageCoverManager';
 import { getOgLocale, getShortLangCode, isEnglishLang, normalizeSiteLanguage } from './i18n';
-import { extractNoteThumbnail } from './markdown';
+import { extractNoteThumbnail, extractPublicTocItemsFromNote } from './markdown';
 import { buildArticleSocialCopy, buildFrontpageSocialCopy } from './socialSeoCopy';
 
 function setMetaTag(selector: string, attrName: 'name' | 'property', attrValue: string, content: string) {
@@ -457,49 +457,83 @@ export function applyAutoSeo(
 
   if (note) {
     const thumb = resolveAbsoluteImageUrl(extractNoteThumbnail(note), baseUrl, d1WorkerUrl);
+    const tocItems = extractPublicTocItemsFromNote(note.contentMd);
+    const headingItems = tocItems.filter((item) => !item.isQuote);
+    const primaryH2Sections = headingItems.filter((item) => item.level === 0);
+    const articleSections = (primaryH2Sections.length > 0 ? primaryH2Sections : headingItems)
+      .slice(0, 10)
+      .map((item) => item.text);
+
+    const webPageParts = tocItems.slice(0, 25).map((item) => ({
+      '@type': 'WebPageElement',
+      name: item.text,
+      url: `${canonicalUrl}#${item.id}`,
+    }));
+
+    const graphNodes: Record<string, unknown>[] = [
+      {
+        '@type': 'TechArticle',
+        '@id': `${canonicalUrl}#article`,
+        headline: note.title,
+        description,
+        url: canonicalUrl,
+        mainEntityOfPage: {
+          '@type': 'WebPage',
+          '@id': canonicalUrl,
+          ...(webPageParts.length > 0 ? { hasPart: webPageParts } : {}),
+        },
+        datePublished: note.createdAt,
+        dateModified: note.updatedAt,
+        inLanguage: resolvedLang,
+        author: {
+          '@type': 'Person',
+          name: note.author || siteAuthor,
+        },
+        publisher: publisherObj,
+        keywords: note.tags.join(', '),
+        ...(articleSections.length > 0 ? { articleSection: articleSections } : {}),
+        ...(thumb ? { image: thumb } : {}),
+        isAccessibleForFree: true,
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: en ? 'Home' : 'Beranda',
+            item: homeUrl,
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: note.title,
+            item: canonicalUrl,
+          },
+        ],
+      },
+    ];
+
+    if (tocItems.length > 0) {
+      graphNodes.push({
+        '@type': 'ItemList',
+        '@id': `${canonicalUrl}#toc`,
+        name: en ? 'Page Contents' : 'Isi Artikel',
+        url: canonicalUrl,
+        itemListOrder: 'https://schema.org/ItemListOrderAscending',
+        numberOfItems: tocItems.length,
+        itemListElement: tocItems.map((item, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          name: item.text,
+          url: `${canonicalUrl}#${item.id}`,
+        })),
+      });
+    }
+
     jsonLd = {
       '@context': 'https://schema.org',
-      '@graph': [
-        {
-          '@type': 'TechArticle',
-          '@id': `${canonicalUrl}#article`,
-          headline: note.title,
-          description,
-          url: canonicalUrl,
-          mainEntityOfPage: {
-            '@type': 'WebPage',
-            '@id': canonicalUrl,
-          },
-          datePublished: note.createdAt,
-          dateModified: note.updatedAt,
-          inLanguage: resolvedLang,
-          author: {
-            '@type': 'Person',
-            name: note.author || siteAuthor,
-          },
-          publisher: publisherObj,
-          keywords: note.tags.join(', '),
-          ...(thumb ? { image: thumb } : {}),
-          isAccessibleForFree: true,
-        },
-        {
-          '@type': 'BreadcrumbList',
-          itemListElement: [
-            {
-              '@type': 'ListItem',
-              position: 1,
-              name: en ? 'Home' : 'Beranda',
-              item: homeUrl,
-            },
-            {
-              '@type': 'ListItem',
-              position: 2,
-              name: note.title,
-              item: canonicalUrl,
-            },
-          ],
-        },
-      ],
+      '@graph': graphNodes,
     };
   } else if (options.view === 'home' || !options.view) {
     const allFrontpageItems = [

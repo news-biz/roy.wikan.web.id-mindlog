@@ -21,6 +21,7 @@ import {
   isDevPreviewEnvironment,
   syncWorkspaceConfigJs,
 } from './lib/config';
+import { syncCustomSnippets } from './lib/customSnippets';
 import { isEnglishLang } from './lib/i18n';
 import { applyPaletteToDocument, applyThemeBackgroundMode } from './lib/palettes';
 import {
@@ -433,6 +434,7 @@ export default function App() {
     const isPublicIndexablePage =
       activeRoute !== 'admin' && !(activeRoute === 'note' && currentNote?.status === 'draft');
     syncAdSenseHeadTags(config, isPublicIndexablePage);
+    syncCustomSnippets(config, activeRoute === 'admin');
   }, [config, activeRoute, currentNote, publishedNotes]);
 
   // Rekam view saat membuka catatan
@@ -608,6 +610,7 @@ export default function App() {
               note={currentNote}
               allPublishedNotes={publishedNotes}
               isAuthenticated={session.authenticated}
+              isDark={isDark}
               onBack={() => navigateUrl('home')}
               onOpenNote={(slug) => navigateUrl('note', slug)}
               onSelectTag={(tag) => navigateUrl('home', null, tag)}

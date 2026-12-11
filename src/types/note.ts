@@ -182,6 +182,30 @@ export type ThemePaletteId =
   | 'final-frontier'
   | 'dance-of-death';
 
+export interface CustomSnippetsConfig {
+  enabled: boolean;
+  publicOnly: boolean;
+  headHtml: string;
+  bodyHtml: string;
+}
+
+export type AdSenseSlotFormat = 'display-responsive' | 'in-article' | 'multiplex';
+
+export interface AdSenseManualSlotConfig {
+  enabled: boolean;
+  slotId: string;
+  format: AdSenseSlotFormat;
+  customHtml?: string;
+}
+
+export interface AdSenseManualSlotsConfig {
+  enabled: boolean;
+  approvedByAdsense: boolean;
+  topArticle: AdSenseManualSlotConfig;
+  midArticle: AdSenseManualSlotConfig;
+  bottomArticle: AdSenseManualSlotConfig;
+}
+
 export interface AdSenseConfig {
   publisherId: string; // Format: ca-pub-XXXXXXXXXXXXXXXX atau pub-XXXXXXXXXXXXXXXX
   enableVerificationScript: boolean;
@@ -194,7 +218,10 @@ export interface AdSenseConfig {
   contactNote: string;
   customPrivacyExtra: string;
   lastUpdated: string;
+  manualAds?: AdSenseManualSlotsConfig;
 }
+
+export type ArticleTocLayoutMode = 'sidebar-right' | 'sidebar-left' | 'horizontal';
 
 export interface DevLogConfig {
   storageMode: StorageMode;
@@ -222,6 +249,7 @@ export interface DevLogConfig {
     heroAccentOverride: string;
     heroBgImageUrl: string;
     notesPerPage: number;
+    articleTocLayout?: ArticleTocLayoutMode;
     footerCopyright: string;
     footerWhatsapp: string;
     frontpageOgImage?: string;
@@ -231,6 +259,7 @@ export interface DevLogConfig {
     frontpageSeoDescription?: string;
     frontpageSocialHook?: string;
     bannerRotator: BannerRotatorConfig;
+    customSnippets?: CustomSnippetsConfig;
   };
   github: {
     owner: string;

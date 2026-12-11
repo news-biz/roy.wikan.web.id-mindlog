@@ -63,6 +63,106 @@ function clampSentence(text, maxLen) {
   return `${cut.replace(/[.,;:!?\-"'“”‘’]+$/, '')}…`;
 }
 
+function slugifyTocTitle(title) {
+  const cleaned = String(title || '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  if (cleaned.length <= 80) return cleaned;
+  const sliced = cleaned.slice(0, 80);
+  const lastHyphen = sliced.lastIndexOf('-');
+  return (lastHyphen >= 40 ? sliced.slice(0, lastHyphen) : sliced).replace(/-+$/g, '');
+}
+
+function clampTocTitleRtrim(raw, maxLen) {
+  const clean = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  if (clean.length <= maxLen) return clean;
+  const limit = Math.max(16, maxLen - 1);
+  const sliced = clean.slice(0, limit).trimEnd();
+  const lastSpace = sliced.lastIndexOf(' ');
+  const wordBounded = lastSpace >= Math.floor(limit * 0.45) ? sliced.slice(0, lastSpace) : sliced;
+  const rtrimmed = wordBounded.replace(/[\s.,;:!?/\\\-–—([{"'`‘“]+$/u, '').trimEnd();
+  return `${rtrimmed || sliced.trimEnd()}…`;
+}
+
+function cleanInlineMdForToc(raw) {
+  return String(raw || '')
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[*_~]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractPublicTocItemsForSeo(contentMd) {
+  const publicMd = stripLockedMarkdown(contentMd).replace(/\r\n/g, '\n');
+  if (!publicMd) return [];
+  const lines = publicMd.split('\n');
+  const usedIds = new Set();
+  const items = [];
+  let inCodeFence = false;
+  let quoteBuf = [];
+
+  const flushQuote = () => {
+    if (quoteBuf.length === 0) return;
+    const rawText = cleanInlineMdForToc(quoteBuf.join(' '));
+    quoteBuf = [];
+    if (!rawText) return;
+    const text = clampTocTitleRtrim(rawText, 64);
+    if (!text) return;
+    const slugged = slugifyTocTitle(rawText.split(/\s+/).slice(0, 7).join(' '));
+    const baseId = slugged ? `quote-${slugged}` : `quote-${items.length + 1}`;
+    let uniqueId = baseId;
+    let suffix = 2;
+    while (usedIds.has(uniqueId)) {
+      uniqueId = `${baseId}-${suffix++}`;
+    }
+    usedIds.add(uniqueId);
+    items.push({ id: uniqueId, text, level: 0, isQuote: true });
+  };
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (/^(?:```|~~~)/.test(trimmed)) {
+      flushQuote();
+      inCodeFence = !inCodeFence;
+      continue;
+    }
+    if (inCodeFence) continue;
+    if (trimmed.startsWith('>')) {
+      const qContent = trimmed.replace(/^>\s?/, '').trim();
+      if (qContent) quoteBuf.push(qContent);
+      continue;
+    }
+    flushQuote();
+
+    const hMatch = trimmed.match(/^(#{2,6})\s+(.+?)\s*#*$/);
+    if (hMatch) {
+      const hLevel = Math.max(0, Math.min(4, hMatch[1].length - 2));
+      const rawText = cleanInlineMdForToc(hMatch[2]);
+      if (!rawText) continue;
+      const text = clampTocTitleRtrim(rawText, 72);
+      if (!text) continue;
+      const baseId = slugifyTocTitle(rawText) || `section-${items.length + 1}`;
+      let uniqueId = baseId;
+      let suffix = 2;
+      while (usedIds.has(uniqueId)) {
+        uniqueId = `${baseId}-${suffix++}`;
+      }
+      usedIds.add(uniqueId);
+      items.push({ id: uniqueId, text, level: hLevel, isQuote: false });
+    }
+  }
+  flushQuote();
+  return items;
+}
+
 function markdownToSnippet(md, maxLen = 190) {
   const plain = stripLockedMarkdown(md)
     .replace(/```[\s\S]*?```/g, ' ')
@@ -295,47 +395,86 @@ function buildPageJsonLd(meta, baseUrl, publishedNotes) {
   const homeUrl = baseUrl ? `${baseUrl}/` : '/';
 
   if (meta.kind === 'note') {
+    const tocItems = Array.isArray(meta.tocItems) ? meta.tocItems : [];
+    const headingItems = tocItems.filter((item) => !item.isQuote);
+    const primaryH2Sections = headingItems.filter((item) => item.level === 0);
+    const articleSections = (primaryH2Sections.length > 0 ? primaryH2Sections : headingItems)
+      .slice(0, 10)
+      .map((item) => item.text);
+    const canonical = meta.canonicalUrl || '/';
+    const webPageParts = tocItems.slice(0, 25).map((item) => ({
+      '@type': 'WebPageElement',
+      name: item.text,
+      url: `${canonical}#${item.id}`,
+    }));
+
+    const graphNodes = [
+      {
+        '@type': 'TechArticle',
+        '@id': `${canonical}#article`,
+        headline: meta.ogTitle || meta.title,
+        description: meta.description,
+        author: {
+          '@type': 'Person',
+          name: meta.author || siteName,
+        },
+        publisher: {
+          '@type': 'Organization',
+          name: siteName,
+        },
+        datePublished: meta.publishedTime || meta.modifiedTime || undefined,
+        dateModified: meta.modifiedTime || meta.updatedTime || undefined,
+        mainEntityOfPage: {
+          '@type': 'WebPage',
+          '@id': canonical,
+          ...(webPageParts.length > 0 ? { hasPart: webPageParts } : {}),
+        },
+        url: canonical,
+        inLanguage: inLang,
+        ...(Array.isArray(meta.tags) && meta.tags.length > 0 ? { keywords: meta.tags.join(', ') } : {}),
+        ...(articleSections.length > 0 ? { articleSection: articleSections } : {}),
+        ...(meta.ogImage ? { image: meta.ogImage } : {}),
+        isAccessibleForFree: true,
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: en ? 'Home' : 'Beranda',
+            item: homeUrl,
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: meta.ogTitle || meta.title,
+            item: canonical,
+          },
+        ],
+      },
+    ];
+
+    if (tocItems.length > 0) {
+      graphNodes.push({
+        '@type': 'ItemList',
+        '@id': `${canonical}#toc`,
+        name: en ? 'Page Contents' : 'Isi Artikel',
+        url: canonical,
+        itemListOrder: 'https://schema.org/ItemListOrderAscending',
+        numberOfItems: tocItems.length,
+        itemListElement: tocItems.map((item, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          name: item.text,
+          url: `${canonical}#${item.id}`,
+        })),
+      });
+    }
+
     return {
       '@context': 'https://schema.org',
-      '@graph': [
-        {
-          '@type': 'TechArticle',
-          headline: meta.ogTitle || meta.title,
-          description: meta.description,
-          author: {
-            '@type': 'Person',
-            name: meta.author || siteName,
-          },
-          publisher: {
-            '@type': 'Organization',
-            name: siteName,
-          },
-          datePublished: meta.publishedTime || meta.modifiedTime || undefined,
-          dateModified: meta.modifiedTime || meta.updatedTime || undefined,
-          mainEntityOfPage: meta.canonicalUrl,
-          url: meta.canonicalUrl,
-          inLanguage: inLang,
-          ...(Array.isArray(meta.tags) && meta.tags.length > 0 ? { keywords: meta.tags.join(', ') } : {}),
-          ...(meta.ogImage ? { image: meta.ogImage } : {}),
-        },
-        {
-          '@type': 'BreadcrumbList',
-          itemListElement: [
-            {
-              '@type': 'ListItem',
-              position: 1,
-              name: en ? 'Home' : 'Beranda',
-              item: homeUrl,
-            },
-            {
-              '@type': 'ListItem',
-              position: 2,
-              name: meta.ogTitle || meta.title,
-              item: meta.canonicalUrl,
-            },
-          ],
-        },
-      ],
+      '@graph': graphNodes,
     };
   }
 
@@ -425,7 +564,18 @@ function removeMetaTag(html, attrName, attrVal) {
   return html.replace(re, '');
 }
 
-function applySeoToHtml(templateHtml, meta, jsonLdObj) {
+function computeSnippetSignature(raw) {
+  const clean = String(raw || '').trim();
+  if (!clean) return '';
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < clean.length; i++) {
+    hash ^= clean.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+function applySeoToHtml(templateHtml, meta, jsonLdObj, customSnippets = null) {
   let out = templateHtml;
   out = out.replace(/<html([^>]*)lang="[^"]*"/i, `<html$1lang="${escapeHtmlAttr(meta.shortLang || 'id')}"`);
   out = out.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtmlText(meta.title)}</title>`);
@@ -521,6 +671,27 @@ function applySeoToHtml(templateHtml, meta, jsonLdObj) {
 
     if (extraArticleMeta) {
       out = out.replace('</head>', `    ${extraArticleMeta}\n  </head>`);
+    }
+  }
+
+  if (customSnippets && customSnippets.enabled) {
+    const headHtml = String(customSnippets.headHtml || '').trim();
+    const bodyHtml = String(customSnippets.bodyHtml || '').trim();
+    const headSig = computeSnippetSignature(headHtml);
+    const bodySig = computeSnippetSignature(bodyHtml);
+
+    if (headHtml && headSig) {
+      out = out.replace(
+        '</head>',
+        `    <meta name="mindlog-ssr-snippets-head" content="${headSig}" />\n    ${headHtml}\n  </head>`
+      );
+    }
+    if (bodyHtml && bodySig) {
+      out = out.replace(
+        '</head>',
+        `    <meta name="mindlog-ssr-snippets-body" content="${bodySig}" />\n  </head>`
+      );
+      out = out.replace('</body>', `    ${bodyHtml}\n  </body>`);
     }
   }
 
@@ -689,9 +860,17 @@ Sitemap: ${baseUrl}/sitemap.xml
     };
   }
 
+  const activeStaticSnippets =
+    site.customSnippets && site.customSnippets.enabled ? site.customSnippets : null;
+
   fs.writeFileSync(
     distIndexPath,
-    applySeoToHtml(templateHtml, homeMeta, buildPageJsonLd(homeMeta, baseUrl, localNotes)),
+    applySeoToHtml(
+      templateHtml,
+      homeMeta,
+      buildPageJsonLd(homeMeta, baseUrl, localNotes),
+      activeStaticSnippets
+    ),
     'utf8'
   );
 
@@ -763,7 +942,12 @@ Sitemap: ${baseUrl}/sitemap.xml
     };
     fs.writeFileSync(
       path.join(viewDir, 'index.html'),
-      applySeoToHtml(templateHtml, pageMeta, buildPageJsonLd(pageMeta, baseUrl, localNotes)),
+      applySeoToHtml(
+        templateHtml,
+        pageMeta,
+        buildPageJsonLd(pageMeta, baseUrl, localNotes),
+        activeStaticSnippets
+      ),
       'utf8'
     );
     prerenderCount++;
@@ -800,6 +984,7 @@ Sitemap: ${baseUrl}/sitemap.xml
       modifiedTime: note.updatedAt,
       updatedTime: note.updatedAt,
       tags: Array.isArray(note.tags) ? note.tags : [],
+      tocItems: extractPublicTocItemsForSeo(note.contentMd),
       locale,
       shortLang,
     };
@@ -808,7 +993,12 @@ Sitemap: ${baseUrl}/sitemap.xml
     fs.mkdirSync(noteDir, { recursive: true });
     fs.writeFileSync(
       path.join(noteDir, 'index.html'),
-      applySeoToHtml(templateHtml, noteMeta, buildPageJsonLd(noteMeta, baseUrl, localNotes)),
+      applySeoToHtml(
+        templateHtml,
+        noteMeta,
+        buildPageJsonLd(noteMeta, baseUrl, localNotes),
+        activeStaticSnippets
+      ),
       'utf8'
     );
     prerenderCount++;

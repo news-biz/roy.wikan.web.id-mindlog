@@ -454,6 +454,11 @@ function sanitizeSiteConfigPayload(raw, existing = {}) {
     const n = Number(srcSite.notesPerPage);
     site.notesPerPage = Number.isFinite(n) && n >= 2 && n <= 50 ? Math.round(n) : 5;
   }
+  if ('articleTocLayout' in srcSite) {
+    const rawLayout = srcSite.articleTocLayout;
+    site.articleTocLayout =
+      rawLayout === 'sidebar-left' || rawLayout === 'horizontal' ? rawLayout : 'sidebar-right';
+  }
   if ('footerCopyright' in srcSite) site.footerCopyright = str(srcSite.footerCopyright, 160);
   if ('footerWhatsapp' in srcSite) site.footerWhatsapp = str(srcSite.footerWhatsapp, 40);
   if ('frontpageOgImage' in srcSite) {
@@ -479,6 +484,15 @@ function sanitizeSiteConfigPayload(raw, existing = {}) {
     const cleanRotator = sanitizeBannerRotatorPayload(srcSite.bannerRotator);
     if (cleanRotator) site.bannerRotator = cleanRotator;
   }
+  if ('customSnippets' in srcSite && srcSite.customSnippets && typeof srcSite.customSnippets === 'object') {
+    const cs = srcSite.customSnippets;
+    site.customSnippets = {
+      enabled: Boolean(cs.enabled),
+      publicOnly: cs.publicOnly !== false,
+      headHtml: str(cs.headHtml, 16000),
+      bodyHtml: str(cs.bodyHtml, 16000),
+    };
+  }
 
   const adsense = { ...prevAdsense };
   if ('publisherId' in srcAdsense) adsense.publisherId = str(srcAdsense.publisherId, 64).trim();
@@ -498,6 +512,31 @@ function sanitizeSiteConfigPayload(raw, existing = {}) {
     adsense.customPrivacyExtra = str(srcAdsense.customPrivacyExtra, 4000);
   }
   if ('lastUpdated' in srcAdsense) adsense.lastUpdated = str(srcAdsense.lastUpdated, 32);
+  if ('manualAds' in srcAdsense && srcAdsense.manualAds && typeof srcAdsense.manualAds === 'object') {
+    const m = srcAdsense.manualAds;
+    const sanitizeSlot = (rawSlot, defaultFormat) => {
+      const s = rawSlot && typeof rawSlot === 'object' ? rawSlot : {};
+      const digits = String(s.slotId || '').replace(/\D/g, '');
+      const cleanSlotId = digits.length >= 6 && digits.length <= 20 ? digits : '';
+      const validFormat =
+        s.format === 'display-responsive' || s.format === 'in-article' || s.format === 'multiplex'
+          ? s.format
+          : defaultFormat;
+      return {
+        enabled: Boolean(s.enabled),
+        slotId: cleanSlotId,
+        format: validFormat,
+        customHtml: str(s.customHtml, 4000),
+      };
+    };
+    adsense.manualAds = {
+      enabled: Boolean(m.enabled),
+      approvedByAdsense: Boolean(m.approvedByAdsense),
+      topArticle: sanitizeSlot(m.topArticle, 'display-responsive'),
+      midArticle: sanitizeSlot(m.midArticle, 'in-article'),
+      bottomArticle: sanitizeSlot(m.bottomArticle, 'display-responsive'),
+    };
+  }
 
   return { site, adsense };
 }
@@ -550,6 +589,106 @@ function clampSentenceWorker(text, maxLen) {
   const lastSpace = sliced.lastIndexOf(' ');
   const cut = lastSpace > Math.floor(maxLen * 0.45) ? sliced.slice(0, lastSpace) : sliced;
   return `${cut.replace(/[.,;:!?\-"'“”‘’]+$/, '')}…`;
+}
+
+function slugifyTocTitleWorker(title) {
+  const cleaned = String(title || '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  if (cleaned.length <= 80) return cleaned;
+  const sliced = cleaned.slice(0, 80);
+  const lastHyphen = sliced.lastIndexOf('-');
+  return (lastHyphen >= 40 ? sliced.slice(0, lastHyphen) : sliced).replace(/-+$/g, '');
+}
+
+function clampTocTitleRtrimWorker(raw, maxLen) {
+  const clean = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  if (clean.length <= maxLen) return clean;
+  const limit = Math.max(16, maxLen - 1);
+  const sliced = clean.slice(0, limit).trimEnd();
+  const lastSpace = sliced.lastIndexOf(' ');
+  const wordBounded = lastSpace >= Math.floor(limit * 0.45) ? sliced.slice(0, lastSpace) : sliced;
+  const rtrimmed = wordBounded.replace(/[\s.,;:!?/\\\-–—([{"'`‘“]+$/u, '').trimEnd();
+  return `${rtrimmed || sliced.trimEnd()}…`;
+}
+
+function cleanInlineMdForTocWorker(raw) {
+  return String(raw || '')
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[*_~]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function extractPublicTocItemsForSeoWorker(contentMd) {
+  const publicMd = stripLockedForSeoWorker(contentMd).replace(/\r\n/g, '\n');
+  if (!publicMd) return [];
+  const lines = publicMd.split('\n');
+  const usedIds = new Set();
+  const items = [];
+  let inCodeFence = false;
+  let quoteBuf = [];
+
+  const flushQuote = () => {
+    if (quoteBuf.length === 0) return;
+    const rawText = cleanInlineMdForTocWorker(quoteBuf.join(' '));
+    quoteBuf = [];
+    if (!rawText) return;
+    const text = clampTocTitleRtrimWorker(rawText, 64);
+    if (!text) return;
+    const slugged = slugifyTocTitleWorker(rawText.split(/\s+/).slice(0, 7).join(' '));
+    const baseId = slugged ? `quote-${slugged}` : `quote-${items.length + 1}`;
+    let uniqueId = baseId;
+    let suffix = 2;
+    while (usedIds.has(uniqueId)) {
+      uniqueId = `${baseId}-${suffix++}`;
+    }
+    usedIds.add(uniqueId);
+    items.push({ id: uniqueId, text, level: 0, isQuote: true });
+  };
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (/^(?:```|~~~)/.test(trimmed)) {
+      flushQuote();
+      inCodeFence = !inCodeFence;
+      continue;
+    }
+    if (inCodeFence) continue;
+    if (trimmed.startsWith('>')) {
+      const qContent = trimmed.replace(/^>\s?/, '').trim();
+      if (qContent) quoteBuf.push(qContent);
+      continue;
+    }
+    flushQuote();
+
+    const hMatch = trimmed.match(/^(#{2,6})\s+(.+?)\s*#*$/);
+    if (hMatch) {
+      const hLevel = Math.max(0, Math.min(4, hMatch[1].length - 2));
+      const rawText = cleanInlineMdForTocWorker(hMatch[2]);
+      if (!rawText) continue;
+      const text = clampTocTitleRtrimWorker(rawText, 72);
+      if (!text) continue;
+      const baseId = slugifyTocTitleWorker(rawText) || `section-${items.length + 1}`;
+      let uniqueId = baseId;
+      let suffix = 2;
+      while (usedIds.has(uniqueId)) {
+        uniqueId = `${baseId}-${suffix++}`;
+      }
+      usedIds.add(uniqueId);
+      items.push({ id: uniqueId, text, level: hLevel, isQuote: false });
+    }
+  }
+  flushQuote();
+  return items;
 }
 
 function inferWorkerImageMimeType(urlOrFilename) {
@@ -1445,6 +1584,19 @@ export default {
       const latestUpdatedIso = publishedNotes[0]?.updatedAt || new Date().toISOString();
 
       const cleanPath = reqPath.replace(/\/+$/, '') || '/';
+      const isAdmin = cleanPath === '/admin';
+      const rawSnippets = site.customSnippets;
+      const customSnippetsForPage =
+        rawSnippets &&
+        rawSnippets.enabled &&
+        !(rawSnippets.publicOnly !== false && isAdmin)
+          ? {
+              enabled: true,
+              publicOnly: rawSnippets.publicOnly !== false,
+              headHtml: String(rawSnippets.headHtml || ''),
+              bodyHtml: String(rawSnippets.bodyHtml || ''),
+            }
+          : null;
       const noteMatch = cleanPath.match(/^\/note\/([^/?#]+)$/);
 
       if (noteMatch?.[1]) {
@@ -1513,8 +1665,10 @@ export default {
             modifiedTime: note.updatedAt,
             updatedTime: note.updatedAt,
             tags: Array.isArray(note.tags) ? note.tags : [],
+            tocItems: extractPublicTocItemsForSeoWorker(note.contentMd),
             locale,
             shortLang,
+            ...(customSnippetsForPage ? { customSnippets: customSnippetsForPage } : {}),
           },
           200,
           request,
@@ -1577,6 +1731,7 @@ export default {
             updatedTime: tagMatches[0]?.updatedAt || latestUpdatedIso,
             locale,
             shortLang,
+            ...(customSnippetsForPage ? { customSnippets: customSnippetsForPage } : {}),
           },
           200,
           request,
@@ -1640,7 +1795,6 @@ export default {
         },
       };
 
-      const isAdmin = cleanPath === '/admin';
       const customPage = staticPages[cleanPath];
       const canonicalUrl = cleanPath === '/' ? `${baseUrl}/` : `${baseUrl}${cleanPath}`;
 
@@ -1665,6 +1819,7 @@ export default {
           updatedTime: latestUpdatedIso,
           locale,
           shortLang,
+          ...(customSnippetsForPage ? { customSnippets: customSnippetsForPage } : {}),
         },
         200,
         request,
