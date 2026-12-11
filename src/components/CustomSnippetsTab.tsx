@@ -165,12 +165,14 @@ export function CustomSnippetsTab({
       {/* Intro & Security Notice */}
       <section className="rounded-xl border border-fuchsia-200/90 dark:border-fuchsia-800/60 bg-fuchsia-50/80 dark:bg-fuchsia-950/25 px-5 py-4 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <Code2 className="w-5 h-5 text-fuchsia-600 dark:text-fuchsia-400 shrink-0" />
-            <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-fuchsia-600 text-white dark:bg-fuchsia-400 dark:text-slate-950 shadow-xs shrink-0">
+              <Code2 className="w-4 h-4" />
+            </span>
+            <h3 className="text-lg sm:text-xl font-display font-extrabold tracking-tight text-fuchsia-950 dark:text-fuchsia-50 leading-snug">
               {en
-                ? '10. Custom Scripts & HTML Snippets (<head> / <body>)'
-                : '10. Custom Script JS & Snippet HTML (<head> / <body>)'}
+                ? '8. Custom Scripts & HTML Snippets (<head> / <body>)'
+                : '8. Custom Script JS & Snippet HTML (<head> / <body>)'}
             </h3>
           </div>
           <span

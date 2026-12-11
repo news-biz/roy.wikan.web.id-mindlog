@@ -139,7 +139,7 @@ export function splitHtmlForMidArticleAd(
   return { beforeHtml, afterHtml };
 }
 
-export type ArticleTocTag = 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'blockquote';
+export type ArticleTocTag = 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'blockquote' | 'p' | 'li';
 
 export interface ArticleTocItem {
   id: string;
@@ -166,9 +166,54 @@ function clampTocPreviewText(raw: string, maxLen: number): string {
   return `${rtrimmed || sliced.trimEnd()}…`;
 }
 
+function hasLeadInColon(raw: string): boolean {
+  const rtrimmed = raw.replace(/\s+/g, ' ').trimEnd();
+  if (!rtrimmed) return false;
+  const withoutUrlsAndTimes = rtrimmed
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g, '');
+  return withoutUrlsAndTimes.includes(':');
+}
+
+function extractDirectLiText(liEl: Element): string {
+  const clone = liEl.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll('ul, ol, pre').forEach((sub) => sub.remove());
+  return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+}
+
+function allocateUniqueAnchorId(
+  el: Element,
+  baseText: string,
+  prefix: string,
+  fallbackLabel: string,
+  usedIds: Set<string>,
+  countFallback: number
+): string {
+  const existingId = (el.getAttribute('id') || '').trim();
+  let baseId = existingId && !usedIds.has(existingId) ? existingId : '';
+  if (!baseId) {
+    const slugged = slugifyTitle(baseText);
+    if (slugged) {
+      baseId = prefix ? `${prefix}-${slugged}` : slugged;
+    } else {
+      baseId = `${fallbackLabel}-${countFallback}`;
+    }
+  }
+  let uniqueId = baseId;
+  let suffix = 2;
+  while (usedIds.has(uniqueId)) {
+    uniqueId = `${baseId}-${suffix}`;
+    suffix += 1;
+  }
+  usedIds.add(uniqueId);
+  el.setAttribute('id', uniqueId);
+  return uniqueId;
+}
+
 /**
- * Mengekstrak daftar anchor otomatis dari elemen H2–H6 dan Blockquote pada HTML publik
- * yang sudah disanitasi DOMPurify, sekaligus menyematkan atribut `id` unik untuk navigasi TOC.
+ * Mengekstrak daftar anchor otomatis dari elemen H2–H6, Blockquote, serta
+ * paragraf pembuka (<p>) yang memuat tanda ":" diikuti daftar <ul><li>...</li></ul>
+ * pada HTML publik yang sudah disanitasi DOMPurify.
  */
 export function injectTocAnchorsAndCollect(
   safeHtml: string,
@@ -179,19 +224,95 @@ export function injectTocAnchorsAndCollect(
   }
 
   const doc = new DOMParser().parseFromString(safeHtml, 'text/html');
-  const nodes = Array.from(doc.body.querySelectorAll('h2, h3, h4, h5, h6, blockquote'));
+  const nodes = Array.from(doc.body.querySelectorAll('h2, h3, h4, h5, h6, blockquote, p'));
   if (nodes.length === 0) {
     return { html: safeHtml, items: [] };
   }
 
   const items: ArticleTocItem[] = [];
   let currentHeadingDepth: 0 | 1 | 2 | 3 | 4 = 0;
+  let hasHeadingSeen = false;
 
   for (const el of nodes) {
     const tagLower = el.tagName.toLowerCase() as ArticleTocTag;
 
     // Lewati blockquote bersarang di dalam blockquote lain agar tidak ganda
     if (tagLower === 'blockquote' && el.parentElement?.closest('blockquote')) {
+      continue;
+    }
+
+    if (tagLower === 'p') {
+      // Hanya proses <p> di alur artikel utama yang memiliki karakter ':' dan langsung diikuti <ul>
+      if (el.closest('li, blockquote, td, th')) {
+        continue;
+      }
+      const nextEl = el.nextElementSibling;
+      if (!nextEl || nextEl.tagName.toLowerCase() !== 'ul') {
+        continue;
+      }
+
+      const rawP = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      if (!rawP || !hasLeadInColon(rawP)) {
+        continue;
+      }
+
+      const rtrimmedPSeed = rawP.replace(/[:\s]+$/u, '').trimEnd() || rawP;
+      const pPreviewText = clampTocPreviewText(rtrimmedPSeed, 72);
+      if (!pPreviewText) continue;
+
+      const directLis = Array.from(nextEl.children).filter(
+        (child) => child.tagName.toLowerCase() === 'li'
+      );
+      if (directLis.length === 0) {
+        continue;
+      }
+
+      const pLevel = (
+        hasHeadingSeen ? Math.min(3, currentHeadingDepth + 1) : 0
+      ) as 0 | 1 | 2 | 3 | 4;
+
+      const pId = allocateUniqueAnchorId(
+        el,
+        rtrimmedPSeed.split(/\s+/).slice(0, 8).join(' '),
+        '',
+        'section',
+        usedIds,
+        items.length + 1
+      );
+
+      items.push({
+        id: pId,
+        text: pPreviewText,
+        tag: 'p',
+        level: pLevel,
+        isQuote: false,
+      });
+
+      const liLevel = Math.min(4, pLevel + 1) as 0 | 1 | 2 | 3 | 4;
+      for (const liEl of directLis) {
+        const rawLi = extractDirectLiText(liEl);
+        if (!rawLi) continue;
+        const rtrimmedLiSeed = rawLi.replace(/[:\s]+$/u, '').trimEnd() || rawLi;
+        const liPreviewText = clampTocPreviewText(rtrimmedLiSeed, 64);
+        if (!liPreviewText) continue;
+
+        const liId = allocateUniqueAnchorId(
+          liEl,
+          rtrimmedLiSeed.split(/\s+/).slice(0, 7).join(' '),
+          '',
+          'item',
+          usedIds,
+          items.length + 1
+        );
+
+        items.push({
+          id: liId,
+          text: liPreviewText,
+          tag: 'li',
+          level: liLevel,
+          isQuote: false,
+        });
+      }
       continue;
     }
 
@@ -210,30 +331,17 @@ export function injectTocAnchorsAndCollect(
       const depth = Math.max(0, Math.min(4, hNum - 2)) as 0 | 1 | 2 | 3 | 4;
       level = depth;
       currentHeadingDepth = depth;
+      hasHeadingSeen = true;
     }
 
-    const existingId = (el.getAttribute('id') || '').trim();
-    let baseId = existingId && !usedIds.has(existingId) ? existingId : '';
-    if (!baseId) {
-      const wordsForSlug = isQuote
-        ? rawText.split(/\s+/).slice(0, 7).join(' ')
-        : rawText;
-      const slugged = slugifyTitle(wordsForSlug);
-      baseId = isQuote
-        ? slugged
-          ? `quote-${slugged}`
-          : `quote-${items.length + 1}`
-        : slugged || `section-${items.length + 1}`;
-    }
-
-    let uniqueId = baseId;
-    let suffix = 2;
-    while (usedIds.has(uniqueId)) {
-      uniqueId = `${baseId}-${suffix}`;
-      suffix += 1;
-    }
-    usedIds.add(uniqueId);
-    el.setAttribute('id', uniqueId);
+    const uniqueId = allocateUniqueAnchorId(
+      el,
+      isQuote ? rawText.split(/\s+/).slice(0, 7).join(' ') : rawText,
+      isQuote ? 'quote' : '',
+      isQuote ? 'quote' : 'section',
+      usedIds,
+      items.length + 1
+    );
 
     items.push({
       id: uniqueId,
