@@ -324,12 +324,22 @@ export function LogoCustomizer({
       >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h4 className="text-sm font-display font-bold text-slate-900 dark:text-white">
+          <h3
+            className={
+              compact
+                ? 'text-base font-display font-bold text-slate-900 dark:text-white'
+                : 'text-lg sm:text-xl font-display font-extrabold tracking-tight text-amber-950 dark:text-amber-50 leading-snug'
+            }
+          >
             {en
-              ? 'Logo Styling, Brand Fonts & Slogan Layout Studio'
-              : 'Gaya Logo Header, Tipografi Font & Layout Teks Slogan'}
-          </h4>
-          <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+              ? compact
+                ? 'Logo Styling, Brand Fonts & Slogan Layout Studio'
+                : '5. Logo Style, Slogan & Brand Fonts'
+              : compact
+              ? 'Gaya Logo Header, Tipografi Font & Layout Teks Slogan'
+              : '5. Gaya Logo, Slogan, & Font'}
+          </h3>
+          <p className="text-xs sm:text-[13px] text-slate-700 dark:text-slate-200/90 mt-1 leading-relaxed">
             {en
               ? 'Pair your header wordmark and slogan with curated layouts and expressive Google Fonts, then inspect live desktop/mobile previews.'
               : 'Padukan bentuk emblem logo, pilihan font kontemporer, serta tata letak teks slogan lalu uji langsung di pratinjau desktop maupun mobile.'}

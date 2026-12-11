@@ -704,14 +704,14 @@ export function AdSenseComplianceTab({
                 <>
                   <strong>TOC &amp; Ad Viewability Sync:</strong> Current Table of Contents layout is{' '}
                   <code className="font-mono font-semibold">{config.site.articleTocLayout || 'sidebar-right'}</code>{' '}
-                  (configurable in Menu <strong>5. Hero &amp; Footer</strong>). Sticky sidebar &amp; horizontal multi-column modes ensure{' '}
+                  (configurable in Menu <strong>1. Article Layout</strong>). Sticky sidebar &amp; horizontal multi-column modes ensure{' '}
                   <code className="font-mono">topArticle</code> always touches Paragraph 1 directly for peak viewability.
                 </>
               ) : (
                 <>
                   <strong>Sinkronisasi TOC &amp; Visibilitas Iklan:</strong> Mode Daftar Isi saat ini{' '}
                   <code className="font-mono font-semibold">{config.site.articleTocLayout || 'sidebar-right'}</code>{' '}
-                  (dapat diubah di Menu <strong>5. Hero Beranda &amp; Footer → 5G-3</strong>). Mode sidebar sticky &amp; horizontal memastikan slot{' '}
+                  (dapat diubah di Menu <strong>1. Layout Artikel</strong>). Mode sidebar sticky &amp; horizontal memastikan slot{' '}
                   <code className="font-mono">topArticle</code> langsung menyentuh Paragraf 1 tanpa tertumpuk kotak TOC.
                 </>
               )}

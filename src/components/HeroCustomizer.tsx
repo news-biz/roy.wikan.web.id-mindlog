@@ -664,12 +664,22 @@ export function HeroCustomizer({
       >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h4 className="text-sm font-display font-bold text-slate-900 dark:text-white">
+          <h4
+            className={
+              compact
+                ? 'text-base font-display font-bold text-slate-900 dark:text-white'
+                : 'text-lg sm:text-xl font-display font-extrabold tracking-tight text-amber-950 dark:text-amber-50 leading-snug'
+            }
+          >
             {en
-              ? 'Hero Sentence Style, Auto Secondary Palette & Live Preview'
-              : 'Gaya Kalimat Hero Utama, Palet Sekunder Otomatis & Pratinjau Langsung'}
+              ? compact
+                ? 'Hero Sentence Style, Auto Secondary Palette & Live Preview'
+                : '6C–6G. Hero Sentence Style, Secondary Palette & Live Preview'
+              : compact
+              ? 'Gaya Kalimat Hero Utama, Palet Sekunder Otomatis & Pratinjau Langsung'
+              : '6C–6G. Gaya Kalimat Hero Utama, Palet Sekunder & Pratinjau Langsung'}
           </h4>
-          <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+          <p className="text-xs sm:text-[13px] text-slate-700 dark:text-slate-200/90 mt-1 leading-relaxed">
             {en
               ? 'Pick an editorial hero layout for your frontpage headline, highlight key phrases, and test light/dark & desktop/mobile previews instantly.'
               : 'Pilih gaya tampilan kalimat hero di beranda, tentukan frasa yang disorot, dan uji langsung dalam mode terang/gelap maupun desktop/mobile.'}

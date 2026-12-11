@@ -998,8 +998,8 @@ export function ArticleTocCard({
               : item.level === 3
               ? 'lg:pl-7'
               : 'lg:pl-8'
-            : item.level >= 2
-            ? 'pl-2'
+            : item.level >= 1
+            ? 'pl-2.5'
             : '';
 
           return (

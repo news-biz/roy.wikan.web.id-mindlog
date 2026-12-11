@@ -1155,7 +1155,9 @@
   color: #f8fafc;
 }
 
-.devlog-prose blockquote {
+.devlog-prose blockquote,
+.devlog-prose p[id],
+.devlog-prose li[id] {
   scroll-margin-top: 5.5rem;
 }
 

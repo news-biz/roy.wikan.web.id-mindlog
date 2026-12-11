@@ -13,6 +13,7 @@ import {
   FileText,
   Globe,
   Languages,
+  LayoutList,
   LayoutTemplate,
   Lock,
   LogOut,
@@ -197,17 +198,19 @@ export function AdminDashboard({
   const [workspaceConfigJustSynced, setWorkspaceConfigJustSynced] = useState(false);
   const [syncingSeo, setSyncingSeo] = useState(false);
   const [activeAdvancedSection, setActiveAdvancedSection] = useState<
+    | 'article-layout'
     | 'palette'
     | 'language-storage'
     | 'brand-pagination'
     | 'logo-studio'
-    | 'hero-footer'
+    | 'hero-home'
+    | 'adsense-legal'
+    | 'custom-snippets'
     | 'banner-rotator'
     | 'backend-security'
     | 'export-config'
-    | 'adsense-legal'
-    | 'custom-snippets'
-  >('palette');
+  >('article-layout');
+  const [mobileAdvMenuOpen, setMobileAdvMenuOpen] = useState(false);
   const [activeNewbieSection, setActiveNewbieSection] = useState<
     'colors' | 'identity' | 'logo' | 'hero' | 'security'
   >('colors');
@@ -463,16 +466,17 @@ export function AdminDashboard({
   );
 
   type AdvancedSectionId =
+    | 'article-layout'
     | 'palette'
     | 'language-storage'
     | 'brand-pagination'
     | 'logo-studio'
-    | 'hero-footer'
+    | 'hero-home'
+    | 'adsense-legal'
+    | 'custom-snippets'
     | 'banner-rotator'
     | 'backend-security'
-    | 'export-config'
-    | 'adsense-legal'
-    | 'custom-snippets';
+    | 'export-config';
 
   const advancedShortcuts: Array<{
     id: AdvancedSectionId;
@@ -483,10 +487,18 @@ export function AdminDashboard({
     iconClass: string;
   }> = [
     {
+      id: 'article-layout',
+      label: en ? '1. Article Layout' : '1. Layout Artikel',
+      icon: LayoutList,
+      activeClass:
+        'border-amber-400 dark:border-amber-500 bg-amber-100/95 dark:bg-amber-950/75 text-amber-950 dark:text-amber-50 ring-2 ring-amber-400/40 shadow-sm font-bold',
+      idleClass:
+        'border-amber-200/80 dark:border-amber-800/60 bg-amber-50/75 dark:bg-amber-950/30 text-amber-950/85 dark:text-amber-100/85 hover:bg-amber-100/80 dark:hover:bg-amber-900/45 font-medium',
+      iconClass: 'text-amber-600 dark:text-amber-400',
+    },
+    {
       id: 'palette',
-      label: en
-        ? `1. Adaptive Color Palettes (${THEME_PALETTES.length} Themes)`
-        : `1. Pilihan Palet Warna Adaptif (${THEME_PALETTES.length} Tema)`,
+      label: en ? '2. Theme Colors' : '2. Warna Tema',
       icon: Palette,
       activeClass:
         'border-rose-400 dark:border-rose-500 bg-rose-100/95 dark:bg-rose-950/75 text-rose-950 dark:text-rose-50 ring-2 ring-rose-400/40 shadow-sm font-bold',
@@ -496,9 +508,7 @@ export function AdminDashboard({
     },
     {
       id: 'language-storage',
-      label: en
-        ? '2. Website Language & Storage Mode'
-        : '2. Bahasa Website & Mode Penyimpanan',
+      label: en ? '3. Language & Cloud Storage' : '3. Bahasa & Cloud Storage',
       icon: Languages,
       activeClass:
         'border-sky-400 dark:border-sky-500 bg-sky-100/95 dark:bg-sky-950/75 text-sky-950 dark:text-sky-50 ring-2 ring-sky-400/40 shadow-sm font-bold',
@@ -509,8 +519,8 @@ export function AdminDashboard({
     {
       id: 'brand-pagination',
       label: en
-        ? '3. Brand, Header Logo & Pagination'
-        : '3. Brand, Logo Header & Paginasi',
+        ? '4. Brand Text, Logo, Header, Footer & Pagination'
+        : '4. Teks Brand, Logo, Header, Footer & Paginasi',
       icon: Sparkles,
       activeClass:
         'border-teal-400 dark:border-teal-500 bg-teal-100/95 dark:bg-teal-950/75 text-teal-950 dark:text-teal-50 ring-2 ring-teal-400/40 shadow-sm font-bold',
@@ -520,9 +530,7 @@ export function AdminDashboard({
     },
     {
       id: 'logo-studio',
-      label: en
-        ? '4. Header Logo Style, Fonts & Slogan Layout'
-        : '4. Gaya Logo Header, Tipografi Font & Layout Teks Slogan',
+      label: en ? '5. Logo Style, Slogan & Fonts' : '5. Gaya Logo, Slogan, & Font',
       icon: Type,
       activeClass:
         'border-violet-400 dark:border-violet-500 bg-violet-100/95 dark:bg-violet-950/75 text-violet-950 dark:text-violet-50 ring-2 ring-violet-400/40 shadow-sm font-bold',
@@ -531,8 +539,8 @@ export function AdminDashboard({
       iconClass: 'text-violet-600 dark:text-violet-400',
     },
     {
-      id: 'hero-footer',
-      label: en ? '5. Frontpage Hero & Footer' : '5. Hero Beranda & Footer',
+      id: 'hero-home',
+      label: en ? '6. Frontpage Hero' : '6. Hero Beranda',
       icon: LayoutTemplate,
       activeClass:
         'border-amber-400 dark:border-amber-500 bg-amber-100/95 dark:bg-amber-950/75 text-amber-950 dark:text-amber-50 ring-2 ring-amber-400/40 shadow-sm font-bold',
@@ -541,8 +549,28 @@ export function AdminDashboard({
       iconClass: 'text-amber-600 dark:text-amber-400',
     },
     {
+      id: 'adsense-legal',
+      label: '7. AdSense & Legal',
+      icon: FileCheck2,
+      activeClass:
+        'border-cyan-400 dark:border-cyan-500 bg-cyan-100/95 dark:bg-cyan-950/75 text-cyan-950 dark:text-cyan-50 ring-2 ring-cyan-400/40 shadow-sm font-bold',
+      idleClass:
+        'border-cyan-200/80 dark:border-cyan-800/60 bg-cyan-50/75 dark:bg-cyan-950/30 text-cyan-950/85 dark:text-cyan-100/85 hover:bg-cyan-100/80 dark:hover:bg-cyan-900/45 font-medium',
+      iconClass: 'text-cyan-600 dark:text-cyan-400',
+    },
+    {
+      id: 'custom-snippets',
+      label: '8. Custom Script',
+      icon: Code2,
+      activeClass:
+        'border-fuchsia-400 dark:border-fuchsia-500 bg-fuchsia-100/95 dark:bg-fuchsia-950/75 text-fuchsia-950 dark:text-fuchsia-50 ring-2 ring-fuchsia-400/40 shadow-sm font-bold',
+      idleClass:
+        'border-fuchsia-200/80 dark:border-fuchsia-800/60 bg-fuchsia-50/75 dark:bg-fuchsia-950/30 text-fuchsia-950/85 dark:text-fuchsia-100/85 hover:bg-fuchsia-100/80 dark:hover:bg-fuchsia-900/45 font-medium',
+      iconClass: 'text-fuchsia-600 dark:text-fuchsia-400',
+    },
+    {
       id: 'banner-rotator',
-      label: en ? '6. Banner Rotator (10 Slots)' : '6. Banner Rotator (10 Slot Rotasi)',
+      label: '9. Banner Rotator',
       icon: Megaphone,
       activeClass:
         'border-indigo-400 dark:border-indigo-500 bg-indigo-100/95 dark:bg-indigo-950/75 text-indigo-950 dark:text-indigo-50 ring-2 ring-indigo-400/40 shadow-sm font-bold',
@@ -553,8 +581,8 @@ export function AdminDashboard({
     {
       id: 'backend-security',
       label: en
-        ? '7. Repository / Worker & Editor Room Password'
-        : '7. Repository / Worker & Password Editor Room',
+        ? '10. Repo / Worker & Editor Room Password'
+        : '10. Repo / Worker & Password Editor Room',
       icon: Lock,
       activeClass:
         'border-emerald-400 dark:border-emerald-500 bg-emerald-100/95 dark:bg-emerald-950/75 text-emerald-950 dark:text-emerald-50 ring-2 ring-emerald-400/40 shadow-sm font-bold',
@@ -564,42 +592,13 @@ export function AdminDashboard({
     },
     {
       id: 'export-config',
-      label:
-        cfgDraft.storageMode === 'd1'
-          ? en
-            ? '8. D1 Config Sync & Bootstrap config.js'
-            : '8. Sinkronisasi D1 & Bootstrap config.js'
-          : en
-          ? '8. Copy to public/config.js for permanent deploy'
-          : '8. Salin ke public/config.js untuk deploy permanen',
+      label: '11. Sync D1 & Bootstrap config.js',
       icon: Copy,
       activeClass:
         'border-slate-500 dark:border-slate-400 bg-slate-200/95 dark:bg-slate-800 text-slate-950 dark:text-white ring-2 ring-slate-400/50 shadow-sm font-bold',
       idleClass:
         'border-slate-300 dark:border-slate-700 bg-slate-100/90 dark:bg-slate-800/60 text-slate-900 dark:text-slate-100 hover:bg-slate-200/75 dark:hover:bg-slate-800 font-medium',
       iconClass: 'text-slate-600 dark:text-slate-300',
-    },
-    {
-      id: 'adsense-legal',
-      label: '9. AdSense & Legal Compliance',
-      icon: FileCheck2,
-      activeClass:
-        'border-cyan-400 dark:border-cyan-500 bg-cyan-100/95 dark:bg-cyan-950/75 text-cyan-950 dark:text-cyan-50 ring-2 ring-cyan-400/40 shadow-sm font-bold',
-      idleClass:
-        'border-cyan-200/80 dark:border-cyan-800/60 bg-cyan-50/75 dark:bg-cyan-950/30 text-cyan-950/85 dark:text-cyan-100/85 hover:bg-cyan-100/80 dark:hover:bg-cyan-900/45 font-medium',
-      iconClass: 'text-cyan-600 dark:text-cyan-400',
-    },
-    {
-      id: 'custom-snippets',
-      label: en
-        ? '10. Custom Scripts & HTML (<head> / <body>)'
-        : '10. Custom Script JS & HTML (<head> / <body>)',
-      icon: Code2,
-      activeClass:
-        'border-fuchsia-400 dark:border-fuchsia-500 bg-fuchsia-100/95 dark:bg-fuchsia-950/75 text-fuchsia-950 dark:text-fuchsia-50 ring-2 ring-fuchsia-400/40 shadow-sm font-bold',
-      idleClass:
-        'border-fuchsia-200/80 dark:border-fuchsia-800/60 bg-fuchsia-50/75 dark:bg-fuchsia-950/30 text-fuchsia-950/85 dark:text-fuchsia-100/85 hover:bg-fuchsia-100/80 dark:hover:bg-fuchsia-900/45 font-medium',
-      iconClass: 'text-fuchsia-600 dark:text-fuchsia-400',
     },
   ];
 
@@ -2730,28 +2729,91 @@ export function AdminDashboard({
                         <Settings className="w-3.5 h-3.5 ml-accent-text shrink-0" />
                         <span className="text-xs font-display font-bold text-slate-800 dark:text-slate-100">
                           {en
-                            ? 'Sub-Menu Navigation (Single Section View):'
-                            : 'Navigasi Sub-Menu Pengaturan (Tampil Per Bagian):'}
+                            ? 'Sub-Menu Navigation (11 Sections):'
+                            : 'Navigasi Sub-Menu Pengaturan (11 Bagian):'}
                         </span>
                       </div>
 
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setMobileAdvMenuOpen((prev) => !prev)}
+                          aria-expanded={mobileAdvMenuOpen}
+                          className="sm:hidden inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 min-h-[36px]"
+                        >
+                          <span>
+                            {mobileAdvMenuOpen
+                              ? en
+                                ? 'Hide List'
+                                : 'Tutup Daftar'
+                              : en
+                              ? 'All 11 Menus'
+                              : 'Semua Menu (11)'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingConfig}
+                          onClick={() => void handleSaveSettings()}
+                          className="px-3.5 py-1.5 text-xs font-semibold rounded-lg ml-cta-btn transition-opacity disabled:opacity-60 min-h-[36px]"
+                        >
+                          {savingConfig
+                            ? en
+                              ? 'Saving...'
+                              : 'Menyimpan...'
+                            : en
+                            ? 'Save Config'
+                            : 'Simpan Pengaturan'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Mobile Compact Quick Jump (< 640px) */}
+                    <div className="sm:hidden flex items-center gap-1.5">
                       <button
                         type="button"
-                        disabled={savingConfig}
-                        onClick={() => void handleSaveSettings()}
-                        className="px-3.5 py-1.5 text-xs font-semibold rounded-lg ml-cta-btn transition-opacity disabled:opacity-60"
+                        disabled={!prevAdv}
+                        onClick={() => prevAdv && setActiveAdvancedSection(prevAdv.id)}
+                        aria-label={en ? 'Previous section' : 'Menu sebelumnya'}
+                        className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40 shrink-0"
                       >
-                        {savingConfig
-                          ? en
-                            ? 'Saving...'
-                            : 'Menyimpan...'
-                          : en
-                          ? 'Save Config'
-                          : 'Simpan Pengaturan'}
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+
+                      <select
+                        aria-label={
+                          en ? 'Select Advanced configuration menu' : 'Pilih menu konfigurasi Advanced'
+                        }
+                        value={activeAdvancedSection}
+                        onChange={(e) =>
+                          setActiveAdvancedSection(e.target.value as AdvancedSectionId)
+                        }
+                        className="flex-1 min-w-0 min-h-[44px] px-3 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+                      >
+                        {advancedShortcuts.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.label}
+                          </option>
+                        ))}
+                      </select>
+
+                      <button
+                        type="button"
+                        disabled={!nextAdv}
+                        onClick={() => nextAdv && setActiveAdvancedSection(nextAdv.id)}
+                        aria-label={en ? 'Next section' : 'Menu berikutnya'}
+                        className="inline-flex items-center justify-center w-11 h-11 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40 shrink-0"
+                      >
+                        <ChevronRight className="w-4 h-4" />
                       </button>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    {/* Responsive Grid (selalu tampil di >= sm; dapat dibuka di mobile lewat tombol Semua Menu) */}
+                    <div
+                      className={`${
+                        mobileAdvMenuOpen ? 'grid' : 'hidden sm:grid'
+                      } grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2`}
+                    >
                       {advancedShortcuts.map((item) => {
                         const Icon = item.icon;
                         const isCurrent = activeAdvancedSection === item.id;
@@ -2759,36 +2821,169 @@ export function AdminDashboard({
                           <button
                             key={item.id}
                             type="button"
-                            onClick={() => setActiveAdvancedSection(item.id)}
+                            onClick={() => {
+                              setActiveAdvancedSection(item.id);
+                              setMobileAdvMenuOpen(false);
+                            }}
                             aria-pressed={isCurrent}
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-lg border transition-all whitespace-nowrap ${
+                            className={`inline-flex items-center gap-2 px-3 py-2 min-h-[44px] sm:min-h-[40px] text-xs rounded-lg border transition-all text-left leading-snug ${
                               isCurrent ? item.activeClass : item.idleClass
                             }`}
                           >
                             <Icon className={`w-3.5 h-3.5 shrink-0 ${item.iconClass}`} />
-                            <span>{item.label}</span>
+                            <span className="min-w-0 flex-1 break-words">{item.label}</span>
                           </button>
                         );
                       })}
                     </div>
                   </nav>
 
-                  {/* 1. PILIHAN PALET WARNA ADAPTIF (13 TEMA) */}
+                  {/* 1. LAYOUT ARTIKEL (TATA LETAK DAFTAR ISI / TOC) */}
+                  {activeAdvancedSection === 'article-layout' && (
+                    <div className="space-y-5">
+                      <section className="rounded-xl border border-amber-200/90 dark:border-amber-800/60 bg-amber-50/75 dark:bg-amber-950/20 p-5 sm:p-6 space-y-4">
+                        <div className="flex flex-wrap items-start justify-between gap-2 pb-3.5 border-b border-amber-300/80 dark:border-amber-700/50">
+                          <div>
+                            <div className="flex items-center gap-3 mb-1">
+                              <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-amber-600 text-white dark:bg-amber-400 dark:text-slate-950 shadow-xs shrink-0">
+                                <LayoutList className="w-4 h-4" />
+                              </span>
+                              <h3 className="text-lg sm:text-xl font-display font-extrabold tracking-tight text-amber-950 dark:text-amber-50 leading-snug">
+                                {en
+                                  ? '1. Article Layout — Table of Contents (Desktop & Mobile)'
+                                  : '1. Layout Artikel — Tata Letak Daftar Isi (Isi Artikel / TOC)'}
+                              </h3>
+                            </div>
+                            <p className="text-xs sm:text-[13px] text-slate-700 dark:text-slate-200/90 mt-1 leading-relaxed">
+                              {en
+                                ? 'Choose whether the Hero-styled Table of Contents appears as a sticky vertical sidebar alongside wide desktop articles (auto-compact on phones) or as a horizontal multi-column grid.'
+                                : 'Pilih apakah Daftar Isi (gaya Hero mini) memanjang vertikal sticky di samping artikel pada layar lebar (otomatis ringkas di atas pada layar HP) atau mendatar multi-kolom selebar halaman.'}
+                            </p>
+                          </div>
+                          <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                            site.articleTocLayout = &quot;{cfgDraft.site.articleTocLayout || 'sidebar-right'}&quot;
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                          {(
+                            [
+                              {
+                                id: 'sidebar-right' as ArticleTocLayoutMode,
+                                title: en
+                                  ? 'Right Sticky Vertical Sidebar (Recommended)'
+                                  : 'Sidebar Vertikal Kanan Sticky (Rekomendasi AdSense)',
+                                badge: en ? 'Max AdSense CTR' : 'Potensi Klik Maksimal',
+                                desc: en
+                                  ? 'Wide screens show a sticky vertical TOC beside the article body so topArticle ad directly touches Paragraph 1. Phones automatically render compactly above the body.'
+                                  : 'Di layar lebar (>=1024px) TOC memanjang vertikal sticky di kanan isi artikel agar slot iklan Awal & Tengah Artikel tetap optimal. Di layar HP otomatis tampil ringkas di atas.',
+                              },
+                              {
+                                id: 'sidebar-left' as ArticleTocLayoutMode,
+                                title: en
+                                  ? 'Left Sticky Vertical Sidebar'
+                                  : 'Sidebar Vertikal Kiri Sticky',
+                                badge: en ? 'Docs / Reader Style' : 'Gaya Dokumentasi',
+                                desc: en
+                                  ? 'Wide screens place the sticky vertical TOC on the left side beside the main reading column. Phones automatically stack compactly above the body.'
+                                  : 'Di layar lebar (>=1024px) TOC memanjang vertikal sticky di kiri sebelum kolom baca utama. Di layar HP otomatis tampil ringkas di atas artikel.',
+                              },
+                              {
+                                id: 'horizontal' as ArticleTocLayoutMode,
+                                title: en
+                                  ? 'Horizontal Full-Width Grid'
+                                  : 'Mendatar Full-Width (Multi-Kolom)',
+                                badge: en ? 'Single Column' : '1 Kolom Penuh',
+                                desc: en
+                                  ? 'Full-width 2–3 column horizontal index above the topArticle ad and opening paragraph. Keeps articles single-column while avoiding tall vertical push-down.'
+                                  : 'Daftar isi membentang penuh selebar artikel dalam kisi 2–3 kolom mendatar di atas iklan pembuka & paragraf pertama agar halaman tetap ringkas.',
+                              },
+                            ] as const
+                          ).map((opt) => {
+                            const activeLayout = cfgDraft.site.articleTocLayout || 'sidebar-right';
+                            const isSelected = activeLayout === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() =>
+                                  handleLiveSiteAppearance(
+                                    { articleTocLayout: opt.id },
+                                    { immediateRemote: true }
+                                  )
+                                }
+                                aria-pressed={isSelected}
+                                className={`p-3.5 rounded-xl border text-left transition-all flex flex-col gap-2.5 ${
+                                  isSelected
+                                    ? 'ml-accent-border bg-white dark:bg-slate-900 ring-2 ring-[var(--ml-accent)] shadow-xs'
+                                    : 'border-amber-200/80 dark:border-slate-800 bg-white/85 dark:bg-slate-900/75 hover:border-amber-300 dark:hover:border-slate-700'
+                                }`}
+                              >
+                                {/* Mini wireframe diagram */}
+                                <div
+                                  className="w-full h-14 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-1.5 flex gap-1.5"
+                                  aria-hidden="true"
+                                >
+                                  {opt.id === 'horizontal' ? (
+                                    <div className="w-full flex flex-col gap-1">
+                                      <div className="h-4 rounded-sm bg-amber-500/25 border border-amber-500/50 grid grid-cols-3 gap-1 p-0.5">
+                                        <span className="rounded-[2px] bg-amber-600/50" />
+                                        <span className="rounded-[2px] bg-amber-600/50" />
+                                        <span className="rounded-[2px] bg-amber-600/50" />
+                                      </div>
+                                      <div className="flex-1 rounded-sm bg-slate-300/60 dark:bg-slate-700/60" />
+                                    </div>
+                                  ) : opt.id === 'sidebar-left' ? (
+                                    <>
+                                      <div className="w-1/3 h-full rounded-sm bg-amber-500/25 border border-amber-500/50" />
+                                      <div className="w-2/3 h-full rounded-sm bg-slate-300/60 dark:bg-slate-700/60" />
+                                    </>
+                                  ) : (
+                                    <>
+                                      <div className="w-2/3 h-full rounded-sm bg-slate-300/60 dark:bg-slate-700/60" />
+                                      <div className="w-1/3 h-full rounded-sm bg-amber-500/25 border border-amber-500/50" />
+                                    </>
+                                  )}
+                                </div>
+
+                                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                  <span className="text-xs font-display font-bold text-slate-900 dark:text-white leading-snug">
+                                    {opt.title}
+                                  </span>
+                                  <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300">
+                                    {opt.badge}
+                                  </span>
+                                </div>
+
+                                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                                  {opt.desc}
+                                </p>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    </div>
+                  )}
+
+                  {/* 2. WARNA TEMA (PILIHAN PALET WARNA ADAPTIF) */}
                   {activeAdvancedSection === 'palette' && (
                     <div className="space-y-5">
                       {/* Header & Global Base Toggle — Rose Surface */}
                       <section className="rounded-xl border border-rose-200/90 dark:border-rose-800/60 bg-rose-50/80 dark:bg-rose-950/25 p-5 sm:p-6">
                         <div className="flex flex-wrap items-start justify-between gap-4">
                           <div>
-                            <div className="flex items-center gap-2.5 mb-1">
-                              <Palette className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />
-                              <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
+                            <div className="flex items-center gap-3 mb-1">
+                              <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-600 text-white dark:bg-rose-400 dark:text-slate-950 shadow-xs shrink-0">
+                                <Palette className="w-4 h-4" />
+                              </span>
+                              <h3 className="text-lg sm:text-xl font-display font-extrabold tracking-tight text-rose-950 dark:text-rose-50 leading-snug">
                                 {en
-                                  ? `1. Adaptive Color Palettes (${THEME_PALETTES.length} Themes)`
-                                  : `1. Pilihan Palet Warna Adaptif (${THEME_PALETTES.length} Tema)`}
+                                  ? `2. Theme Colors — Adaptive Palettes (${THEME_PALETTES.length} Themes)`
+                                  : `2. Warna Tema — Palet Adaptif (${THEME_PALETTES.length} Tema)`}
                               </h3>
                             </div>
-                            <p className="text-xs text-slate-600 dark:text-slate-400">
+                            <p className="text-xs sm:text-[13px] text-slate-700 dark:text-slate-200/90 mt-1 leading-relaxed">
                               {en ? (
                                 <>
                                   Choose a color theme and set each palette directly to{' '}
@@ -2948,20 +3143,22 @@ export function AdminDashboard({
                     </div>
                   )}
 
-                  {/* 2. BAHASA WEBSITE & MODE PENYIMPANAN */}
+                  {/* 3. BAHASA & CLOUD STORAGE */}
                   {activeAdvancedSection === 'language-storage' && (
                     <div className="space-y-5">
-                      {/* Card 2A: Bahasa Website — Sky Blue Surface */}
+                      {/* Card 3A: Bahasa Website — Sky Blue Surface */}
                       <section className="rounded-xl border border-sky-200/90 dark:border-sky-800/60 bg-sky-50/85 dark:bg-sky-950/25 p-5 sm:p-6 space-y-4">
                         <div className="flex flex-wrap items-start justify-between gap-2 pb-4 border-b border-sky-200/70 dark:border-sky-800/40">
                           <div>
-                            <div className="flex items-center gap-2.5 mb-1">
-                              <Languages className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" />
-                              <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
-                                {en ? '2. Website Language' : '2A. Bahasa Antarmuka Website'}
+                            <div className="flex items-center gap-3 mb-1">
+                              <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-sky-600 text-white dark:bg-sky-400 dark:text-slate-950 shadow-xs shrink-0">
+                                <Languages className="w-4 h-4" />
+                              </span>
+                              <h3 className="text-lg sm:text-xl font-display font-extrabold tracking-tight text-sky-950 dark:text-sky-50 leading-snug">
+                                {en ? '3A. Website Language' : '3A. Bahasa Antarmuka Website'}
                               </h3>
                             </div>
-                            <p className="text-xs text-slate-600 dark:text-slate-400">
+                            <p className="text-xs sm:text-[13px] text-slate-700 dark:text-slate-200/90 mt-1 leading-relaxed">
                               {en
                                 ? 'Select the active site language (Indonesian or English) for HTML metadata, navigation, and legal pages.'
                                 : 'Pilih bahasa antarmuka situs (Indonesia atau Inggris) untuk tag HTML SEO, navigasi, dan halaman legal.'}
@@ -3023,12 +3220,12 @@ export function AdminDashboard({
                         </div>
                       </section>
 
-                      {/* Card 2B: Mode Penyimpanan — Emerald Surface */}
+                      {/* Card 3B: Mode Penyimpanan & Cloud Storage — Emerald Surface */}
                       <section className="rounded-xl border border-emerald-200/90 dark:border-emerald-800/60 bg-emerald-50/80 dark:bg-emerald-950/25 p-5 sm:p-6 space-y-4">
                         <div className="flex flex-wrap items-start justify-between gap-2 pb-4 border-b border-emerald-200/70 dark:border-emerald-800/40">
                           <div>
                             <h4 className="text-sm font-display font-bold text-slate-900 dark:text-white">
-                              {en ? 'Storage Mode (Mode A vs Mode B)' : '2B. Mode Penyimpanan Data'}
+                              {en ? '3B. Cloud Storage Mode (Mode A vs Mode B)' : '3B. Mode Cloud Storage & Penyimpanan Data'}
                             </h4>
                             <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                               {en
@@ -3094,21 +3291,23 @@ export function AdminDashboard({
                     </div>
                   )}
 
-                  {/* 3. BRAND, LOGO HEADER & PAGINASI */}
+                  {/* 4. TEKS BRAND, LOGO, HEADER, FOOTER & PAGINASI */}
                   {activeAdvancedSection === 'brand-pagination' && (
                     <div className="space-y-5">
-                      {/* Card 3A: Identitas Brand & Metadata Situs — Sky Blue Surface */}
+                      {/* Card 4A: Identitas Brand & Metadata Situs — Sky Blue Surface */}
                       <section className="rounded-xl border border-sky-200/90 dark:border-sky-800/60 bg-sky-50/85 dark:bg-sky-950/25 p-5 sm:p-6 space-y-5">
                         <div className="pb-4 border-b border-sky-200/70 dark:border-sky-800/40">
-                          <div className="flex items-center gap-2.5 mb-1">
-                            <Sparkles className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" />
-                            <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
+                          <div className="flex items-center gap-3 mb-1">
+                            <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-teal-600 text-white dark:bg-teal-400 dark:text-slate-950 shadow-xs shrink-0">
+                              <Sparkles className="w-4 h-4" />
+                            </span>
+                            <h3 className="text-lg sm:text-xl font-display font-extrabold tracking-tight text-sky-950 dark:text-sky-50 leading-snug">
                               {en
-                                ? '3A. Brand Identity, Header Logo Text & Author'
-                                : '3A. Identitas Brand, Teks Logo Header & Penulis'}
+                                ? '4A. Brand Identity, Header Logo Text & Author'
+                                : '4A. Identitas Brand, Teks Logo Header & Penulis'}
                             </h3>
                           </div>
-                          <p className="text-xs text-slate-600 dark:text-slate-400">
+                          <p className="text-xs sm:text-[13px] text-slate-700 dark:text-slate-200/90 mt-1 leading-relaxed">
                             {en
                               ? 'Configure the header navbar logo text, SEO site title in browser tabs, and default author name.'
                               : 'Atur teks logo header atas, nama situs untuk SEO/tab browser, serta nama penulis utama.'}
@@ -3163,13 +3362,13 @@ export function AdminDashboard({
                         </div>
                       </section>
 
-                      {/* Card 3B: Pengaturan Paginasi Daftar Catatan — Teal Surface */}
+                      {/* Card 4B: Pengaturan Paginasi Daftar Catatan — Teal Surface */}
                       <section className="rounded-xl border border-teal-200/90 dark:border-teal-800/60 bg-teal-50/80 dark:bg-teal-950/25 p-5 sm:p-6 space-y-4">
                         <div className="pb-3 border-b border-teal-200/70 dark:border-teal-800/40">
                           <h4 className="text-sm font-display font-bold text-slate-900 dark:text-white">
                             {en
-                              ? '3B. Frontpage & Archive Pagination'
-                              : '3B. Pengaturan Paginasi Daftar Catatan'}
+                              ? '4B. Frontpage & Archive Pagination'
+                              : '4B. Pengaturan Paginasi Daftar Catatan'}
                           </h4>
                           <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                             {en
@@ -3200,167 +3399,8 @@ export function AdminDashboard({
                           </select>
                         </div>
                       </section>
-                    </div>
-                  )}
 
-                  {/* 4. GAYA LOGO HEADER, TIPOGRAFI FONT & LAYOUT TEKS SLOGAN */}
-                  {activeAdvancedSection === 'logo-studio' && (
-                    <LogoCustomizer
-                      site={cfgDraft.site}
-                      isDark={isDark}
-                      onUpdateLogo={(patch, immediateRemote) =>
-                        handleLiveSiteAppearance(patch, { immediateRemote })
-                      }
-                    />
-                  )}
-
-                  {/* 5. HERO BERANDA & FOOTER */}
-                  {activeAdvancedSection === 'hero-footer' && (
-                    <div className="space-y-5">
-                      {/* Card 5A: Judul Utama H1 & Deskripsi Situs — Sky Blue Surface */}
-                      <section className="rounded-xl border border-sky-200/90 dark:border-sky-800/60 bg-sky-50/85 dark:bg-sky-950/25 p-5 sm:p-6 space-y-5">
-                        <div className="pb-4 border-b border-sky-200/70 dark:border-sky-800/40">
-                          <div className="flex items-center gap-2.5 mb-1">
-                            <LayoutTemplate className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" />
-                            <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
-                              {en
-                                ? '5A. Frontpage H1 Headline & Site Description'
-                                : '5A. Judul Utama Beranda (H1) & Deskripsi Situs'}
-                            </h3>
-                          </div>
-                          <p className="text-xs text-slate-600 dark:text-slate-400">
-                            {en
-                              ? 'Set the frontpage H1 headline (independent from header logo) and default SEO site description.'
-                              : 'Atur judul H1 halaman depan (terpisah dari logo header) dan deskripsi subjudul beranda/SEO.'}
-                          </p>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          <div>
-                            <label htmlFor="hero-title-input" className="block text-xs font-semibold mb-1">
-                              {en
-                                ? 'Frontpage H1 Heading (Separate from Header Logo)'
-                                : 'Judul Utama Beranda / H1 Frontpage (Terpisah dari Logo Header)'}
-                            </label>
-                            <input
-                              id="hero-title-input"
-                              type="text"
-                              value={cfgDraft.site.heroTitle}
-                              onChange={(e) => handleLiveSiteAppearance({ heroTitle: e.target.value })}
-                              placeholder={
-                                en
-                                  ? 'Developer Notes & Thinking Space'
-                                  : 'Catatan Developer & Ruang Pikir'
-                              }
-                              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                            />
-                            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                              {en
-                                ? 'Displayed as the main H1 headline on the frontpage, independent from the header logo.'
-                                : 'Ditampilkan sebagai H1 utama di halaman depan (frontpage), terpisah dari sumber input logo header.'}
-                            </p>
-                          </div>
-
-                          <div>
-                            <label className="block text-xs font-semibold mb-1">
-                              {en
-                                ? 'Site Description (Frontpage Subtitle & Default SEO)'
-                                : 'Deskripsi Situs (Subjudul Beranda & SEO Default)'}
-                            </label>
-                            <input
-                              type="text"
-                              value={cfgDraft.site.description}
-                              onChange={(e) => handleLiveSiteAppearance({ description: e.target.value })}
-                              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                            />
-                          </div>
-                        </div>
-                      </section>
-
-                      {/* Card 5B: Baris Info Hero (Eyebrow) — Indigo Surface */}
-                      <section className="rounded-xl border border-indigo-200/90 dark:border-indigo-800/60 bg-indigo-50/80 dark:bg-indigo-950/25 p-5 sm:p-6 space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-indigo-200/70 dark:border-indigo-800/40">
-                          <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
-                            <input
-                              type="checkbox"
-                              checked={cfgDraft.site.showHeroKicker !== false}
-                              onChange={(e) =>
-                                handleLiveSiteAppearance(
-                                  { showHeroKicker: e.target.checked },
-                                  { immediateRemote: true }
-                                )
-                              }
-                              className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-[var(--ml-accent)]"
-                            />
-                            <span className="text-xs font-semibold text-slate-900 dark:text-white">
-                              {en
-                                ? '5B. Show Hero Eyebrow Line (small info line above frontpage title)'
-                                : '5B. Tampilkan Baris Info Hero (teks kecil di atas judul beranda)'}
-                            </span>
-                          </label>
-                          <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                            site.showHeroKicker = {String(cfgDraft.site.showHeroKicker !== false)}
-                          </span>
-                        </div>
-
-                        <div>
-                          <div className="flex items-center justify-between gap-2 mb-1">
-                            <label
-                              htmlFor="hero-kicker-input"
-                              className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
-                            >
-                              {en
-                                ? 'Custom Hero Eyebrow Text (Optional)'
-                                : 'Teks Kustom Baris Info Hero (Opsional)'}
-                            </label>
-                            {cfgDraft.site.heroKicker.trim() && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleLiveSiteAppearance(
-                                    { heroKicker: '' },
-                                    { immediateRemote: true }
-                                  )
-                                }
-                                className="text-[11px] font-medium ml-accent-text hover:underline"
-                              >
-                                {en ? 'Reset to auto text' : 'Kembalikan ke teks otomatis'}
-                              </button>
-                            )}
-                          </div>
-                          <input
-                            id="hero-kicker-input"
-                            type="text"
-                            disabled={cfgDraft.site.showHeroKicker === false}
-                            value={cfgDraft.site.heroKicker}
-                            onChange={(e) => handleLiveSiteAppearance({ heroKicker: e.target.value })}
-                            placeholder={
-                              en
-                                ? 'Leave blank for auto: Storage Mode · Partial AES-GCM Encryption · Auto-SEO JSON-LD'
-                                : 'Kosongkan untuk otomatis: Mode Penyimpanan · Enkripsi Parsial AES-GCM · Auto-SEO JSON-LD'
-                            }
-                            className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-50 disabled:cursor-not-allowed"
-                          />
-                          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                            {en
-                              ? 'Leave empty to display the automatic status line, fill with your own tagline, or uncheck above to hide it completely.'
-                              : 'Kosongkan untuk menampilkan baris status otomatis, isi dengan teks kustom Anda sendiri, atau hilangkan centang di atas untuk menyembunyikannya.'}
-                          </p>
-                        </div>
-                      </section>
-
-                      {/* Card 5C–5G: Studio Gaya Kalimat Hero, Harmonisasi Warna & Pratinjau Langsung */}
-                      <HeroCustomizer
-                        site={cfgDraft.site}
-                        backendLabel={storage.getActiveBackendLabel()}
-                        isDark={isDark}
-                        storage={storage}
-                        onUpdateHero={(patch, immediateRemote) =>
-                          handleLiveSiteAppearance(patch, { immediateRemote })
-                        }
-                      />
-
-                      {/* Card 5G-2: Cover Frontpage 1080x1080 & Hook Share Media Sosial Otomatis */}
+                      {/* Card 4C: Featured Image Frontpage 1080x1080 & Hook Media Sosial (WhatsApp / OG) */}
                       <section className="rounded-xl border border-emerald-200/90 dark:border-emerald-800/60 bg-emerald-50/75 dark:bg-emerald-950/25 p-5 sm:p-6 space-y-4">
                         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-emerald-200/70 dark:border-emerald-800/40">
                           <div className="flex items-center gap-2">
@@ -3368,8 +3408,8 @@ export function AdminDashboard({
                             <div>
                               <h4 className="text-sm font-display font-bold text-slate-900 dark:text-white">
                                 {en
-                                  ? 'Frontpage 1080×1080 Featured Cover & Social Hook (WhatsApp / OG)'
-                                  : 'Featured Image Frontpage 1080×1080 & Hook Media Sosial (WhatsApp / OG)'}
+                                  ? '4C. Featured Image Frontpage 1080×1080 & Social Hook (WhatsApp / OG)'
+                                  : '4C. Featured Image Frontpage 1080×1080 & Hook Media Sosial (WhatsApp / OG)'}
                               </h4>
                               <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                                 {en
@@ -3442,132 +3482,13 @@ export function AdminDashboard({
                         </div>
                       </section>
 
-                      {/* Card 5G-3: Tata Letak Daftar Isi Artikel (Isi Artikel / Table of Contents) */}
-                      <section className="rounded-xl border border-amber-200/90 dark:border-amber-800/60 bg-amber-50/75 dark:bg-amber-950/20 p-5 sm:p-6 space-y-4">
-                        <div className="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-amber-200/70 dark:border-amber-800/40">
-                          <div>
-                            <h4 className="text-sm font-display font-bold text-slate-900 dark:text-white">
-                              {en
-                                ? '5G-3. Article Table of Contents Layout (Desktop & Mobile)'
-                                : '5G-3. Tata Letak Daftar Isi Artikel (Isi Artikel / TOC)'}
-                            </h4>
-                            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
-                              {en
-                                ? 'Choose whether the Hero-styled Table of Contents appears as a sticky vertical sidebar alongside wide desktop articles (auto-compact on phones) or as a horizontal multi-column grid.'
-                                : 'Pilih apakah Daftar Isi (gaya Hero mini) memanjang vertikal sticky di samping artikel pada layar lebar (otomatis ringkas di atas pada layar HP) atau mendatar multi-kolom selebar halaman.'}
-                            </p>
-                          </div>
-                          <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                            site.articleTocLayout = &quot;{cfgDraft.site.articleTocLayout || 'sidebar-right'}&quot;
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                          {(
-                            [
-                              {
-                                id: 'sidebar-right' as ArticleTocLayoutMode,
-                                title: en
-                                  ? 'Right Sticky Vertical Sidebar (Recommended)'
-                                  : 'Sidebar Vertikal Kanan Sticky (Rekomendasi AdSense)',
-                                badge: en ? 'Max AdSense CTR' : 'Potensi Klik Maksimal',
-                                desc: en
-                                  ? 'Wide screens show a sticky vertical TOC beside the article body so topArticle ad directly touches Paragraph 1. Phones automatically render compactly above the body.'
-                                  : 'Di layar lebar (>=1024px) TOC memanjang vertikal sticky di kanan isi artikel agar slot iklan Awal & Tengah Artikel tetap optimal. Di layar HP otomatis tampil ringkas di atas.',
-                              },
-                              {
-                                id: 'sidebar-left' as ArticleTocLayoutMode,
-                                title: en
-                                  ? 'Left Sticky Vertical Sidebar'
-                                  : 'Sidebar Vertikal Kiri Sticky',
-                                badge: en ? 'Docs / Reader Style' : 'Gaya Dokumentasi',
-                                desc: en
-                                  ? 'Wide screens place the sticky vertical TOC on the left side beside the main reading column. Phones automatically stack compactly above the body.'
-                                  : 'Di layar lebar (>=1024px) TOC memanjang vertikal sticky di kiri sebelum kolom baca utama. Di layar HP otomatis tampil ringkas di atas artikel.',
-                              },
-                              {
-                                id: 'horizontal' as ArticleTocLayoutMode,
-                                title: en
-                                  ? 'Horizontal Full-Width Grid'
-                                  : 'Mendatar Full-Width (Multi-Kolom)',
-                                badge: en ? 'Single Column' : '1 Kolom Penuh',
-                                desc: en
-                                  ? 'Full-width 2–3 column horizontal index above the topArticle ad and opening paragraph. Keeps articles single-column while avoiding tall vertical push-down.'
-                                  : 'Daftar isi membentang penuh selebar artikel dalam kisi 2–3 kolom mendatar di atas iklan pembuka & paragraf pertama agar halaman tetap ringkas.',
-                              },
-                            ] as const
-                          ).map((opt) => {
-                            const activeLayout = cfgDraft.site.articleTocLayout || 'sidebar-right';
-                            const isSelected = activeLayout === opt.id;
-                            return (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                onClick={() =>
-                                  handleLiveSiteAppearance(
-                                    { articleTocLayout: opt.id },
-                                    { immediateRemote: true }
-                                  )
-                                }
-                                aria-pressed={isSelected}
-                                className={`p-3.5 rounded-xl border text-left transition-all flex flex-col gap-2.5 ${
-                                  isSelected
-                                    ? 'ml-accent-border bg-white dark:bg-slate-900 ring-2 ring-[var(--ml-accent)] shadow-xs'
-                                    : 'border-amber-200/80 dark:border-slate-800 bg-white/85 dark:bg-slate-900/75 hover:border-amber-300 dark:hover:border-slate-700'
-                                }`}
-                              >
-                                {/* Mini wireframe diagram */}
-                                <div
-                                  className="w-full h-14 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-1.5 flex gap-1.5"
-                                  aria-hidden="true"
-                                >
-                                  {opt.id === 'horizontal' ? (
-                                    <div className="w-full flex flex-col gap-1">
-                                      <div className="h-4 rounded-sm bg-amber-500/25 border border-amber-500/50 grid grid-cols-3 gap-1 p-0.5">
-                                        <span className="rounded-[2px] bg-amber-600/50" />
-                                        <span className="rounded-[2px] bg-amber-600/50" />
-                                        <span className="rounded-[2px] bg-amber-600/50" />
-                                      </div>
-                                      <div className="flex-1 rounded-sm bg-slate-300/60 dark:bg-slate-700/60" />
-                                    </div>
-                                  ) : opt.id === 'sidebar-left' ? (
-                                    <>
-                                      <div className="w-1/3 h-full rounded-sm bg-amber-500/25 border border-amber-500/50" />
-                                      <div className="w-2/3 h-full rounded-sm bg-slate-300/60 dark:bg-slate-700/60" />
-                                    </>
-                                  ) : (
-                                    <>
-                                      <div className="w-2/3 h-full rounded-sm bg-slate-300/60 dark:bg-slate-700/60" />
-                                      <div className="w-1/3 h-full rounded-sm bg-amber-500/25 border border-amber-500/50" />
-                                    </>
-                                  )}
-                                </div>
-
-                                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                                  <span className="text-xs font-display font-bold text-slate-900 dark:text-white leading-snug">
-                                    {opt.title}
-                                  </span>
-                                  <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300">
-                                    {opt.badge}
-                                  </span>
-                                </div>
-
-                                <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
-                                  {opt.desc}
-                                </p>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </section>
-
-                      {/* Card 5H: Footer Copyright & WhatsApp — Emerald Surface */}
-                      <section className="rounded-xl border border-emerald-200/90 dark:border-emerald-800/60 bg-emerald-50/80 dark:bg-emerald-950/25 p-5 sm:p-6 space-y-4">
-                        <div className="pb-3 border-b border-emerald-200/70 dark:border-emerald-800/40">
+                      {/* Card 4D: Footer Copyright & WhatsApp Link */}
+                      <section className="rounded-xl border border-indigo-200/90 dark:border-indigo-800/60 bg-indigo-50/80 dark:bg-indigo-950/25 p-5 sm:p-6 space-y-4">
+                        <div className="pb-3 border-b border-indigo-200/70 dark:border-indigo-800/40">
                           <h4 className="text-sm font-display font-bold text-slate-900 dark:text-white">
                             {en
-                              ? '5H. Footer Copyright & WhatsApp Link'
-                              : '5H. Hak Cipta Footer & Tautan WhatsApp'}
+                              ? '4D. Footer Copyright & WhatsApp Link'
+                              : '4D. Hak Cipta Footer & Tautan WhatsApp'}
                           </h4>
                           <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                             {en
@@ -3639,19 +3560,182 @@ export function AdminDashboard({
                     </div>
                   )}
 
-                  {/* 6. BANNER ROTATOR (10 SLOT ROTASI) */}
+                  {/* 5. GAYA LOGO, SLOGAN, & FONT */}
+                  {activeAdvancedSection === 'logo-studio' && (
+                    <LogoCustomizer
+                      site={cfgDraft.site}
+                      isDark={isDark}
+                      onUpdateLogo={(patch, immediateRemote) =>
+                        handleLiveSiteAppearance(patch, { immediateRemote })
+                      }
+                    />
+                  )}
+
+                  {/* 6. HERO BERANDA */}
+                  {activeAdvancedSection === 'hero-home' && (
+                    <div className="space-y-5">
+                      {/* Card 6A: Judul Utama H1 & Deskripsi Situs — Sky Blue Surface */}
+                      <section className="rounded-xl border border-sky-200/90 dark:border-sky-800/60 bg-sky-50/85 dark:bg-sky-950/25 p-5 sm:p-6 space-y-5">
+                        <div className="pb-4 border-b border-sky-200/70 dark:border-sky-800/40">
+                          <div className="flex items-center gap-3 mb-1">
+                            <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-sky-600 text-white dark:bg-sky-400 dark:text-slate-950 shadow-xs shrink-0">
+                              <LayoutTemplate className="w-4 h-4" />
+                            </span>
+                            <h3 className="text-lg sm:text-xl font-display font-extrabold tracking-tight text-sky-950 dark:text-sky-50 leading-snug">
+                              {en
+                                ? '6A. Frontpage H1 Headline & Site Description'
+                                : '6A. Judul Utama Beranda (H1) & Deskripsi Situs'}
+                            </h3>
+                          </div>
+                          <p className="text-xs sm:text-[13px] text-slate-700 dark:text-slate-200/90 mt-1 leading-relaxed">
+                            {en
+                              ? 'Set the frontpage H1 headline (independent from header logo) and default SEO site description.'
+                              : 'Atur judul H1 halaman depan (terpisah dari logo header) dan deskripsi subjudul beranda/SEO.'}
+                          </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div>
+                            <label htmlFor="hero-title-input" className="block text-xs font-semibold mb-1">
+                              {en
+                                ? 'Frontpage H1 Heading (Separate from Header Logo)'
+                                : 'Judul Utama Beranda / H1 Frontpage (Terpisah dari Logo Header)'}
+                            </label>
+                            <input
+                              id="hero-title-input"
+                              type="text"
+                              value={cfgDraft.site.heroTitle}
+                              onChange={(e) => handleLiveSiteAppearance({ heroTitle: e.target.value })}
+                              placeholder={
+                                en
+                                  ? 'Developer Notes & Thinking Space'
+                                  : 'Catatan Developer & Ruang Pikir'
+                              }
+                              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                            />
+                            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                              {en
+                                ? 'Displayed as the main H1 headline on the frontpage, independent from the header logo.'
+                                : 'Ditampilkan sebagai H1 utama di halaman depan (frontpage), terpisah dari sumber input logo header.'}
+                            </p>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold mb-1">
+                              {en
+                                ? 'Site Description (Frontpage Subtitle & Default SEO)'
+                                : 'Deskripsi Situs (Subjudul Beranda & SEO Default)'}
+                            </label>
+                            <input
+                              type="text"
+                              value={cfgDraft.site.description}
+                              onChange={(e) => handleLiveSiteAppearance({ description: e.target.value })}
+                              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                            />
+                          </div>
+                        </div>
+                      </section>
+
+                      {/* Card 6B: Baris Info Hero (Eyebrow) — Indigo Surface */}
+                      <section className="rounded-xl border border-indigo-200/90 dark:border-indigo-800/60 bg-indigo-50/80 dark:bg-indigo-950/25 p-5 sm:p-6 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-indigo-200/70 dark:border-indigo-800/40">
+                          <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={cfgDraft.site.showHeroKicker !== false}
+                              onChange={(e) =>
+                                handleLiveSiteAppearance(
+                                  { showHeroKicker: e.target.checked },
+                                  { immediateRemote: true }
+                                )
+                              }
+                              className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-[var(--ml-accent)]"
+                            />
+                            <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                              {en
+                                ? '6B. Show Hero Eyebrow Line (small info line above frontpage title)'
+                                : '6B. Tampilkan Baris Info Hero (teks kecil di atas judul beranda)'}
+                            </span>
+                          </label>
+                          <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                            site.showHeroKicker = {String(cfgDraft.site.showHeroKicker !== false)}
+                          </span>
+                        </div>
+
+                        <div>
+                          <div className="flex items-center justify-between gap-2 mb-1">
+                            <label
+                              htmlFor="hero-kicker-input"
+                              className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                            >
+                              {en
+                                ? 'Custom Hero Eyebrow Text (Optional)'
+                                : 'Teks Kustom Baris Info Hero (Opsional)'}
+                            </label>
+                            {cfgDraft.site.heroKicker.trim() && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleLiveSiteAppearance(
+                                    { heroKicker: '' },
+                                    { immediateRemote: true }
+                                  )
+                                }
+                                className="text-[11px] font-medium ml-accent-text hover:underline"
+                              >
+                                {en ? 'Reset to auto text' : 'Kembalikan ke teks otomatis'}
+                              </button>
+                            )}
+                          </div>
+                          <input
+                            id="hero-kicker-input"
+                            type="text"
+                            disabled={cfgDraft.site.showHeroKicker === false}
+                            value={cfgDraft.site.heroKicker}
+                            onChange={(e) => handleLiveSiteAppearance({ heroKicker: e.target.value })}
+                            placeholder={
+                              en
+                                ? 'Leave blank for auto: Storage Mode · Partial AES-GCM Encryption · Auto-SEO JSON-LD'
+                                : 'Kosongkan untuk otomatis: Mode Penyimpanan · Enkripsi Parsial AES-GCM · Auto-SEO JSON-LD'
+                            }
+                            className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-50 disabled:cursor-not-allowed"
+                          />
+                          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                            {en
+                              ? 'Leave empty to display the automatic status line, fill with your own tagline, or uncheck above to hide it completely.'
+                              : 'Kosongkan untuk menampilkan baris status otomatis, isi dengan teks kustom Anda sendiri, atau hilangkan centang di atas untuk menyembunyikannya.'}
+                          </p>
+                        </div>
+                      </section>
+
+                      {/* Card 6C–6G: Studio Gaya Kalimat Hero, Harmonisasi Warna & Pratinjau Langsung */}
+                      <HeroCustomizer
+                        site={cfgDraft.site}
+                        backendLabel={storage.getActiveBackendLabel()}
+                        isDark={isDark}
+                        storage={storage}
+                        onUpdateHero={(patch, immediateRemote) =>
+                          handleLiveSiteAppearance(patch, { immediateRemote })
+                        }
+                      />
+                    </div>
+                  )}
+
+                  {/* 9. BANNER ROTATOR (10 SLOT ROTASI) */}
                   {activeAdvancedSection === 'banner-rotator' && (
                     <div className="space-y-5">
                       <section className="rounded-xl border border-indigo-200/90 dark:border-indigo-800/60 bg-indigo-50/80 dark:bg-indigo-950/25 px-5 py-4">
-                        <div className="flex items-center gap-2.5 mb-1">
-                          <Megaphone className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
-                          <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
+                        <div className="flex items-center gap-3 mb-1.5">
+                          <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-600 text-white dark:bg-indigo-400 dark:text-slate-950 shadow-xs shrink-0">
+                            <Megaphone className="w-4 h-4" />
+                          </span>
+                          <h3 className="text-lg sm:text-xl font-display font-extrabold tracking-tight text-indigo-950 dark:text-indigo-50 leading-snug">
                             {en
-                              ? '6. Banner Rotator (10 Configurable Slots)'
-                              : '6. Banner Rotator (10 Slot Rotasi)'}
+                              ? '9. Banner Rotator (10 Configurable Slots)'
+                              : '9. Banner Rotator (10 Slot Rotasi)'}
                           </h3>
                         </div>
-                        <p className="text-xs text-slate-600 dark:text-slate-400">
+                        <p className="text-xs sm:text-[13px] text-slate-700 dark:text-slate-200/90 mt-1 leading-relaxed">
                           {en
                             ? 'Configure up to 10 rotating bottom banners matching the privacy notice layout — each with its own base color, copy, links, buttons, and auto-hide or click-to-dismiss rules.'
                             : 'Atur hingga 10 slot banner mengambang berdesain identik dengan banner privasi — masing-masing memiliki warna dasar, kalimat, link, tombol, opsi, serta durasi hilang otomatis atau klik tombol yang berbeda.'}
@@ -3671,21 +3755,23 @@ export function AdminDashboard({
                     </div>
                   )}
 
-                  {/* 7. REPOSITORY / WORKER & PASSWORD EDITOR ROOM */}
+                  {/* 10. REPO / WORKER & PASSWORD EDITOR ROOM */}
                   {activeAdvancedSection === 'backend-security' && (
                     <form onSubmit={handleSaveSettings} className="space-y-5">
-                      {/* Card 7A: Koneksi Repository GitHub / Cloudflare Worker — Emerald Surface */}
+                      {/* Card 10A: Koneksi Repository GitHub / Cloudflare Worker — Emerald Surface */}
                       <section className="rounded-xl border border-emerald-200/90 dark:border-emerald-800/60 bg-emerald-50/80 dark:bg-emerald-950/25 p-5 sm:p-6 space-y-4">
                         <div className="pb-4 border-b border-emerald-200/70 dark:border-emerald-800/40">
-                          <div className="flex items-center gap-2.5 mb-1">
-                            <Globe className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                            <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
+                          <div className="flex items-center gap-3 mb-1">
+                            <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-600 text-white dark:bg-emerald-400 dark:text-slate-950 shadow-xs shrink-0">
+                              <Globe className="w-4 h-4" />
+                            </span>
+                            <h3 className="text-lg sm:text-xl font-display font-extrabold tracking-tight text-emerald-950 dark:text-emerald-50 leading-snug">
                               {en
-                                ? '7A. Repository / Cloudflare Worker Connection'
-                                : '7A. Koneksi Repository GitHub / Cloudflare Worker'}
+                                ? '10A. Repository / Cloudflare Worker Connection'
+                                : '10A. Koneksi Repository GitHub / Cloudflare Worker'}
                             </h3>
                           </div>
-                          <p className="text-xs text-slate-600 dark:text-slate-400">
+                          <p className="text-xs sm:text-[13px] text-slate-700 dark:text-slate-200/90 mt-1 leading-relaxed">
                             {en
                               ? 'Configure your GitHub repository target (Mode A) or Cloudflare Worker endpoint (Mode B).'
                               : 'Atur target repository GitHub (Mode A) atau URL Cloudflare Worker (Mode B).'}
@@ -3829,18 +3915,20 @@ export function AdminDashboard({
                         )}
                       </section>
 
-                      {/* Card 7B: Password Editor Room & Simpan — Amber Surface */}
+                      {/* Card 10B: Password Editor Room & Simpan — Amber Surface */}
                       <section className="rounded-xl border border-amber-200/90 dark:border-amber-800/60 bg-amber-50/85 dark:bg-amber-950/25 p-5 sm:p-6 space-y-4">
                         <div className="pb-4 border-b border-amber-200/70 dark:border-amber-800/40">
-                          <div className="flex items-center gap-2.5 mb-1">
-                            <Lock className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
-                            <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
+                          <div className="flex items-center gap-3 mb-1">
+                            <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-amber-600 text-white dark:bg-amber-400 dark:text-slate-950 shadow-xs shrink-0">
+                              <Lock className="w-4 h-4" />
+                            </span>
+                            <h3 className="text-lg sm:text-xl font-display font-extrabold tracking-tight text-amber-950 dark:text-amber-50 leading-snug">
                               {en
-                                ? '7B. Editor Room Passphrase & Save Settings'
-                                : '7B. Password Editor Room & Simpan Pengaturan'}
+                                ? '10B. Editor Room Passphrase & Save Settings'
+                                : '10B. Password Editor Room & Simpan Pengaturan'}
                             </h3>
                           </div>
-                          <p className="text-xs text-slate-600 dark:text-slate-400">
+                          <p className="text-xs sm:text-[13px] text-slate-700 dark:text-slate-200/90 mt-1 leading-relaxed">
                             {en
                               ? 'Update the local Editor Room passphrase, reset overrides, or save all settings.'
                               : 'Ganti password login lokal, reset ke bawaan config.js, atau simpan seluruh pengaturan.'}
@@ -3894,22 +3982,24 @@ export function AdminDashboard({
                     </form>
                   )}
 
-                  {/* 8. SINKRONISASI D1 & BOOTSTRAP PUBLIC/CONFIG.JS */}
+                  {/* 11. SYNC D1 & BOOTSTRAP PUBLIC/CONFIG.JS */}
                   {activeAdvancedSection === 'export-config' && (
                     <div className="space-y-4">
                       {cfgDraft.storageMode === 'd1' && (
                         <section className="rounded-xl border border-emerald-200/90 dark:border-emerald-800/60 bg-emerald-50/85 dark:bg-emerald-950/30 p-5 sm:p-6 space-y-3">
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="space-y-1 max-w-2xl">
-                              <div className="flex items-center gap-2">
-                                <Globe className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                <h3 className="text-sm font-display font-bold text-slate-900 dark:text-white">
+                              <div className="flex items-center gap-3 mb-1">
+                                <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-600 text-white dark:bg-emerald-400 dark:text-slate-950 shadow-xs shrink-0">
+                                  <Globe className="w-4 h-4" />
+                                </span>
+                                <h3 className="text-lg sm:text-xl font-display font-extrabold tracking-tight text-emerald-950 dark:text-emerald-50 leading-snug">
                                   {en
-                                    ? 'Cloudflare D1 Database Is Your Config Store (site_config)'
-                                    : 'Mode Cloudflare D1: Seluruh Config Disimpan di Database D1 (site_config)'}
+                                    ? '11. Cloudflare D1 Config Store (site_config)'
+                                    : '11. Mode Cloudflare D1 — Sync Config ke Database D1'}
                                 </h3>
                               </div>
-                              <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+                              <p className="text-xs sm:text-[13px] text-slate-700 dark:text-slate-200/90 leading-relaxed">
                                 {en
                                   ? 'In D1 mode, you do NOT need to update public/config.js in GitHub when changing themes, Hero styles, Logos, Banner Rotator, or AdSense settings. Everything saves live to your D1 site_config table. public/config.js only needs the minimal 6-line bootstrap (storageMode + workerUrl) once—or set VITE_STORAGE_MODE=d1 and VITE_D1_WORKER_URL in Cloudflare Pages.'
                                   : 'Pada mode D1, Anda TIDAK perlu memperbarui file public/config.js di GitHub setiap kali mengganti tema, gaya Hero, Logo, Banner Rotator, maupun AdSense. Seluruh pengaturan langsung disimpan ke tabel site_config di database D1. File public/config.js di GitHub cukup berisi bootstrap minimal (storageMode + workerUrl) sekali saja—atau pakai Env Var VITE_STORAGE_MODE=d1 & VITE_D1_WORKER_URL di Cloudflare Pages.'}
@@ -4009,16 +4099,16 @@ export function AdminDashboard({
                       <section className="rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100/95 dark:bg-slate-900/90 overflow-hidden">
                         <div className="px-6 py-4 border-b border-slate-300/80 dark:border-slate-700/80 flex flex-wrap items-center justify-between gap-3">
                           <div className="space-y-1">
-                            <div className="flex items-center gap-2.5">
-                              <Copy className="w-4 h-4 text-slate-600 dark:text-slate-300 shrink-0" />
-                              <span className="text-sm font-display font-bold text-slate-900 dark:text-white">
+                            <div className="flex items-center gap-3">
+                              <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-950 shadow-xs shrink-0">
+                                <Copy className="w-4 h-4" />
+                              </span>
+                              <span className="text-base sm:text-lg font-display font-extrabold tracking-tight text-slate-950 dark:text-white leading-snug">
                                 {cfgDraft.storageMode === 'd1'
-                                  ? en
-                                    ? '8. Bootstrap / Backup public/config.js'
-                                    : '8. Bootstrap / Backup public/config.js'
+                                  ? '11. Sync D1 & Bootstrap public/config.js'
                                   : en
-                                  ? '8. Copy to public/config.js for permanent deployment'
-                                  : '8. Salin ke public/config.js untuk deploy permanen'}
+                                  ? '11. Copy to public/config.js for permanent deployment'
+                                  : '11. Salin ke public/config.js untuk deploy permanen'}
                               </span>
                             </div>
                             {cfgDraft.storageMode === 'd1' && (
@@ -4124,17 +4214,19 @@ export function AdminDashboard({
                     </div>
                   )}
 
-                  {/* 9. ADSENSE & LEGAL COMPLIANCE */}
+                  {/* 7. ADSENSE & LEGAL */}
                   {activeAdvancedSection === 'adsense-legal' && (
                     <div className="space-y-5">
                       <section className="rounded-xl border border-cyan-200/90 dark:border-cyan-800/60 bg-cyan-50/80 dark:bg-cyan-950/25 px-5 py-4">
-                        <div className="flex items-center gap-2.5 mb-1">
-                          <FileCheck2 className="w-5 h-5 text-cyan-600 dark:text-cyan-400 shrink-0" />
-                          <h3 className="text-base font-display font-bold text-slate-900 dark:text-white">
-                            9. AdSense &amp; Legal Compliance
+                        <div className="flex items-center gap-3 mb-1.5">
+                          <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-cyan-600 text-white dark:bg-cyan-400 dark:text-slate-950 shadow-xs shrink-0">
+                            <FileCheck2 className="w-4 h-4" />
+                          </span>
+                          <h3 className="text-lg sm:text-xl font-display font-extrabold tracking-tight text-cyan-950 dark:text-cyan-50 leading-snug">
+                            7. AdSense &amp; Legal
                           </h3>
                         </div>
-                        <p className="text-xs text-slate-600 dark:text-slate-400">
+                        <p className="text-xs sm:text-[13px] text-slate-700 dark:text-slate-200/90 mt-1 leading-relaxed">
                           {en
                             ? 'Manage Google AdSense Publisher ID, ads.txt, Cookie Consent banner, and mandatory legal pages (About, Privacy, Terms, Disclaimer, Contact).'
                             : 'Kelola Google AdSense Publisher ID, file ads.txt, banner izin cookie, dan halaman legal wajib (Tentang, Privasi, Ketentuan, Disclaimer, Kontak).'}
@@ -4157,7 +4249,7 @@ export function AdminDashboard({
                     </div>
                   )}
 
-                  {/* 10. CUSTOM SCRIPTS & HTML SNIPPETS (<head> / <body>) */}
+                  {/* 8. CUSTOM SCRIPT JS & HTML (<head> / <body>) */}
                   {activeAdvancedSection === 'custom-snippets' && (
                     <CustomSnippetsTab
                       config={cfgDraft}
@@ -4185,27 +4277,27 @@ export function AdminDashboard({
                     />
                   )}
 
-                  {/* Navigasi Antar Sub-Menu + Tombol Simpan Cepat */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <div className="flex flex-wrap items-center gap-2">
+                  {/* Navigasi Antar Sub-Menu + Tombol Simpan Cepat (Responsif) */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
+                    <div className="flex flex-col xs:flex-row sm:flex-row flex-wrap items-stretch sm:items-center gap-2">
                       {prevAdv && (
                         <button
                           type="button"
                           onClick={() => setActiveAdvancedSection(prevAdv.id)}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                          className="inline-flex items-center justify-start gap-1.5 px-3 py-2 min-h-[40px] text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-left leading-snug"
                         >
-                          <ChevronLeft className="w-3.5 h-3.5" />
-                          <span>{prevAdv.label}</span>
+                          <ChevronLeft className="w-3.5 h-3.5 shrink-0" />
+                          <span className="break-words">{prevAdv.label}</span>
                         </button>
                       )}
                       {nextAdv && (
                         <button
                           type="button"
                           onClick={() => setActiveAdvancedSection(nextAdv.id)}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                          className="inline-flex items-center justify-between sm:justify-start gap-1.5 px-3 py-2 min-h-[40px] text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-left leading-snug"
                         >
-                          <span>{nextAdv.label}</span>
-                          <ChevronRight className="w-3.5 h-3.5" />
+                          <span className="break-words">{nextAdv.label}</span>
+                          <ChevronRight className="w-3.5 h-3.5 shrink-0" />
                         </button>
                       )}
                     </div>
@@ -4217,7 +4309,7 @@ export function AdminDashboard({
                           type="button"
                           disabled={savingConfig}
                           onClick={() => void handleSaveSettings()}
-                          className="px-4 py-2 text-xs font-semibold rounded-lg ml-cta-btn transition-opacity min-h-[38px] disabled:opacity-60"
+                          className="px-4 py-2 text-xs font-semibold rounded-lg ml-cta-btn transition-opacity min-h-[40px] disabled:opacity-60 shrink-0"
                         >
                           {savingConfig
                             ? en
