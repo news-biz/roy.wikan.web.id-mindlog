@@ -1272,7 +1272,7 @@
   margin-top: 2rem;
   margin-bottom: 0.75rem;
   line-height: 1.3;
-  scroll-margin-top: 5.5rem;
+  scroll-margin-top: 6.25rem;
 }
 
 .dark .devlog-prose h1,
@@ -1287,7 +1287,7 @@
 .devlog-prose blockquote,
 .devlog-prose p[id],
 .devlog-prose li[id] {
-  scroll-margin-top: 5.5rem;
+  scroll-margin-top: 6.25rem;
 }
 
 .devlog-prose h1 { font-size: 1.75rem; }
